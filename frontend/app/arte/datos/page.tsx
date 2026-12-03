@@ -22,13 +22,13 @@ export default async function Datos({ searchParams }: { searchParams: Promise<Re
 
       <div className="mt-6 space-y-4 text-[var(--ink-2)]">
         <p>
-          El mapa de la escena reúne galerías, museos, espacios, artistas y curadores del arte argentino para que los artistas sepan dónde
+          El mapa de la escena reúne galerías, museos, espacios, artistas, curadores y coleccionistas del arte argentino para que los artistas sepan dónde
           mostrar y a quién escribir. Lo armamos con información que ya es pública: los sitios de cada espacio, sus perfiles de Instagram,
           prensa especializada y las bases de convocatorias y premios.
         </p>
         <p>
           En cada ficha mostramos el nombre, una descripción, con quién trabaja y los datos de contacto que el espacio o la persona publica.
-          Nunca mostramos coleccionistas ni quién compró o donó obra de quién.
+          De los coleccionistas mostramos sólo lo que museos, ferias y la prensa publicaron: adquisiciones, donaciones y comités.
         </p>
         <p>
           Si una ficha es tuya o habla de vos, podés pedir saber qué datos tenemos, que corrijamos algo, que saquemos tus datos de contacto o que borremos la ficha

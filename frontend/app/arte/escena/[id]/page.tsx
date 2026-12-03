@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { supabase } from "@/lib/supabase";
-import { contactLines, decodeEntities, PUBLIC_CATEGORIES, publicLink, redactContacts, relationSections, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
+import { contactLines, decodeEntities, PUBLIC_CATEGORIES, publicLink, redactContacts, relationSections, shownEdges, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
 import { formatDay } from "@/lib/arte/dates";
 import { claimNode } from "../actions";
 
@@ -30,7 +30,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const n = await load(id);
   if (!n || !supabase) notFound();
   const [{ data: edges }, { data: events }] = await Promise.all([
-    supabase.from("edges").select("source_id, target_id, relationship_type").or(`source_id.eq.${id},target_id.eq.${id}`).in("relationship_type", SHOWN_TYPES).limit(2000),
+    supabase.from("edges").select("source_id, target_id, relationship_type, confidence").or(`source_id.eq.${id},target_id.eq.${id}`).in("relationship_type", SHOWN_TYPES).limit(2000),
     supabase.from("arte_events").select("id, title, starts_on, url").eq("venue_node_id", id).order("starts_on", { ascending: false }).limit(8),
   ]);
   const ids = [...new Set((edges || []).flatMap((e) => [e.source_id, e.target_id]))].filter((x) => x !== id);
@@ -38,7 +38,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));   // a long id list overflows the URL
   const pages = await Promise.all(chunks.map((c) => supabase!.from("nodes").select("id, nombre").in("id", c).overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES)));
   for (const { data } of pages) for (const r of data || []) names.set(r.id, decodeEntities(r.nombre));
-  const sections = relationSections(id, edges || [], names);
+  const sections = relationSections(id, shownEdges(edges || []), names);
   const site = publicLink(n.link);
   const contacto = contactLines(n.contact_info);
   const nombre = decodeEntities(n.nombre);
