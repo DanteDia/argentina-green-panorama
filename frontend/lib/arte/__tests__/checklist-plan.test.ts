@@ -31,6 +31,7 @@ describe("buildChecklist", () => {
   it("unknown requirements still give a sensible minimal checklist", () => {
     const labels = buildChecklist({}, []).map((i) => i.label);
     expect(labels[0]).toBe("Leer las bases oficiales");
+    expect(labels[1]).toBe("Estudiar al jurado y a los artistas que quedaron antes");
     expect(labels).toContain("Enviar postulación");
   });
 });
@@ -86,6 +87,10 @@ describe("checklistHref", () => {
     expect(checklistHref("bases", "app1", null)).toBeNull();
     for (const bad of ["javascript:alert(1)", "www.x.org", "mailto:a@b.c"]) expect(checklistHref("bases", "app1", bad)).toBeNull();
     expect(checklistHref("bases", "app1", "HTTPS://Bases.Example/")).toBe("HTTPS://Bases.Example/");
+  });
+  it("sends the study step to the call's jury and past artists, when it knows the call", () => {
+    expect(checklistHref("study", "app1", null, "premio x/1")).toBe("/arte/oportunidades/premio%20x%2F1#historial");
+    expect(checklistHref("study", "app1", null)).toBeNull();
   });
 });
 

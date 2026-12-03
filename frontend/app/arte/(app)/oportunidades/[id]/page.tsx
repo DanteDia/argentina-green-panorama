@@ -8,6 +8,8 @@ import { StatementNotice } from "@/components/arte/StatementNotice";
 import { checkEligibility } from "@/lib/arte/eligibility";
 import { programState } from "@/lib/arte/dates";
 import { createApplication } from "../../postulaciones/actions";
+import { loadHistory } from "@/lib/arte/history-data";
+import { ProgramHistory } from "@/components/arte/ProgramHistory";
 import type { Program, Requirements } from "@/lib/arte/types";
 
 const REQ: [keyof Requirements, (v: never) => string][] = [
@@ -23,7 +25,7 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
   if (!data) notFound();
   const p = data as Program;
   const studio = await loadStudio(supabase, user.id);
-  const [ctx, programs] = await Promise.all([buildMatchContext(supabase, user.id, studio), loadPrograms(supabase)]);
+  const [ctx, programs, history] = await Promise.all([buildMatchContext(supabase, user.id, studio), loadPrograms(supabase), loadHistory(p.id, studio.profile?.node_id ?? null)]);
   const thin = needsStatement(ctx);
   const s = scoreProgram({ ...ctx, share: wordShare(programs) }, p);   // same score and reasons as the list
   const el = checkEligibility(ctx.profile, p, ctx.now);
@@ -66,6 +68,8 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
           </ul>
         ) : <p className="mt-2 text-sm muted">Requisitos a confirmar en las bases oficiales.</p>}
       </section>
+
+      {history && <ProgramHistory h={history} now={ctx.now} />}
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
         {ya ? <Link href="/arte/postulaciones" className="btn btn-ghost">Ya estás postulando · ver</Link> : (

@@ -57,8 +57,8 @@ export const decodeEntities = (s: string) =>
   s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
     e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : NAMED[e.toLowerCase()] ?? m);
 
-/** The categories with a public page: spaces, artists and curators. Collectors, media and private people are left out. */
-export const PUBLIC_CATEGORIES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion", "feria", "escuela", "artista", "curador"];
+/** The categories with a public page: spaces, artists, curators and the calls whose juries we read by hand. Collectors, media and private people are left out. */
+export const PUBLIC_CATEGORIES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion", "feria", "escuela", "artista", "curador", "convocatoria"];
 
 /** Bios scraped from Instagram carry emails, phones and WhatsApp links: never on a public page. */
 const YEAR = /^(19|20)\d\d$/;
