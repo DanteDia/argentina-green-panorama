@@ -10,7 +10,7 @@ const EDGE_COLS = "source_id, target_id, relationship_type, fecha, description, 
 
 /** A call's past juries and selected/awarded artists, with what the jurors do elsewhere and where they cross the artist's
  *  own scene. Null when the map has nothing on it. Reads the graph with the admin client, server-side, so it shows only
- *  people and places with a public page (never collectors), and the artist's own entry only when sceneEntry confirms it
+ *  people and places with a public page, and the artist's own entry only when sceneEntry confirms it
  *  is theirs: node_id is writable by the artist. */
 export async function loadHistory(programId: string, profile: ArteProfile | null): Promise<History | null> {
   const db = createAdminSupabase();
@@ -28,12 +28,12 @@ export async function loadHistory(programId: string, profile: ArteProfile | null
     // context read from a page or a cited source (>= 0.75), never a guess from an Instagram caption or a roster scrape;
     // 25 people per page keeps each under the 1000-row cap
     Promise.all(chunks(people, 25).map((c) => db.from("edges").select(EDGE_COLS).in("source_id", c).in("relationship_type", [...CONTEXT_TYPES, "representado_por"]).gte("confidence", 0.75).limit(1000))),
-    artistNodeId ? db.from("edges").select("target_id").eq("source_id", artistNodeId).in("relationship_type", SHOWN_TYPES).limit(300) : Promise.resolve({ data: [] as { target_id: string }[] }),
+    artistNodeId ? db.from("edges").select("target_id").eq("source_id", artistNodeId).in("relationship_type", SHOWN_TYPES).gte("confidence", 0.75).limit(300) : Promise.resolve({ data: [] as { target_id: string }[] }),
   ]);
   const context = ctxPages.flatMap((r) => (r.data || []) as HistoryEdge[]);
   const ids = [...new Set([...people, ...context.map((c) => c.target_id)])];
   // people named by a cited source may have no public page ('persona': a sponsor's director, a council member): shown by
-  // name, not linked. Collectors never; places only when public.
+  // name, not linked; places only when public.
   const nodePages = await Promise.all(chunks(ids).map((c) => db.from("nodes").select("id, nombre, categoria").in("id", c).overlaps("industries", ["arte"]).in("categoria", [...PUBLIC_CATEGORIES, "persona"])));
   const nodes = new Map<string, HistoryNode>();
   const peopleSet = new Set(people);

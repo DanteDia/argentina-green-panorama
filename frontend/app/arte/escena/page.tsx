@@ -7,10 +7,10 @@ import { decodeEntities, PUBLIC_CATEGORIES } from "@/lib/arte/escena";
 
 export const metadata: Metadata = {
   title: "La escena del arte argentino · Arte",
-  description: "Galerías, museos, espacios, artistas y curadores de la escena argentina, y quién trabaja con quién.",
+  description: "Galerías, museos, espacios, artistas, curadores y coleccionistas de la escena argentina, y quién trabaja con quién.",
 };
 
-const TIPOS = [["", "Espacios"], ["galeria", "Galerías"], ["museo", "Museos"], ["espacio", "Espacios independientes"], ["artista", "Artistas"], ["curador", "Curaduría"], ["convocatoria", "Convocatorias"]] as const;
+const TIPOS = [["", "Espacios"], ["galeria", "Galerías"], ["museo", "Museos"], ["espacio", "Espacios independientes"], ["artista", "Artistas"], ["curador", "Curaduría"], ["coleccionista", "Coleccionistas"], ["convocatoria", "Convocatorias"]] as const;
 const SPACES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion"];
 
 type Row = { id: string; nombre: string; cluster: string | null; categoria: string | null };
@@ -37,7 +37,7 @@ export default async function Escena({ searchParams }: { searchParams: Promise<R
       </div>
       <h1 className="display mt-8 text-4xl md:text-5xl">La escena del arte argentino</h1>
       <p className="mt-3 max-w-2xl text-[var(--ink-2)]">
-        Más de 6.000 galerías, museos, espacios, artistas y curadores, y quién trabaja con quién. Lo armamos con fuentes públicas y lo
+        Más de 6.000 galerías, museos, espacios, artistas, curadores y coleccionistas, y quién trabaja con quién. Lo armamos con fuentes públicas y lo
         mantenemos al día cada semana. Si sos parte de un espacio, podés sumarte a corregirlo.
       </p>
       <form className="mt-6 flex gap-2">

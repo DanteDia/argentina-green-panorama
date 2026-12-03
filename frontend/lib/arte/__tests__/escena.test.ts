@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactLines, decodeEntities, igHandle, publicLink, redactContacts, relationSections, SHOWN_TYPES } from "../escena";
+import { contactLines, decodeEntities, igHandle, publicLink, redactContacts, relationSections, shownEdges, SHOWN_TYPES } from "../escena";
 
 const e = (source_id: string, target_id: string, relationship_type: string) => ({ source_id, target_id, relationship_type });
 const names = new Map([["gal", "Galería Sur"], ["a1", "Ana"], ["a2", "Beto"], ["mus", "Museo Norte"], ["ig", "Cuenta"]]);
@@ -57,10 +57,10 @@ describe("what a public page never shows", () => {
     expect(publicLink(null)).toBeNull();
   });
 
-  it("leaves out who buys, owns or donates whose work", () => {
-    for (const t of ["en_coleccion_de", "adquirio_obra_de", "vendio_obra_de", "dono_a", "miembro_comite_adquisiciones", "es_titular_de"]) {
-      expect(SHOWN_TYPES).not.toContain(t);
-    }
+  it("shows who acquired or donated whose work only when a source said it", () => {
+    for (const t of ["adquirio_obra_de", "dono_a", "miembro_comite_adquisiciones"]) expect(SHOWN_TYPES).toContain(t);
+    const e = (relationship_type: string, confidence: number) => ({ source_id: "a", target_id: "b", relationship_type, confidence });
+    expect(shownEdges([e("en_coleccion_de", 0.6), e("vendio_obra_de", 0.6), e("es_titular_de", 0.6), e("adquirio_obra_de", 1), e("expuso_en", 0.6)]).map((x) => x.relationship_type)).toEqual(["adquirio_obra_de", "expuso_en"]);
   });
 });
 

@@ -4,7 +4,8 @@
 type Edge = { source_id: string; target_id: string; relationship_type: string };
 export type Section = { title: string; items: { id: string; name: string }[] };
 
-// Who buys, owns or donates whose work is private: collectors and those relationships are never on a public page.
+// Collectors are public actors of the scene: who acquired, sold or donated whose work, read from museums' and fairs'
+// announcements. A collection guessed from a scraped bio ("en_coleccion_de", 0.6) is not shown: see shownEdges.
 // [type, title when the page's node is the source, title when it is the target], in the order they are shown
 const TYPES: [string, string, string][] = [
   ["representado_por", "Representado por", "Representa a"],
@@ -23,7 +24,19 @@ const TYPES: [string, string, string][] = [
   ["jurado_de", "Jurado de", "Jurados"],
   ["colabora_con", "Colabora con", "Colabora con"],
   ["escribio_sobre", "Escribió sobre", "Escribieron sobre"],
+  ["adquirio_obra_de", "Adquirió obra de", "Obra adquirida por"],
+  ["vendio_obra_de", "Vendió obra de", "Obra vendida por"],
+  ["dono_a", "Donó a", "Donaciones de"],
+  ["miembro_comite_adquisiciones", "Comité de adquisiciones de", "Comité de adquisiciones"],
+  ["es_titular_de", "Titular de", "Titular"],
+  ["adquirio_coleccion", "Adquirió la colección", "Adquirida por"],
+  ["en_coleccion_de", "En la colección de", "Obra en su colección"],
 ];
+
+const OWNERSHIP = new Set(TYPES.slice(TYPES.findIndex(([t]) => t === "adquirio_obra_de")).map(([t]) => t));   // the last rows of TYPES
+/** Who owns whose work is shown only when a source said it (>= 0.75), never guessed from a scraped bio. */
+export const shownEdges = <E extends { relationship_type: string; confidence?: number | null }>(edges: E[]) =>
+  edges.filter((e) => !OWNERSHIP.has(e.relationship_type) || (e.confidence ?? 0) >= 0.75);
 
 /** The relationship types a public page shows; the query asks only for these. */
 export const SHOWN_TYPES = TYPES.map(([t]) => t);
@@ -57,8 +70,11 @@ export const decodeEntities = (s: string) =>
   s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
     e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : NAMED[e.toLowerCase()] ?? m);
 
-/** The categories with a public page: spaces, artists, curators and the calls whose juries we read by hand. Collectors, media and private people are left out. */
-export const PUBLIC_CATEGORIES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion", "feria", "escuela", "artista", "curador", "convocatoria"];
+/** The categories with a public page: spaces, artists, curators, critics, collectors and their collections, and the calls
+ *  whose juries we read by hand. Media and private people are left out. */
+/** Public pages of private people: shown with their sourced relationships, not their contact data. */
+export const PRIVATE_PEOPLE = new Set(["coleccionista", "critico"]);
+export const PUBLIC_CATEGORIES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion", "feria", "escuela", "artista", "curador", "critico", "coleccionista", "coleccion", "convocatoria"];
 
 /** Bios scraped from Instagram carry emails, phones and WhatsApp links: never on a public page. */
 const YEAR = /^(19|20)\d\d$/;
