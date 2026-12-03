@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "Galerías, museos, espacios, artistas y curadores de la escena argentina, y quién trabaja con quién.",
 };
 
-const TIPOS = [["", "Espacios"], ["galeria", "Galerías"], ["museo", "Museos"], ["espacio", "Espacios independientes"], ["artista", "Artistas"], ["curador", "Curaduría"]] as const;
+const TIPOS = [["", "Espacios"], ["galeria", "Galerías"], ["museo", "Museos"], ["espacio", "Espacios independientes"], ["artista", "Artistas"], ["curador", "Curaduría"], ["convocatoria", "Convocatorias"]] as const;
 const SPACES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion"];
 
 type Row = { id: string; nombre: string; cluster: string | null; categoria: string | null };

@@ -6,6 +6,7 @@ export function buildChecklist(req: Requirements, profileGaps: string[]): Checkl
   const add = (key: string, label: string, due_offset_days: number) => items.push({ key, label, done: false, due_offset_days });
   for (const gap of profileGaps.slice(0, 2)) add(`gap:${gap}`, `Completar perfil: ${gap}`, 12);
   add("bases", "Leer las bases oficiales", 14);
+  add("study", "Estudiar al jurado y a los artistas que quedaron antes", 13);
   if (req.project) add("project", "Proyecto", 10);
   if (req.budget) add("budget", "Presupuesto", 7);
   if (req.video) add("video", "Video", 7);
@@ -24,10 +25,11 @@ export function buildChecklist(req: Requirements, profileGaps: string[]): Checkl
 }
 
 /** Where a checklist step gets done: the profile for gaps, the official rules, the dossier for what goes in the PDF. Null = outside the app. */
-export function checklistHref(key: string, applicationId: string, programUrl: string | null): string | null {
+export function checklistHref(key: string, applicationId: string, programUrl: string | null, programId?: string): string | null {
   if (key.startsWith("gap:")) return /obras|fichas|im[aá]genes/.test(key) ? "/arte/perfil/obras" : "/arte/perfil#textos";
   if (key === "bases") return programUrl && /^https?:\/\//i.test(programUrl) ? programUrl : null;   // synced data: only real web links become an href
   if (key === "cv") return "/arte/perfil/cv";
+  if (key === "study") return programId ? `/arte/oportunidades/${encodeURIComponent(programId)}#historial` : null;
   if (["letter", "works", "portfolio", "export", "statement", "bio"].includes(key)) return `/arte/postulaciones/${applicationId}/dossier`;
   return null;
 }
