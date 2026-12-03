@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { supabase } from "@/lib/supabase";
-import { contactLines, decodeEntities, PUBLIC_CATEGORIES, publicLink, redactContacts, relationSections, shownEdges, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
+import { contactLines, decodeEntities, PRIVATE_PEOPLE, PUBLIC_CATEGORIES, publicLink, redactContacts, relationSections, shownEdges, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
 import { formatDay } from "@/lib/arte/dates";
 import { claimNode } from "../actions";
 
@@ -40,7 +40,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   for (const { data } of pages) for (const r of data || []) names.set(r.id, decodeEntities(r.nombre));
   const sections = relationSections(id, shownEdges(edges || []), names);
   const site = publicLink(n.link);
-  const contacto = contactLines(n.contact_info);
+  // a collector or a critic is a private person: their Instagram, never a scraped phone, mail or address
+  const contacto = contactLines(n.contact_info).filter((l) => !PRIVATE_PEOPLE.has(n.categoria || "") || l.label === "Instagram");
   const nombre = decodeEntities(n.nombre);
   const bio = n.descripcion ? redactContacts(decodeEntities(n.descripcion)) : "";
 

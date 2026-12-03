@@ -60,7 +60,7 @@ describe("what a public page never shows", () => {
   it("shows who acquired or donated whose work only when a source said it", () => {
     for (const t of ["adquirio_obra_de", "dono_a", "miembro_comite_adquisiciones"]) expect(SHOWN_TYPES).toContain(t);
     const e = (relationship_type: string, confidence: number) => ({ source_id: "a", target_id: "b", relationship_type, confidence });
-    expect(shownEdges([e("en_coleccion_de", 0.6), e("adquirio_obra_de", 1), e("expuso_en", 0.6)]).map((x) => x.relationship_type)).toEqual(["adquirio_obra_de", "expuso_en"]);
+    expect(shownEdges([e("en_coleccion_de", 0.6), e("vendio_obra_de", 0.6), e("es_titular_de", 0.6), e("adquirio_obra_de", 1), e("expuso_en", 0.6)]).map((x) => x.relationship_type)).toEqual(["adquirio_obra_de", "expuso_en"]);
   });
 });
 

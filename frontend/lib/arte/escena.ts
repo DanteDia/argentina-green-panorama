@@ -33,7 +33,7 @@ const TYPES: [string, string, string][] = [
   ["en_coleccion_de", "En la colección de", "Obra en su colección"],
 ];
 
-const OWNERSHIP = new Set(["adquirio_obra_de", "vendio_obra_de", "dono_a", "miembro_comite_adquisiciones", "es_titular_de", "adquirio_coleccion", "en_coleccion_de"]);
+const OWNERSHIP = new Set(TYPES.slice(TYPES.findIndex(([t]) => t === "adquirio_obra_de")).map(([t]) => t));   // the last rows of TYPES
 /** Who owns whose work is shown only when a source said it (>= 0.75), never guessed from a scraped bio. */
 export const shownEdges = <E extends { relationship_type: string; confidence?: number | null }>(edges: E[]) =>
   edges.filter((e) => !OWNERSHIP.has(e.relationship_type) || (e.confidence ?? 0) >= 0.75);
@@ -72,6 +72,8 @@ export const decodeEntities = (s: string) =>
 
 /** The categories with a public page: spaces, artists, curators, critics, collectors and their collections, and the calls
  *  whose juries we read by hand. Media and private people are left out. */
+/** Public pages of private people: shown with their sourced relationships, not their contact data. */
+export const PRIVATE_PEOPLE = new Set(["coleccionista", "critico"]);
 export const PUBLIC_CATEGORIES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion", "feria", "escuela", "artista", "curador", "critico", "coleccionista", "coleccion", "convocatoria"];
 
 /** Bios scraped from Instagram carry emails, phones and WhatsApp links: never on a public page. */
