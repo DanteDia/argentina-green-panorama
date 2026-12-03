@@ -64,6 +64,7 @@ export function buildHistory(input: {
       const role = roleIn(e.description, y);
       const list = ed(y)[kind];
       // one entry per person and edition; the award wins over plain selection
+      if (list.some((x) => x.id === n.id)) continue;   // the same person on two nodes of one call
       if (kind === "selected" && ed(y).awarded.some((x) => x.id === n.id)) continue;
       if (kind === "awarded") ed(y).selected = ed(y).selected.filter((x) => x.id !== n.id);
       list.push({ ...p, roles: role ? [role] : [] });
@@ -91,6 +92,7 @@ export function buildHistory(input: {
     latestJuryYear: list.find((e) => e.jury.length)?.year ?? null,
     process: input.process ?? null,
     callNodeId: input.callNodeId ?? null,
-    sources: [...new Set(edges.filter((e) => callNodeIds.has(e.target_id)).map((e) => e.source).filter((s): s is string => !!s && /^https?:\/\//.test(s)))],
+    // a hand-read edge cites one source per edition, joined by " | "
+    sources: [...new Set(edges.filter((e) => callNodeIds.has(e.target_id)).flatMap((e) => (e.source || "").split(" | ")).filter((s) => /^https?:\/\/\S+$/.test(s)))],
   };
 }

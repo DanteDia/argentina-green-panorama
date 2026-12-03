@@ -11,15 +11,14 @@ import type { AppStatus, Program } from "@/lib/arte/types";
 
 export default async function Postulacion({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { user, supabase } = await requireUser();
+  const { profile, supabase } = await requireUser();
   const { data: app } = await supabase.from("arte_applications").select("*, arte_programs(*)").eq("id", id).maybeSingle();
   if (!app) notFound();
   const p = app.arte_programs as Program;
-  const [{ data: items }, { data: profile }] = await Promise.all([
+  const [{ data: items }, history] = await Promise.all([
     supabase.from("arte_application_items").select("id, key, label, done, due_at").eq("application_id", id).order("sort"),
-    supabase.from("arte_profiles").select("node_id").eq("user_id", user.id).maybeSingle(),
+    loadHistory(p.id, profile),
   ]);
-  const history = await loadHistory(p.id, profile?.node_id ?? null);
   const st = programState(p, new Date());
   const hechos = (items || []).filter((i) => i.done).length;
 

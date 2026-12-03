@@ -10,8 +10,9 @@ describe("buildHistory", () => {
   const h = buildHistory({
     callNodeIds: new Set(["call", "alias"]), nodes, linked: new Set(["ana", "cora"]), callNodeId: "call", process: "Jurado de tres.",
     edges: [
-      e("ana", "jurado_de", "2024, 2025", "Jurado (2024) · Jurado de premiación (2025)"),
+      e("ana", "jurado_de", "2024, 2025", "Jurado de premiación (2025) · Jurado (2024)", "call", "https://cat.example/2025.pdf | https://cat.example/2024.pdf"),
       e("beto", "jurado_de", "2025", "Jurado de selección (2025)"),
+      e("beto", "jurado_de", "2025", "Jurado (2025)", "alias"),
       e("cora", "participo_en", "2024, 2025", "Seleccionado/a: 77° (2024) · Seleccionado/a: 78° (2025)"),
       e("cora", "premiado_en", "2025", "Mención (2025)", "alias"),
       e("dani", "participo_en", "2025", "Seleccionado/a: 78° (2025)"),
@@ -51,6 +52,6 @@ describe("buildHistory", () => {
     expect(ana.linked).toBe(true);
     expect(h.editions[0].jury[1].linked).toBe(false);
     expect(h.galleries).toEqual([["Galería Norte", 2]]);
-    expect(h.sources).toEqual(["https://cat.example/2025.pdf"]);
+    expect(h.sources).toEqual(["https://cat.example/2025.pdf", "https://cat.example/2024.pdf"]);
   });
 });

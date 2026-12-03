@@ -2,21 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createAdminSupabase } from "@/lib/arte/supabase-server";
 import { CV_KINDS } from "@/lib/arte/cv";
-import { escapeLike, ownPaths } from "@/lib/arte/guards";
-import { igHandle, PUBLIC_CATEGORIES } from "@/lib/arte/escena";
+import { ownPaths } from "@/lib/arte/guards";
+import { sceneEntry } from "@/lib/arte/scene-entry";
 import type { ArteProfile, ArteWork, CvItem } from "@/lib/arte/types";
-
-/** The artist's entry in the scene map, only when its Instagram is exactly theirs: never by name, never a namesake.
- *  node_id (set at onboarding, possibly by name, and writable by the artist) is trusted only under the same check. */
-async function sceneEntry(db: ReturnType<typeof createAdminSupabase>, profile: ArteProfile): Promise<string | null> {
-  const handle = igHandle(profile.instagram);
-  if (!handle) return null;
-  const q = db.from("nodes").select("id, ig:contact_info->>instagram").overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES);
-  const { data } = await (profile.node_id ? q.eq("id", profile.node_id) : q.ilike("contact_info->>instagram", `%${escapeLike(handle)}%`).limit(20));
-  const hits = (data || []).filter((n) => igHandle(n.ig) === handle);
-  if (hits.length === 1) return hits[0].id;
-  return profile.node_id && !hits.length ? sceneEntry(db, { ...profile, node_id: null }) : null;   // two entries with one handle: no guess
-}
 
 // Public portfolio: read with the service role, but only rows the artist marked public.
 async function load(slug: string) {
