@@ -30,7 +30,7 @@ export function ProgramHistory({ h, now, compact = false }: { h: History; now: D
 
       {juryEditions.length > 0 && (
         <div className="mt-4">
-          {stale && <p className="text-sm text-[var(--warn)]">El jurado de la próxima edición todavía no está publicado. El de la última y los que repiten son la mejor pista.</p>}
+          {stale && <p className="text-sm text-[var(--warn)]">Si el jurado de la próxima edición todavía no se publicó, el de la última y los que repiten son la mejor pista.</p>}
           {juryEditions.map((e) => (
             <div key={e.year} className="mt-3">
               <h3 className="eyebrow">Jurado {e.year}</h3>

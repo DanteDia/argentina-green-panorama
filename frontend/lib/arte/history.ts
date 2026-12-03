@@ -29,7 +29,7 @@ const CONTEXT_LABEL: Record<string, string> = { jurado_de: "Jurado de", curo: "C
 const yearsOf = (fecha: string | null) => (fecha || "").split(",").map((y) => y.trim()).filter((y) => /^(19|20)\d\d$/.test(y));
 /** "Jurado (2023) · Jurado de selección (2022)" -> the role for one year; "" when the edge does not say. */
 function roleIn(description: string | null, year: string): string {
-  const part = (description || "").split(" · ").find((p) => p.endsWith(`(${year})`));
+  const part = (description || "").split(" · ").map((p) => p.trim()).find((p) => p.endsWith(`(${year})`));
   return part ? part.slice(0, -`(${year})`.length).trim() : "";
 }
 
@@ -93,6 +93,6 @@ export function buildHistory(input: {
     process: input.process ?? null,
     callNodeId: input.callNodeId ?? null,
     // a hand-read edge cites one source per edition, joined by " | "
-    sources: [...new Set(edges.filter((e) => callNodeIds.has(e.target_id)).flatMap((e) => (e.source || "").split(" | ")).filter((s) => /^https?:\/\/\S+$/.test(s)))],
+    sources: [...new Set(edges.filter((e) => callNodeIds.has(e.target_id) && people.has(e.source_id)).flatMap((e) => (e.source || "").split(" | ")).filter((s) => /^https?:\/\/\S+$/.test(s)))],
   };
 }

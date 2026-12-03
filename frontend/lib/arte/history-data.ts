@@ -25,7 +25,9 @@ export async function loadHistory(programId: string, profile: ArteProfile | null
   if (!edges?.length) return null;
   const people = [...new Set(edges.map((e) => e.source_id))];
   const [ctxPages, mineRes] = await Promise.all([
-    Promise.all(chunks(people).map((c) => db.from("edges").select(EDGE_COLS).in("source_id", c).in("relationship_type", [...CONTEXT_TYPES, "representado_por"]).limit(1000))),
+    // context read from a page or a cited source (>= 0.75), never a guess from an Instagram caption or a roster scrape;
+    // 25 people per page keeps each under the 1000-row cap
+    Promise.all(chunks(people, 25).map((c) => db.from("edges").select(EDGE_COLS).in("source_id", c).in("relationship_type", [...CONTEXT_TYPES, "representado_por"]).gte("confidence", 0.75).limit(1000))),
     artistNodeId ? db.from("edges").select("target_id").eq("source_id", artistNodeId).in("relationship_type", SHOWN_TYPES).limit(300) : Promise.resolve({ data: [] as { target_id: string }[] }),
   ]);
   const context = ctxPages.flatMap((r) => (r.data || []) as HistoryEdge[]);
@@ -41,9 +43,10 @@ export async function loadHistory(programId: string, profile: ArteProfile | null
   }
   const mine = new Set([...(artistNodeId ? [artistNodeId] : []), ...(mineRes.data || []).map((e) => e.target_id)]);
   const main = calls.find((c) => c.categoria === "convocatoria");
-  return buildHistory({
+  const h = buildHistory({
     callNodeIds: new Set(callIds), edges: edges as HistoryEdge[], nodes, context, mine,
     linked: new Set([...nodes.values()].filter((n) => PUBLIC_CATEGORIES.includes(n.categoria || "")).map((n) => n.id)),
     callNodeId: main?.id ?? null, process: (main?.proceso as string | null) ?? null,
   });
+  return h.editions.length ? h : null;   // every person filtered out: the page shows its no-data note
 }
