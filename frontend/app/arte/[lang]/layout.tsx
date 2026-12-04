@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { LangProvider, LangToggle } from "@/components/arte/LangProvider";
 import { isLang, LANGS } from "@/lib/arte/i18n";
 
@@ -10,7 +11,7 @@ export default async function LangLayout({ children, params }: { children: React
   return (
     <LangProvider lang={lang}>
       <div lang={lang}>{children}</div>
-      <LangToggle />
+      <Suspense fallback={null}><LangToggle /></Suspense>
     </LangProvider>
   );
 }
