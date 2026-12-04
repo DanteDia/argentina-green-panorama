@@ -75,6 +75,9 @@ export const decodeEntities = (s: string) =>
 /** Public pages of private people: shown with their sourced relationships, not their contact data. */
 export const PRIVATE_PEOPLE = new Set(["coleccionista", "critico"]);
 export const PUBLIC_CATEGORIES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion", "feria", "escuela", "artista", "curador", "critico", "coleccionista", "coleccion", "convocatoria"];
+// The directory's default list (no type chosen) is served at /arte/escena/tipo/espacios.
+export const DEFAULT_TIPO = "espacios";
+export const isTipo = (t: string | null | undefined): t is string => !!t && PUBLIC_CATEGORIES.includes(t);
 
 /** Bios scraped from Instagram carry emails, phones and WhatsApp links: never on a public page. */
 const YEAR = /^(19|20)\d\d$/;
