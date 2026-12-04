@@ -9,7 +9,7 @@ import { formatDay } from "@/lib/arte/dates";
 import { cache, Suspense } from "react";
 import { ClaimForm, ClaimFormView } from "./ClaimForm";
 
-type Diderot = { url: string; trayectoria?: string | null; obras?: { url: string; titulo: string; precio?: string | null; disponible?: boolean; fuente: string; credito?: string }[] };
+type Diderot = { url: string; trayectoria?: string | null; visto?: string; obras?: { url: string; titulo: string; precio?: string | null; disponible?: boolean; fuente: string; credito?: string }[] };
 type Perfil = { bio?: string; linea?: string; imagenes?: { url: string; que?: string; credito?: string; fuente: string }[]; fuentes?: string[] };
 type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null; extra: { perfil?: Perfil; diderot?: Diderot } | null };
 const SHOW = 60;
@@ -48,7 +48,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const sections = relationSections(id, shownEdges(edges || []), names);
   // what each tie is ("Directora artística (2015)", the show's name) and the page it was read from
   const detail = new Map<string, { desc: string | null; src: string | null }>();
-  const shown = shownEdges(edges || []).filter((e) => names.has(e.source_id === id ? e.target_id : e.source_id));
+  const shown = shownEdges(edges || []).filter((e) => SHOWN_TYPES.includes(e.relationship_type) && names.has(e.source_id === id ? e.target_id : e.source_id));
   for (const e of shown) {
     const other = e.source_id === id ? e.target_id : e.source_id;
     const src = e.source?.split(" | ").find((u: string) => /^https?:\/\//.test(u)) ?? null;
@@ -60,6 +60,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const linked = [...names].map(([nid, name]) => ({ id: nid, name }));
   const fuentes = [...new Set([...(perfil?.fuentes || []), ...(n.extra?.diderot?.url ? [n.extra.diderot.url] : []), ...shown.flatMap((e) => (e.source || "").split(" | "))].filter((u) => /^https?:\/\//.test(u)))];
   const privado = PRIVATE_PEOPLE.has(n.categoria || "");
+  const obras = (n.extra?.diderot?.obras || []).filter((o) => /^https:\/\//.test(o.url) && /^https:\/\//.test(o.fuente));
   const imagenes = (perfil?.imagenes || []).filter((im) => /^https:\/\//.test(im.url) && /^https?:\/\//.test(im.fuente) && !(privado && im.que === "retrato"));   // no portraits of private people
   const site = publicLink(n.link);
   // a collector or a critic is a private person: their Instagram, never a scraped phone, mail or address
@@ -87,19 +88,19 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
       )}
       {site && <a href={site} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-block text-sm underline">{site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a>}
 
-      {!!n.extra?.diderot?.obras?.length && (
+      {!privado && !!obras.length && (
         <section className="mt-8">
-          <h2 className="eyebrow">Obra{n.extra.diderot.trayectoria && <> · {n.extra.diderot.trayectoria} según Diderot.art</>}</h2>
+          <h2 className="eyebrow">Obra{n.extra?.diderot?.trayectoria && <> · {n.extra.diderot.trayectoria} según Diderot.art</>}{n.extra?.diderot?.visto && <> · precios al {n.extra.diderot.visto.split("-").reverse().join("/")}</>}</h2>
           <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {n.extra.diderot.obras.slice(0, 12).map((o) => (
+            {obras.slice(0, 12).map((o) => (
               <figure key={o.fuente}>
                 <a href={o.fuente} target="_blank" rel="noopener noreferrer nofollow">
                   {/* eslint-disable-next-line @next/next/no-img-element -- outside images, shown with credit and a link to their page */}
                   <img src={o.url} alt={o.titulo} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-2xl bg-[var(--line)] object-cover" />
                 </a>
                 <figcaption className="mt-1.5 text-xs leading-snug">
-                  <span className="block">{o.titulo.replace(/^[^.]+\.\s*/, "")}</span>
-                  <span className="muted">{o.disponible === false ? "Vendida" : o.precio}{" · "}<a href={o.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">{o.credito || "Diderot.art"}</a></span>
+                  <span className="block">{o.titulo.startsWith(`${nombre}. `) ? o.titulo.slice(nombre.length + 2) : o.titulo}</span>
+                  <span className="muted">{o.disponible === false ? "No disponible" : o.precio}{" · "}<a href={o.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">{o.credito || "Diderot.art"}</a></span>
                 </figcaption>
               </figure>
             ))}
