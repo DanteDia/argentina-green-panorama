@@ -8,22 +8,26 @@ const MONTH: Record<string, string> = { enero: "January", febrero: "February", m
 // "15 dic" (formatDay in Spanish) -> "Dec 15"
 const day = (s: string) => s.replace(/\b(\d{1,2}) (ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)\.?(?![\p{L}])/gu, (_, d, m) => `${MON[m]} ${d}`);
 
-const RULES: [RegExp, string][] = [
+// the third element marks a dates.ts sentence: only there are "15 dic" and month names dates and not part of a name
+const KIND = { galería: "gallery", museo: "museum", institución: "institution", fundación: "foundation", programa: "program" };
+const IMPORT_ERR: Record<string, string> = { "no existe esa cuenta": "no such account", "Instagram no respondió": "Instagram did not respond", "usuario inválido": "invalid username", "Instagram no configurado en este entorno": "Instagram not set up here", "URL inválida": "invalid URL", "no responde": "not responding" };
+
+const RULES: [RegExp, string, boolean?][] = [
   // dates.ts: where a call stands
-  [/^Cierra en (\d+) días · (.+)$/, "Closes in $1 days · $2"],
-  [/^Cierra mañana$/, "Closes tomorrow"],
-  [/^Cierra hoy$/, "Closes today"],
-  [/^Abre el (.+) · cierre a confirmar$/, "Opens $1 · closing date to be confirmed"],
-  [/^Abre el (.+) · cierra el (.+)$/, "Opens $1 · closes $2"],
-  [/^Recurrente · ventana típica: (.+)$/, "Recurring · usual window: $1"],
-  [/^Recurrente · fecha a confirmar$/, "Recurring · date to be confirmed"],
-  [/^Cerró el (.+) · vuelve: (.+)$/, "Closed $1 · comes back: $2"],
-  [/^Cerró el (.+)$/, "Closed $1"],
-  [/^Fecha a confirmar \(la fuente indica (.+) de (\d{4})\)$/, "Date to be confirmed (the source says $1 $2)"],
-  [/^Su convocatoria suele ser en esta época \((.+)\) · confirmá la fecha en su sitio$/, "Its call usually opens around this time ($1) · confirm the date on its website"],
-  [/^Suele estar abierta en esta época \((.+)\) · confirmá la fecha en su sitio$/, "It is usually open around this time ($1) · confirm the date on its website"],
-  [/^Su convocatoria suele ser en (\p{L}+) \((.+?)\)(?: · la última cerró el (.+?))? · fecha a confirmar$/u, "Its call is usually in $1 ($2)§$3 · date to be confirmed"],
-  [/^Suele abrir en (\p{L}+) \((.+?)\)(?: · la última cerró el (.+?))? · fecha a confirmar$/u, "It usually opens in $1 ($2)§$3 · date to be confirmed"],
+  [/^Cierra en (\d+) días · (.+)$/, "Closes in $1 days · $2", true],
+  [/^Cierra mañana$/, "Closes tomorrow", true],
+  [/^Cierra hoy$/, "Closes today", true],
+  [/^Abre el (.+) · cierre a confirmar$/, "Opens $1 · closing date to be confirmed", true],
+  [/^Abre el (.+) · cierra el (.+)$/, "Opens $1 · closes $2", true],
+  [/^Recurrente · ventana típica: (.+)$/, "Recurring · usual window: $1", true],
+  [/^Recurrente · fecha a confirmar$/, "Recurring · date to be confirmed", true],
+  [/^Cerró el (.+) · vuelve: (.+)$/, "Closed $1 · comes back: $2", true],
+  [/^Cerró el (.+)$/, "Closed $1", true],
+  [/^Fecha a confirmar \(la fuente indica (.+) de (\d{4})\)$/, "Date to be confirmed (the source says $1 $2)", true],
+  [/^Su convocatoria suele ser en esta época \((.+)\) · confirmá la fecha en su sitio$/, "Its call usually opens around this time ($1) · confirm the date on its website", true],
+  [/^Suele estar abierta en esta época \((.+)\) · confirmá la fecha en su sitio$/, "It is usually open around this time ($1) · confirm the date on its website", true],
+  [/^Su convocatoria suele ser en (\p{L}+) \((.+?)\)(?: · la última cerró el (.+?))? · fecha a confirmar$/u, "Its call is usually in $1 ($2)§$3 · date to be confirmed", true],
+  [/^Suele abrir en (\p{L}+) \((.+?)\)(?: · la última cerró el (.+?))? · fecha a confirmar$/u, "It usually opens in $1 ($2)§$3 · date to be confirmed", true],
   // match.ts: why a call fits
   [/^Es de (.+), no de artes visuales$/, "It is for $1, not visual arts"],
   [/^Tiene foco en arte y tecnología, como tu obra$/, "It focuses on art and technology, like your work"],
@@ -76,8 +80,8 @@ const RULES: [RegExp, string][] = [
   [/^No pudimos generarlo ahora\. Probá de nuevo en un momento\.$/, "We couldn't generate it now. Try again in a moment."],
   // discover.ts: why a space or artist is close to you
   [/^lo seguís en Instagram$/, "you follow them on Instagram"], [/^la seguís en Instagram$/, "you follow it on Instagram"],
-  [/^comparten (galería|museo|institución|fundación|programa) (.+)$/, "you share the $1 $2"],
-  [/^vínculo con (galería|museo|institución|fundación|programa) (.+)$/, "linked to the $1 $2"],
+  [/^comparten (galería|museo|institución|fundación|programa) (.+)$/, "you share the §k$1 $2"],
+  [/^vínculo con (galería|museo|institución|fundación|programa) (.+)$/, "linked to the §k$1 $2"],
   [/^temas en común: (.+)$/, "themes in common: $1"],
   [/^conexión con (\d+) artistas? que seguís$/, "connected to $1 artist(s) you follow"],
   // the import routes: what the onboarding and Descubrir show when Instagram or a website can't be read
@@ -102,15 +106,16 @@ const RULES: [RegExp, string][] = [
 export function en(s: string): string {
   const gap = /^Completar perfil: (.+)$/.exec(s);
   if (gap) return `Complete profile: ${en(gap[1])}`;
-  for (const [re, to] of RULES) {
-    if (re.test(s)) {
-      return day(s.replace(re, to))
-        .replace(/§([^·]+?)(?= ·)/, (_, last) => ` · the last one closed ${day(last).replace(/ de (\d{4})$/, " $1")}`)
-        .replace(/§/, "")
-        .replace(/\b(galería|museo|institución|fundación|programa)\b(?= )/g, (m) => ({ galería: "gallery", museo: "museum", institución: "institution", fundación: "foundation", programa: "program" })[m]!)
-        .replace(/\((no existe esa cuenta|Instagram no respondió|usuario inválido|Instagram no configurado en este entorno|URL inválida|no responde)\)/, (_, m) => `(${({ "no existe esa cuenta": "no such account", "Instagram no respondió": "Instagram did not respond", "usuario inválido": "invalid username", "Instagram no configurado en este entorno": "Instagram not set up here", "URL inválida": "invalid URL", "no responde": "not responding" } as Record<string, string>)[m]})`)
-        .replace(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/g, (m) => MONTH[m]);
-    }
+  for (const [re, to, date] of RULES) {
+    if (!re.test(s)) continue;
+    // §k marks the kind of place in the two discover rules: the place's own name after it is left alone
+    const out = s.replace(re, to).replace(/§k(galería|museo|institución|fundación|programa)/, (_, k: string) => (KIND as Record<string, string>)[k])
+      .replace(/\((no existe esa cuenta|Instagram no respondió|usuario inválido|Instagram no configurado en este entorno|URL inválida|no responde)\)/, (_, m: string) => `(${IMPORT_ERR[m]})`);
+    if (!date) return out;
+    return day(out)
+      .replace(/§([^·]+?)(?= ·)/, (_, last) => ` · the last one closed ${day(last).replace(/ de (\d{4})$/, " $1")}`)
+      .replace(/§/, "")
+      .replace(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/g, (m) => MONTH[m]);
   }
   return s;
 }

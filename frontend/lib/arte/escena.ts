@@ -18,7 +18,7 @@ const TYPES: [string, string, string, string, string][] = [
   ["dirige", "Dirige", "Dirigido por", "Directs", "Directed by"],
   ["fundo", "Fundó", "Fundado por", "Founded", "Founded by"],
   ["participo_en", "Participó en", "Participaron", "Took part in", "Participants"],
-  ["participa_en", "Participa en", "Participan", "Takes part in", "Participants"],
+  ["participa_en", "Participa en", "Participan", "Takes part in", "Current participants"],
   ["vende_en", "Vende en", "Venden acá", "Sells at", "Sell here"],
   ["formado_en", "Se formó en", "Se formaron acá", "Trained at", "Trained here"],
   ["trabaja_en", "Trabaja en", "Trabajan acá", "Works at", "Work here"],
