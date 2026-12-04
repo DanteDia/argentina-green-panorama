@@ -1,0 +1,89 @@
+// The sentences the matching, date and checklist code builds are written in Spanish (lib/arte/dates.ts, match.ts,
+// eligibility.ts, completeness.ts). Rather than thread a language through every function and its tests, the page
+// translates them when it shows them in English. A sentence with no rule here stays in Spanish: the test lists them all.
+import type { Lang } from "./i18n";
+
+const MON: Record<string, string> = { ene: "Jan", feb: "Feb", mar: "Mar", abr: "Apr", may: "May", jun: "Jun", jul: "Jul", ago: "Aug", sep: "Sep", sept: "Sep", set: "Sep", oct: "Oct", nov: "Nov", dic: "Dec" };
+const MONTH: Record<string, string> = { enero: "January", febrero: "February", marzo: "March", abril: "April", mayo: "May", junio: "June", julio: "July", agosto: "August", septiembre: "September", octubre: "October", noviembre: "November", diciembre: "December" };
+// "15 dic" (formatDay in Spanish) -> "Dec 15"
+const day = (s: string) => s.replace(/\b(\d{1,2}) (ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)\.?(?![\p{L}])/gu, (_, d, m) => `${MON[m]} ${d}`);
+
+const RULES: [RegExp, string][] = [
+  // dates.ts: where a call stands
+  [/^Cierra en (\d+) días · (.+)$/, "Closes in $1 days · $2"],
+  [/^Cierra mañana$/, "Closes tomorrow"],
+  [/^Cierra hoy$/, "Closes today"],
+  [/^Abre el (.+) · cierre a confirmar$/, "Opens $1 · closing date to be confirmed"],
+  [/^Abre el (.+) · cierra el (.+)$/, "Opens $1 · closes $2"],
+  [/^Recurrente · ventana típica: (.+)$/, "Recurring · usual window: $1"],
+  [/^Recurrente · fecha a confirmar$/, "Recurring · date to be confirmed"],
+  [/^Cerró el (.+) · vuelve: (.+)$/, "Closed $1 · comes back: $2"],
+  [/^Cerró el (.+)$/, "Closed $1"],
+  [/^Fecha a confirmar \(la fuente indica (.+) de (\d{4})\)$/, "Date to be confirmed (the source says $1 $2)"],
+  [/^Su convocatoria suele ser en esta época \((.+)\) · confirmá la fecha en su sitio$/, "Its call usually opens around this time ($1) · confirm the date on its website"],
+  [/^Suele estar abierta en esta época \((.+)\) · confirmá la fecha en su sitio$/, "It is usually open around this time ($1) · confirm the date on its website"],
+  [/^Su convocatoria suele ser en (\p{L}+) \((.+?)\)(?: · la última cerró el (.+?))? · fecha a confirmar$/u, "Its call is usually in $1 ($2)§$3 · date to be confirmed"],
+  [/^Suele abrir en (\p{L}+) \((.+?)\)(?: · la última cerró el (.+?))? · fecha a confirmar$/u, "It usually opens in $1 ($2)§$3 · date to be confirmed"],
+  // match.ts: why a call fits
+  [/^Es de (.+), no de artes visuales$/, "It is for $1, not visual arts"],
+  [/^Tiene foco en arte y tecnología, como tu obra$/, "It focuses on art and technology, like your work"],
+  [/^Conecta con tu obra: (.+)$/, "Connects with your work: $1"],
+  [/^Buen tipo de oportunidad para tu momento de carrera$/, "A good kind of opportunity for your career stage"],
+  [/^Programa de referencia internacional$/, "An international reference program"],
+  [/^Referencia en la escena argentina$/, "A reference in the Argentine scene"],
+  [/^La organiza (.+), que ya es parte de tu escena$/, "Organized by $1, already part of your scene"],
+  [/^Artistas afines a vos pasaron por acá$/, "Artists close to you have been here"],
+  [/^Con apoyo económico: te pagan o te cubren el viaje$/, "Funded: they pay you or cover your travel"],
+  [/^Sin costo de residencia$/, "No residency fee"],
+  [/^Llegás justo: necesitás ~(\d+) días$/, "Tight timing: you need ~$1 days"],
+  [/^Por su calendario habitual, conviene prepararla ahora$/, "Given its usual calendar, it is worth preparing it now"],
+  [/^Abre pronto: podés prepararla con tiempo$/, "Opens soon: you can prepare it ahead"],
+  [/^Para agendar: vuelve a abrir$/, "Save the date: it opens again"],
+  // eligibility.ts
+  [/^Restringida a artistas de otra nacionalidad$/, "Restricted to artists of another nationality"],
+  [/^Pide otra nacionalidad$/, "Requires another nationality"],
+  [/^Pide residencia en otro país$/, "Requires residence in another country"],
+  [/^Confirmá tu año de nacimiento: tiene límite de edad$/, "Confirm your year of birth: it has an age limit"],
+  [/^Pide edad mínima de (\d+)$/, "Minimum age $1"],
+  [/^Supera la edad máxima \((\d+)\)$/, "Over the maximum age ($1)"],
+  [/^Es para otro momento de carrera$/, "It is for a different career stage"],
+  // completeness.ts: what to do next on the profile
+  [/^obras \(subí al menos 6 con imagen\)$/, "works (upload at least 6 with an image)"],
+  [/^obras \(tenés (\d+), sumá hasta 6\)$/, "works (you have $1, add up to 6)"],
+  [/^statement$/, "statement"],
+  [/^bio corta$/, "short bio"],
+  [/^bio larga$/, "long bio"],
+  [/^bio corta en inglés$/, "short bio in English"],
+  [/^statement en inglés$/, "statement in English"],
+  [/^fichas técnicas \((\d+) obras sin técnica o medidas\)$/, "technical details ($1 works without technique or size)"],
+  [/^imágenes en todas las obras$/, "images on every work"],
+  [/^CV \(formación, muestras, premios\)$/, "CV (education, shows, prizes)"],
+  [/^nombre$/, "name"],
+  [/^año de nacimiento y ciudad$/, "year of birth and city"],
+  [/^web o Instagram$/, "website or Instagram"],
+  [/^disciplinas y temas de tu obra$/, "disciplines and themes of your work"],
+  // history.ts: what else a juror does
+  [/^Jurado de (.+)$/, "Juror of $1"], [/^Curó (.+)$/, "Curated $1"], [/^Dirige (.+)$/, "Directs $1"], [/^Trabaja en (.+)$/, "Works at $1"], [/^Fundó (.+)$/, "Founded $1"],
+  // labels: a call's state, its cost, its kind
+  [/^abierta$/, "open"], [/^cierra hoy$/, "closes today"], [/^próxima$/, "upcoming"], [/^cerrada$/, "closed"], [/^recurrente$/, "recurring"],
+  [/^con apoyo económico$/, "funded"], [/^sin costo$/, "free"], [/^costo bajo$/, "low cost"],
+  [/^beca$/i, "grant"], [/^residencia$/i, "residency"], [/^premio$/i, "prize"], [/^salón$/i, "salon"], [/^convocatoria$/i, "open call"],
+  [/^open call$/i, "open call"], [/^concurso$/i, "competition"], [/^subsidio$/i, "grant"], [/^clínica$/i, "critique program"],
+  [/^programa$/i, "program"], [/^taller$/i, "workshop"], [/^feria$/i, "fair"], [/^bienal$/i, "biennial"], [/^muestra$/i, "exhibition"],
+];
+
+/** The English for a sentence built in Spanish by the app's own code, or the sentence as is. */
+export function en(s: string): string {
+  for (const [re, to] of RULES) {
+    if (re.test(s)) {
+      return day(s.replace(re, to))
+        .replace(/§([^·]+?)(?= ·)/, (_, last) => ` · the last one closed ${day(last).replace(/ de (\d{4})$/, " $1")}`)
+        .replace(/§/, "")
+        .replace(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/g, (m) => MONTH[m]);
+    }
+  }
+  return s;
+}
+
+/** `const L = say(lang)`: shows the app's Spanish sentences in the page's language. */
+export const say = (lang: Lang) => (s: string) => (lang === "en" ? en(s) : s);
