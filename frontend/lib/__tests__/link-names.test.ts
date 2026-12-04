@@ -9,6 +9,7 @@ describe("linkNames", () => {
     ]);
     expect(linkNames("MUNTREFS no es MUNTREF", people)).toEqual(["MUNTREFS no es ", { id: "m", name: "MUNTREF" }]);
     expect(linkNames("Sin nombres", [])).toEqual(["Sin nombres"]);
-    expect(linkNames("muntref y Sur", [...people, { id: "s", name: "Sur" }])).toEqual(["muntref y Sur"]);   // case and length guard
+    expect(linkNames("Curó en Bienalsur", [{ id: "b", name: "BIENALSUR" }])).toEqual(["Curó en ", { id: "b", name: "Bienalsur" }]);   // any case
+    expect(linkNames("arte del Sur", [{ id: "s", name: "Sur" }, { id: "a", name: "Arte" }])).toEqual(["arte del Sur"]);   // short and common words never link
   });
 });
