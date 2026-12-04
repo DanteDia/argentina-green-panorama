@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createAdminSupabase } from "@/lib/arte/supabase-server";
-import { CV_KINDS } from "@/lib/arte/cv";
+import { cvKinds } from "@/lib/arte/cv";
+import { asLang, tr, type Lang } from "@/lib/arte/i18n";
 import { ownPaths } from "@/lib/arte/guards";
 import { sceneEntry } from "@/lib/arte/scene-entry";
 import type { ArteProfile, ArteWork, CvItem } from "@/lib/arte/types";
 
 // Public portfolio: read with the service role, but only rows the artist marked public.
-async function load(slug: string) {
+async function load(slug: string, lang: Lang) {
   const db = createAdminSupabase();
   const { data: p } = await db.from("arte_profiles").select("*").eq("slug", slug).eq("portfolio_public", true).maybeSingle();
   if (!p) return null;
@@ -15,27 +16,32 @@ async function load(slug: string) {
   const [w, c, t, scene] = await Promise.all([
     db.from("arte_works").select("*").eq("user_id", profile.user_id).eq("public", true).order("sort"),
     db.from("arte_cv_items").select("*").eq("user_id", profile.user_id).eq("confirmed", true).order("year", { ascending: false }),
-    db.from("arte_texts").select("kind, body").eq("user_id", profile.user_id).is("application_id", null).eq("lang", "es").in("kind", ["bio_long", "statement"]).order("version", { ascending: false }),
+    db.from("arte_texts").select("kind, body, lang").eq("user_id", profile.user_id).is("application_id", null).in("lang", ["es", "en"]).in("kind", ["bio_long", "statement"]).order("version", { ascending: false }),
     sceneEntry(db, profile),
   ]);
   const works = (w.data || []) as ArteWork[];
   const paths = ownPaths(works.map((x) => x.images[0]).filter(Boolean), profile.user_id);
   const { data: signed } = paths.length ? await db.storage.from("arte-private").createSignedUrls(paths, 3600) : { data: [] };
   const url = new Map((signed || []).map((s) => [s.path, s.signedUrl]));
-  const text = (k: string) => (t.data || []).find((x) => x.kind === k)?.body ?? "";
+  // the artist's own English text when they wrote one, else their Spanish one
+  const text = (k: string) => ((t.data || []) as { kind: string; body: string; lang: string }[]).filter((x) => x.kind === k).sort((a, b) => Number(b.lang === lang) - Number(a.lang === lang))[0]?.body ?? "";
   return { profile, works: works.map((x) => ({ ...x, src: url.get(x.images[0]) ?? null })), cv: (c.data || []) as CvItem[], bio: text("bio_long"), statement: text("statement"), sceneId: scene };
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const d = await load((await params).slug);
-  return d ? { title: `${d.profile.name} · Portfolio`, description: d.statement.slice(0, 160) || `Obra de ${d.profile.name}` } : { title: "Portfolio" };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string; lang: string }> }): Promise<Metadata> {
+  const { slug, lang } = await params;
+  const d = await load(slug, asLang(lang));
+  return d ? { title: `${d.profile.name} · Portfolio`, description: d.statement.slice(0, 160) || tr(asLang(lang))(`Obra de ${d.profile.name}`, `Work by ${d.profile.name}`) } : { title: "Portfolio" };
 }
 
-export default async function Portfolio({ params }: { params: Promise<{ slug: string }> }) {
-  const d = await load((await params).slug);
+export default async function Portfolio({ params }: { params: Promise<{ slug: string; lang: string }> }) {
+  const { slug } = await params;
+  const lang = asLang((await params).lang);
+  const t = tr(lang);
+  const d = await load(slug, lang);
   if (!d) notFound();
   const { profile: p } = d;
-  const grupos = CV_KINDS.map(([k, l]) => [l, d.cv.filter((c) => c.kind === k)] as const).filter(([, xs]) => xs.length);
+  const grupos = cvKinds(lang).map(([k, l]) => [l, d.cv.filter((c) => c.kind === k)] as const).filter(([, xs]) => xs.length);
   return (
     <main className="mx-auto max-w-5xl px-6 py-16">
       <p className="eyebrow">Portfolio</p>
@@ -45,7 +51,7 @@ export default async function Portfolio({ params }: { params: Promise<{ slug: st
         {p.website && <a href={p.website} className="underline" target="_blank" rel="noreferrer">Web</a>}
         {p.instagram && <a href={`https://instagram.com/${p.instagram}`} className="underline" target="_blank" rel="noreferrer">Instagram</a>}
         {p.email_public && <a href={`mailto:${p.email_public}`} className="underline">{p.email_public}</a>}
-        {d.sceneId && <a href={`/arte/escena/${d.sceneId}`} className="underline">Ver en la escena</a>}
+        {d.sceneId && <a href={`/arte/escena/${d.sceneId}`} className="underline">{t("Ver en la escena", "See on the scene map")}</a>}
       </p>
       {d.statement && <p className="mt-10 max-w-3xl text-lg leading-relaxed text-[var(--ink-2)] whitespace-pre-line">{d.statement}</p>}
       {d.works.length > 0 && (
@@ -60,7 +66,7 @@ export default async function Portfolio({ params }: { params: Promise<{ slug: st
         </section>
       )}
       <div className="mt-16 grid gap-10 md:grid-cols-2">
-        {d.bio && <section><h2 className="eyebrow">Biografía</h2><p className="mt-3 leading-relaxed text-[var(--ink-2)] whitespace-pre-line">{d.bio}</p></section>}
+        {d.bio && <section><h2 className="eyebrow">{t("Biografía", "Biography")}</h2><p className="mt-3 leading-relaxed text-[var(--ink-2)] whitespace-pre-line">{d.bio}</p></section>}
         {grupos.length > 0 && (
           <section><h2 className="eyebrow">CV</h2>
             {grupos.map(([l, xs]) => <div key={l} className="mt-4"><p className="text-sm font-medium">{l}</p>
@@ -68,7 +74,7 @@ export default async function Portfolio({ params }: { params: Promise<{ slug: st
           </section>
         )}
       </div>
-      <p className="mt-20 text-xs muted">Portfolio en IndustriesVerified · Escena</p>
+      <p className="mt-20 text-xs muted">{t("Portfolio en IndustriesVerified · Escena", "Portfolio on IndustriesVerified · Escena")}</p>
     </main>
   );
 }

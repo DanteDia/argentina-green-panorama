@@ -2,6 +2,7 @@
 // behind it to join as co-authors of the map, with the contact data they publish and a way to ask for its removal.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { asLang, clusterName, tr } from "@/lib/arte/i18n";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { contactLines, decodeEntities, PRIVATE_PEOPLE, PUBLIC_CATEGORIES, publicLink, linkNames, redactContacts, relationSections, shownEdges, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
@@ -12,6 +13,7 @@ import { ClaimForm, ClaimFormView } from "./ClaimForm";
 type Diderot = { url: string; trayectoria?: string | null; visto?: string; obras?: { url: string; titulo: string; precio?: string | null; disponible?: boolean; fuente: string; credito?: string }[] };
 type Perfil = { bio?: string; linea?: string; imagenes?: { url: string; que?: string; credito?: string; fuente: string }[]; fuentes?: string[] };
 type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null; extra: { perfil?: Perfil; diderot?: Diderot } | null };
+const TRAYECTORIA_EN: Record<string, string> = { emergente: "emerging", "carrera joven": "early career", "carrera media": "mid-career", "carrera consolidada": "established" };
 const SHOW = 60;
 const CITED = new Set(["perfil-investigado", "lectura-manual"]);
 
@@ -27,13 +29,17 @@ const load = cache(async (id: string) => {
   return data as Node | null;
 });
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const n = await load((await params).id);
-  return n ? { title: `${decodeEntities(n.nombre)} en la escena del arte argentino · Escena`, description: `${n.cluster ?? ""}: con quién trabaja, muestras y vínculos en el mapa de la escena.` } : {};
+export async function generateMetadata({ params }: { params: Promise<{ id: string; lang: string }> }): Promise<Metadata> {
+  const { id, lang } = await params;
+  const n = await load(id);
+  const t = tr(asLang(lang));
+  return n ? { title: t(`${decodeEntities(n.nombre)} en la escena del arte argentino · Escena`, `${decodeEntities(n.nombre)} in the Argentine art scene · Escena`), description: t(`${n.cluster ?? ""}: con quién trabaja, muestras y vínculos en el mapa de la escena.`, `${clusterName(n.cluster ?? "", asLang(lang))}: who they work with, shows and ties on the scene map.`) } : {};
 }
 
-export default async function Ficha({ params }: { params: Promise<{ id: string }> }) {
+export default async function Ficha({ params }: { params: Promise<{ id: string; lang: string }> }) {
   const { id } = await params;
+  const lang = asLang((await params).lang);
+  const t = tr(lang);
   const n = await load(id);
   if (!n || !supabase) notFound();
   const [{ data: edges }, { data: events }] = await Promise.all([
@@ -45,7 +51,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));   // a long id list overflows the URL
   const pages = await Promise.all(chunks.map((c) => supabase!.from("nodes").select("id, nombre").in("id", c).overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES)));
   for (const { data } of pages) for (const r of data || []) names.set(r.id, decodeEntities(r.nombre));
-  const sections = relationSections(id, shownEdges(edges || []), names);
+  const sections = relationSections(id, shownEdges(edges || []), names, lang);
   // what each tie is ("Directora artística (2015)", the show's name) and the page it was read from
   const detail = new Map<string, { desc: string | null; src: string | null }>();
   const shown = shownEdges(edges || []).filter((e) => SHOWN_TYPES.includes(e.relationship_type) && names.has(e.source_id === id ? e.target_id : e.source_id));
@@ -64,24 +70,24 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const imagenes = (perfil?.imagenes || []).filter((im) => /^https:\/\//.test(im.url) && /^https?:\/\//.test(im.fuente) && !(privado && im.que === "retrato"));   // no portraits of private people
   const site = publicLink(n.link);
   // a collector or a critic is a private person: their Instagram, never a scraped phone, mail or address
-  const contacto = contactLines(n.contact_info).filter((l) => !PRIVATE_PEOPLE.has(n.categoria || "") || l.label === "Instagram");
+  const contacto = contactLines(n.contact_info, lang).filter((l) => !PRIVATE_PEOPLE.has(n.categoria || "") || l.label === "Instagram");
   const nombre = decodeEntities(n.nombre);
   const bio = n.descripcion ? redactContacts(decodeEntities(n.descripcion)) : "";
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-10 md:py-16">
-      <Link href="/arte/escena" className="eyebrow">← La escena</Link>
-      <p className="mt-8 text-sm muted">{n.cluster}</p>
+      <Link href="/arte/escena" className="eyebrow">← {t("La escena", "The scene")}</Link>
+      <p className="mt-8 text-sm muted">{n.cluster && clusterName(n.cluster, lang)}</p>
       <h1 className="display mt-1 text-4xl md:text-5xl">{nombre}</h1>
       {bio && <p className="mt-3 max-w-2xl text-[var(--ink-2)]">{linkNames(bio, linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{x.name}</Link>)}</p>}
-      {perfil?.linea && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">Su línea</span>{linkNames(redactContacts(perfil.linea), linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2">{x.name}</Link>)}</p>}
+      {perfil?.linea && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">{t("Su línea", "Their line")}</span>{linkNames(redactContacts(perfil.linea), linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2">{x.name}</Link>)}</p>}
       {!!imagenes.length && (
         <div className="mt-6 flex snap-x gap-3 overflow-x-auto pb-2">
           {imagenes.map((im, k) => (
             <figure key={k} className="w-56 shrink-0 snap-start">
               {/* eslint-disable-next-line @next/next/no-img-element -- images from many outside sites, shown with credit and source */}
               <img src={im.url} alt={[im.que, im.credito].filter(Boolean).join(" · ") || nombre} loading="lazy" referrerPolicy="no-referrer" className="h-40 w-56 rounded-2xl bg-[var(--line)] object-cover" />
-              <figcaption className="mt-1 text-[11px] leading-snug muted">{im.credito && <>{im.credito} · </>}<a href={im.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">fuente</a></figcaption>
+              <figcaption className="mt-1 text-[11px] leading-snug muted">{im.credito && <>{im.credito} · </>}<a href={im.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">{t("fuente", "source")}</a></figcaption>
             </figure>
           ))}
         </div>
@@ -90,7 +96,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
 
       {!privado && !!obras.length && (
         <section className="mt-8">
-          <h2 className="eyebrow">Obra{n.extra?.diderot?.trayectoria && <> · {n.extra.diderot.trayectoria} según Diderot.art</>}{n.extra?.diderot?.visto && <> · precios al {n.extra.diderot.visto.split("-").reverse().join("/")}</>}</h2>
+          <h2 className="eyebrow">{t("Obra", "Work")}{n.extra?.diderot?.trayectoria && <> · {t(`${n.extra.diderot.trayectoria} según Diderot.art`, `${TRAYECTORIA_EN[n.extra.diderot.trayectoria] ?? n.extra.diderot.trayectoria} according to Diderot.art`)}</>}{n.extra?.diderot?.visto && <> · {t("precios al", "prices as of")} {formatDay(n.extra.diderot.visto, lang)}</>}</h2>
           <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {obras.slice(0, 12).map((o) => (
               <figure key={o.fuente}>
@@ -100,7 +106,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
                 </a>
                 <figcaption className="mt-1.5 text-xs leading-snug">
                   <span className="block">{o.titulo.startsWith(`${nombre}. `) ? o.titulo.slice(nombre.length + 2) : o.titulo}</span>
-                  <span className="muted">{o.disponible === false ? "No disponible" : o.precio}{" · "}<a href={o.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">{o.credito || "Diderot.art"}</a></span>
+                  <span className="muted">{o.disponible === false ? t("No disponible", "Not available") : o.precio}{" · "}<a href={o.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">{o.credito || "Diderot.art"}</a></span>
                 </figcaption>
               </figure>
             ))}
@@ -112,7 +118,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         <div className="min-w-0 space-y-4">
           {contacto.length > 0 && (
             <section className="card p-5">
-              <h2 className="eyebrow">Contacto</h2>
+              <h2 className="eyebrow">{t("Contacto", "Contact")}</h2>
               <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
                 {contacto.map((c, i) => (
                   <div key={i} className="contents">
@@ -121,7 +127,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
                   </div>
                 ))}
               </dl>
-              <p className="mt-3 text-xs muted">¿Son tus datos? <Link href={`/arte/datos?ficha=${n.id}#pedido`} className="underline">Pedí que los corrijamos o los saquemos</Link>.</p>
+              <p className="mt-3 text-xs muted">{t("¿Son tus datos?", "Is this your data?")} <Link href={`/arte/datos?ficha=${n.id}#pedido`} className="underline">{t("Pedí que los corrijamos o los saquemos", "Ask us to correct or remove it")}</Link>.</p>
             </section>
           )}
           {sections.map((s) => (
@@ -134,26 +140,26 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
                     return (
                       <li key={i.id}><Link href={`/arte/escena/${i.id}`} className="font-medium underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{i.name}</Link>
                         {d?.desc && <span className="muted"> · {d.desc}</span>}
-                        {d?.src && <a href={d.src} target="_blank" rel="noopener noreferrer nofollow" className="ml-1 text-[11px] muted underline">fuente</a>}</li>
+                        {d?.src && <a href={d.src} target="_blank" rel="noopener noreferrer nofollow" className="ml-1 text-[11px] muted underline">{t("fuente", "source")}</a>}</li>
                     );
                   })}
-                  {s.items.length > SHOW && <li className="muted">y {s.items.length - SHOW} más</li>}
+                  {s.items.length > SHOW && <li className="muted">{t(`y ${s.items.length - SHOW} más`, `and ${s.items.length - SHOW} more`)}</li>}
                 </ul>
               ) : (
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {s.items.slice(0, SHOW).map((i) => <li key={i.id}><Link href={`/arte/escena/${i.id}`} className="pill hover:bg-white">{i.name}</Link></li>)}
-                  {s.items.length > SHOW && <li className="pill">y {s.items.length - SHOW} más</li>}
+                  {s.items.length > SHOW && <li className="pill">{t(`y ${s.items.length - SHOW} más`, `and ${s.items.length - SHOW} more`)}</li>}
                 </ul>
               )}
             </section>
           ))}
-          {!sections.length && <p className="card p-5 muted">Todavía no tenemos vínculos cargados para esta ficha.</p>}
+          {!sections.length && <p className="card p-5 muted">{t("Todavía no tenemos vínculos cargados para esta ficha.", "We have no ties loaded for this page yet.")}</p>}
           {!!events?.length && (
             <section className="card p-5">
-              <h2 className="eyebrow">Muestras y actividades</h2>
+              <h2 className="eyebrow">{t("Muestras y actividades", "Shows and events")}</h2>
               <ul className="mt-3 space-y-2 text-sm">
                 {events.map((e) => (
-                  <li key={e.id}>{e.starts_on && <span className="muted">{formatDay(e.starts_on)} · </span>}
+                  <li key={e.id}>{e.starts_on && <span className="muted">{formatDay(e.starts_on, lang)} · </span>}
                     {e.url ? <a href={e.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{e.title}</a> : e.title}</li>
                 ))}
               </ul>
@@ -162,16 +168,16 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         </div>
 
         <aside id="sumate" className="card-deep h-fit p-5 lg:sticky lg:top-6">
-          <h2 className="display text-xl">¿Sos parte de {nombre}?</h2>
-          <p className="mt-2 text-sm opacity-90">Este mapa lo armamos con fuentes públicas. Sumate como coautor: corregí la ficha, sumá a tus artistas y tus muestras, y aparecé ante los artistas que buscan dónde mostrar.</p>
+          <h2 className="display text-xl">{t(`¿Sos parte de ${nombre}?`, `Are you part of ${nombre}?`)}</h2>
+          <p className="mt-2 text-sm opacity-90">{t("Este mapa lo armamos con fuentes públicas. Sumate como coautor: corregí la ficha, sumá a tus artistas y tus muestras, y aparecé ante los artistas que buscan dónde mostrar.", "We build this map from public sources. Join as a co-author: correct this page, add your artists and your shows, and show up for the artists looking for where to exhibit.")}</p>
           <Suspense fallback={<ClaimFormView nodeId={n.id} sp={null} />}><ClaimForm nodeId={n.id} /></Suspense>
-          <Link href={`/arte/datos?ficha=${n.id}#pedido`} className="mt-4 block text-xs underline opacity-80">¿Preferís que saquemos esta ficha?</Link>
+          <Link href={`/arte/datos?ficha=${n.id}#pedido`} className="mt-4 block text-xs underline opacity-80">{t("¿Preferís que saquemos esta ficha?", "Would you rather we take this page down?")}</Link>
         </aside>
       </div>
       {fuentes.length > 0 && (
-        <p className="mt-10 text-[11px] leading-relaxed muted">Fuentes:{" "}
+        <p className="mt-10 text-[11px] leading-relaxed muted">{t("Fuentes:", "Sources:")}{" "}
           {fuentes.slice(0, 30).map((u, i) => <span key={u}>{i > 0 && " · "}<a href={u} target="_blank" rel="noopener noreferrer nofollow" className="underline">{u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 48)}</a></span>)}
-          {fuentes.length > 30 && <> · y {fuentes.length - 30} más</>}
+          {fuentes.length > 30 && <> · {t(`y ${fuentes.length - 30} más`, `and ${fuentes.length - 30} more`)}</>}
         </p>
       )}
     </main>
