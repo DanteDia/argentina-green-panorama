@@ -62,6 +62,18 @@ const RULES: [RegExp, string][] = [
   [/^año de nacimiento y ciudad$/, "year of birth and city"],
   [/^web o Instagram$/, "website or Instagram"],
   [/^disciplinas y temas de tu obra$/, "disciplines and themes of your work"],
+  // checklist.ts: the steps of an application (stored with the application, in Spanish)
+  [/^Leer las bases oficiales$/, "Read the official guidelines"],
+  [/^Estudiar al jurado y a los artistas que quedaron antes$/, "Study the jury and the artists selected before"],
+  [/^Proyecto$/, "Project"], [/^Presupuesto$/, "Budget"], [/^Biografía$/, "Biography"], [/^Carta de motivación$/, "Cover letter"],
+  [/^Seleccionar (\d+) obras con ficha$/, "Select $1 works with technical details"],
+  [/^Armar portfolio \/ dossier$/, "Put together the portfolio / dossier"],
+  [/^Pagar inscripción \((.+)\)$/, "Pay the entry fee ($1)"],
+  [/^Exportar el dossier y revisarlo$/, "Export the dossier and review it"],
+  [/^Enviar postulación$/, "Send the application"],
+  // ai-answer.ts
+  [/^Llegaste al límite de borradores con IA por hoy\. Mañana podés seguir\.$/, "You reached today's limit of AI drafts. You can continue tomorrow."],
+  [/^No pudimos generarlo ahora\. Probá de nuevo en un momento\.$/, "We couldn't generate it now. Try again in a moment."],
   // history.ts: what else a juror does
   [/^Jurado de (.+)$/, "Juror of $1"], [/^Curó (.+)$/, "Curated $1"], [/^Dirige (.+)$/, "Directs $1"], [/^Trabaja en (.+)$/, "Works at $1"], [/^Fundó (.+)$/, "Founded $1"],
   // labels: a call's state, its cost, its kind
@@ -74,6 +86,8 @@ const RULES: [RegExp, string][] = [
 
 /** The English for a sentence built in Spanish by the app's own code, or the sentence as is. */
 export function en(s: string): string {
+  const gap = /^Completar perfil: (.+)$/.exec(s);
+  if (gap) return `Complete profile: ${en(gap[1])}`;
   for (const [re, to] of RULES) {
     if (re.test(s)) {
       return day(s.replace(re, to))
