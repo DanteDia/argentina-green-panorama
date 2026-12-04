@@ -1,12 +1,12 @@
 import Link from "next/link";
 
 const PILARES = [
-  { t: "Tu perfil se arma solo", d: "Pegás tu Instagram y tu web: traemos tus obras, lo que ya se sabe de tu trayectoria y a quién seguís. Pegás tu CV como lo tengas y lo ordenamos. El primer borrador de tu statement y tus bios lo escribimos nosotros." },
-  { t: "Convocatorias que te convienen", d: "Becas, residencias, premios y open calls de Argentina y del mundo: cuáles están abiertas hoy, cuáles conviene agendar y por qué cada una te sirve (o no)." },
-  { t: "Dossiers listos en minutos", d: "Cargás tu obra, tu bio y tu CV una sola vez. Para cada convocatoria armamos la carta, elegimos las obras y te damos el PDF." },
+  { t: "Tu perfil, sin empezar de cero", d: "Pegás tu Instagram y tu web: traemos tus obras, lo que ya se sabe de tu trayectoria y a quién seguís. Pegás tu CV como lo tengas y te ayudamos a ordenarlo. Para tu statement y tus bios tenés un punto de partida que después escribís con tu voz." },
+  { t: "Research de convocatorias", d: "Becas, residencias, premios y open calls de Argentina y del mundo: cuáles están abiertas hoy, cuáles conviene agendar y qué tiene que ver cada una con tu obra. La decisión es tuya." },
+  { t: "Tu dossier, con menos fricción", d: "Cargás tu obra, tu bio y tu CV una sola vez. Para cada convocatoria te proponemos una carta y una selección de obras: vos las ajustás y descargás el PDF." },
   { t: "Nada se te pasa", d: "Plan de temporada, checklist por postulación con cada paso a un clic, y tus cierres de la semana apenas entrás." },
   { t: "Tu lugar en la escena", d: "Galerías, curadores y artistas afines a tu obra, sobre un mapa vivo de 300 galerías, 300 museos y 3.000 artistas." },
-  { t: "Invitá a tu muestra", d: "Te sugerimos a quién invitar de tu escena y dejamos cada invitación escrita para tu mail o tu Instagram. La mandás vos." },
+  { t: "Invitá a tu muestra", d: "Te sugerimos a quién invitar de tu escena y te dejamos un borrador para tu mail o tu Instagram. Lo ajustás y lo mandás vos." },
 ];
 
 export default function ArteLanding() {
@@ -20,13 +20,13 @@ export default function ArteLanding() {
       <section className="mt-16 md:mt-24 max-w-3xl">
         <p className="eyebrow">Cluster · Escena</p>
         <h1 className="display mt-4 text-5xl md:text-7xl leading-[1.02]">
-          Hacé obra.<br />Del resto nos ocupamos.
+          Hacé obra.<br />Te acompañamos en el resto.
         </h1>
         <p className="mt-6 text-lg md:text-xl text-[var(--ink-2)] max-w-2xl">
-          Una herramienta para artistas que están creciendo: entiende tu trayectoria, te dice a qué postularte y te arma cada postulación.
+          Una herramienta para artistas que están creciendo: acompaña tu trayectoria y te ayuda a investigar a qué postularte y a preparar cada postulación.
         </p>
         <p className="mt-3 text-[var(--ink-2)] max-w-2xl">
-          Postular, escribir sobre tu obra, armar el dossier, invitar: lo que más hace crecer una carrera es lo que más cuesta sentarse a hacer. Si eso deja de ser el cuello de botella, el arte argentino llega mucho más lejos.
+          Postular, escribir sobre tu obra, armar el dossier, invitar: lo que más hace crecer una carrera es lo que más cuesta sentarse a hacer. Escena te da contexto y borradores para que ese tiempo vuelva a tu obra. Las decisiones y la voz siguen siendo tuyas.
         </p>
         <div className="mt-8 flex gap-3">
           <Link href="/arte/login" className="btn btn-primary">Crear mi perfil</Link>

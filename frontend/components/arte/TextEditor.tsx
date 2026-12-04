@@ -51,7 +51,7 @@ export function TextEditor({ kind, initial }: { kind: Kind; initial: Partial<Rec
         <button type="button" className="btn btn-ghost !py-1.5 text-sm" disabled={writing || pending || (lang === "en" && !val.es.trim())} onClick={ai}>{writing ? "Escribiendo…" : aiLabel}</button>
         {undo && undo.lang === lang && !writing && <button type="button" className="text-xs underline muted" onClick={() => { setVal((v) => ({ ...v, [undo.lang]: undo.text })); setUndo(null); setNote(""); }}>Deshacer</button>}
         {note && <span className="text-xs text-[var(--ink-2)]" role="status">{note}</span>}
-        {lang === "es" && !val.es.trim() && !note && <span className="text-xs muted">o tirá dos líneas sueltas y tocá el botón: las ordenamos por vos.</span>}
+        {lang === "es" && !val.es.trim() && !note && <span className="text-xs muted">o tirá dos líneas sueltas y tocá el botón: te ayudamos a ordenarlas.</span>}
       </div>
       <div className="mt-2 flex items-center justify-between text-xs muted">
         <span>{words} palabras</span>
