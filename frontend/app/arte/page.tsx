@@ -5,7 +5,9 @@ const PILARES = [
   { t: "Research de convocatorias", d: "Becas, residencias, premios y open calls de Argentina y del mundo: cuáles están abiertas hoy, cuáles conviene agendar y qué tiene que ver cada una con tu obra. La decisión es tuya." },
   { t: "Tu dossier, con menos fricción", d: "Cargás tu obra, tu bio y tu CV una sola vez. Para cada convocatoria te proponemos una carta y una selección de obras: vos las ajustás y descargás el PDF." },
   { t: "Nada se te pasa", d: "Plan de temporada, checklist por postulación con cada paso a un clic, y tus cierres de la semana apenas entrás." },
-  { t: "Tu lugar en la escena", d: "Galerías, curadores y artistas afines a tu obra, sobre un mapa vivo de 300 galerías, 300 museos y 3.000 artistas." },
+  { t: "Tu lugar en la escena", d: "Galerías, curadores y artistas afines a tu obra, sobre un mapa vivo de 300 galerías, 300 museos y más de 10.000 artistas." },
+  { t: "Quién elige y quién quedó", d: "En cada convocatoria ves quién fue jurado, qué otros espacios dirige o cura, dónde se cruza con tu escena y quiénes quedaron en ediciones anteriores. Contexto para que decidas si es para vos." },
+  { t: "Un resumen los lunes", d: "Si aparece una convocatoria nueva para tu perfil o alguna cierra en las próximas semanas, te llega un mail corto. Si no hay nada, no te escribimos." },
   { t: "Invitá a tu muestra", d: "Te sugerimos a quién invitar de tu escena y te dejamos un borrador para tu mail o tu Instagram. Lo ajustás y lo mandás vos." },
 ];
 

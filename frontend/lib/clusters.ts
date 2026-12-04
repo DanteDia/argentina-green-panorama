@@ -56,9 +56,9 @@ const INDUSTRIES: Cluster[] = [
     },
     audience: { es: "Para artistas: postulaciones, dossier e invitados", en: "For artists: applications, dossier and guest lists" },
     cta: { es: "Abrir Escena", en: "Open Escena" },
-    stat: { es: "6.000+ actores", en: "6,000+ actors" },
+    stat: { es: "11.000+ actores", en: "11,000+ actors" },
     industries: ["arte"],
-    // 6,000 actors and 13,000 links: the live map draws the 500 most connected, and the relationships that shape a
+    // 11,000+ actors: the live map draws the 500 most connected, and the relationships that shape a
     // scene (who represents, shows, collects, awards whom), not tags in posts or press mentions
     liveMap: true,
     maxNodes: 500,
