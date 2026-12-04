@@ -34,6 +34,8 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
   const st = programState(p, ctx.now);
   const ya = ctx.appliedProgramIds.has(p.id);
   const reqs = REQ.filter(([k]) => p.requirements?.[k]);
+  // a short summary written for the artist from the call's own text (pipeline resumir.py); the pasted listing otherwise
+  const about = p.evidence?.resumen || p.description;
 
   return (
     <div className="max-w-3xl">
@@ -54,7 +56,7 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
         {el.ok && el.reasons.length > 0 && <p className="mt-3 text-sm text-[var(--warn)]">{el.reasons.join(" · ")}</p>}
       </section>
 
-      {p.description && <section className="mt-4"><h2 className="eyebrow">De qué se trata</h2><p className="mt-2 leading-relaxed text-[var(--ink-2)] whitespace-pre-line">{p.description}</p></section>}
+      {about && <section className="mt-4"><h2 className="eyebrow">De qué se trata</h2><p className="mt-2 leading-relaxed text-[var(--ink-2)] whitespace-pre-line">{about}</p></section>}
       {p.benefit && <section className="mt-4"><h2 className="eyebrow">Qué ofrece</h2><p className="mt-2 text-[var(--ink-2)]">{p.benefit}</p></section>}
 
       <section className="mt-4">
