@@ -13,8 +13,8 @@ export function todayAR(now: Date): string {
 
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86_400_000);
 
-export function formatDay(d: string): string {
-  return new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
+export function formatDay(d: string, lang: "es" | "en" = "es"): string {
+  return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
 }
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

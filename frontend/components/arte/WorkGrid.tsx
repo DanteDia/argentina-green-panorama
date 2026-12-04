@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { deleteWork } from "@/app/arte/(app)/perfil/actions";
+import { deleteWork } from "@/app/arte/[lang]/(app)/perfil/actions";
 import { WorkForm } from "./WorkForm";
 import { BulkWorks } from "./BulkWorks";
 import type { ArteWork } from "@/lib/arte/types";

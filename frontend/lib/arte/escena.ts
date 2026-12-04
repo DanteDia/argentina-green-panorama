@@ -1,3 +1,4 @@
+import type { Lang } from "./i18n";
 // The public pages of the art scene map (/arte/escena): a space's or a person's relationships, named from their side.
 // Instagram tags and press mentions are left out: they say someone posted together, not that they work together.
 
@@ -6,31 +7,32 @@ export type Section = { title: string; type: string; items: { id: string; name: 
 
 // Collectors are public actors of the scene: who acquired, sold or donated whose work, read from museums' and fairs'
 // announcements. A collection guessed from a scraped bio ("en_coleccion_de", 0.6) is not shown: see shownEdges.
-// [type, title when the page's node is the source, title when it is the target], in the order they are shown
-const TYPES: [string, string, string][] = [
-  ["representado_por", "Representado por", "Representa a"],
-  ["expuso_en", "Expuso en", "Expusieron acá"],
-  ["premiado_en", "Premiado en", "Premiados"],
-  ["curo", "Curó", "Curado por"],
-  ["organiza", "Organiza", "Organizado por"],
-  ["dirige", "Dirige", "Dirigido por"],
-  ["fundo", "Fundó", "Fundado por"],
-  ["participo_en", "Participó en", "Participaron"],
-  ["participa_en", "Participa en", "Participan"],
-  ["vende_en", "Vende en", "Venden acá"],
-  ["formado_en", "Se formó en", "Se formaron acá"],
-  ["trabaja_en", "Trabaja en", "Trabajan acá"],
-  ["miembro_de", "Miembro de", "Miembros"],
-  ["jurado_de", "Jurado de", "Jurados"],
-  ["colabora_con", "Colabora con", "Colabora con"],
-  ["escribio_sobre", "Escribió sobre", "Escribieron sobre"],
-  ["adquirio_obra_de", "Adquirió obra de", "Obra adquirida por"],
-  ["vendio_obra_de", "Vendió obra de", "Obra vendida por"],
-  ["dono_a", "Donó a", "Donaciones de"],
-  ["miembro_comite_adquisiciones", "Comité de adquisiciones de", "Comité de adquisiciones"],
-  ["es_titular_de", "Titular de", "Titular"],
-  ["adquirio_coleccion", "Adquirió la colección", "Adquirida por"],
-  ["en_coleccion_de", "En la colección de", "Obra en su colección"],
+// [type, title when the page's node is the source, title when it is the target, the same two in English], in the order
+// they are shown
+const TYPES: [string, string, string, string, string][] = [
+  ["representado_por", "Representado por", "Representa a", "Represented by", "Represents"],
+  ["expuso_en", "Expuso en", "Expusieron acá", "Exhibited at", "Exhibited here"],
+  ["premiado_en", "Premiado en", "Premiados", "Awarded at", "Award winners"],
+  ["curo", "Curó", "Curado por", "Curated", "Curated by"],
+  ["organiza", "Organiza", "Organizado por", "Organizes", "Organized by"],
+  ["dirige", "Dirige", "Dirigido por", "Directs", "Directed by"],
+  ["fundo", "Fundó", "Fundado por", "Founded", "Founded by"],
+  ["participo_en", "Participó en", "Participaron", "Took part in", "Participants"],
+  ["participa_en", "Participa en", "Participan", "Takes part in", "Participants"],
+  ["vende_en", "Vende en", "Venden acá", "Sells at", "Sell here"],
+  ["formado_en", "Se formó en", "Se formaron acá", "Trained at", "Trained here"],
+  ["trabaja_en", "Trabaja en", "Trabajan acá", "Works at", "Work here"],
+  ["miembro_de", "Miembro de", "Miembros", "Member of", "Members"],
+  ["jurado_de", "Jurado de", "Jurados", "Juror of", "Jurors"],
+  ["colabora_con", "Colabora con", "Colabora con", "Works with", "Works with"],
+  ["escribio_sobre", "Escribió sobre", "Escribieron sobre", "Wrote about", "Written about by"],
+  ["adquirio_obra_de", "Adquirió obra de", "Obra adquirida por", "Acquired work by", "Work acquired by"],
+  ["vendio_obra_de", "Vendió obra de", "Obra vendida por", "Sold work by", "Work sold by"],
+  ["dono_a", "Donó a", "Donaciones de", "Donated to", "Donations from"],
+  ["miembro_comite_adquisiciones", "Comité de adquisiciones de", "Comité de adquisiciones", "Acquisitions committee of", "Acquisitions committee"],
+  ["es_titular_de", "Titular de", "Titular", "Holder of", "Holder"],
+  ["adquirio_coleccion", "Adquirió la colección", "Adquirida por", "Acquired the collection", "Acquired by"],
+  ["en_coleccion_de", "En la colección de", "Obra en su colección", "In the collection of", "Work in its collection"],
 ];
 
 const OWNERSHIP = new Set(TYPES.slice(TYPES.findIndex(([t]) => t === "adquirio_obra_de")).map(([t]) => t));   // the last rows of TYPES
@@ -41,9 +43,10 @@ export const shownEdges = <E extends { relationship_type: string; confidence?: n
 /** The relationship types a public page shows; the query asks only for these. */
 export const SHOWN_TYPES = TYPES.map(([t]) => t);
 
-export function relationSections(nodeId: string, edges: Edge[], names: Map<string, string>): Section[] {
+export function relationSections(nodeId: string, edges: Edge[], names: Map<string, string>, lang: Lang = "es"): Section[] {
   const out: Section[] = [];
-  for (const [type, asSource, asTarget] of TYPES) {
+  for (const [type, esSource, esTarget, enSource, enTarget] of TYPES) {
+    const [asSource, asTarget] = lang === "en" ? [enSource, enTarget] : [esSource, esTarget];
     for (const [title, mine, other] of [[asSource, "source_id", "target_id"], [asTarget, "target_id", "source_id"]] as const) {
       const seen = new Set<string>();
       const items = edges
@@ -109,7 +112,8 @@ export function igHandle(v: unknown): string {
 export type ContactLine = { label: string; text: string; href?: string };
 
 /** The contact block of a public page (shown by the owner's decision of 2026-11-26, to help the map grow). */
-export function contactLines(c: Record<string, unknown> | null | undefined): ContactLine[] {
+export function contactLines(c: Record<string, unknown> | null | undefined, lang: Lang = "es"): ContactLine[] {
+  const en = lang === "en";
   if (!c) return [];
   // scraped fields arrive as strings, numbers or lists
   const str = (k: string) => { const v = c[k]; return (Array.isArray(v) ? v.filter((x) => typeof x === "string").join(",") : typeof v === "string" || typeof v === "number" ? String(v) : "").trim(); };
@@ -121,12 +125,12 @@ export function contactLines(c: Record<string, unknown> | null | undefined): Con
   const tel = str("telefono");
   if (tel) {
     const first = (tel.split(/[\/,;]| y | o /)[0] || "").replace(/[^\d+]/g, "");   // a field may list several numbers
-    out.push({ label: "Teléfono", text: tel, ...(first.replace(/\D/g, "").length >= 6 ? { href: `tel:${first}` } : {}) });
+    out.push({ label: en ? "Phone" : "Teléfono", text: tel, ...(first.replace(/\D/g, "").length >= 6 ? { href: `tel:${first}` } : {}) });
   }
   const ig = igHandle(str("instagram"));
   if (ig) out.push({ label: "Instagram", text: `@${ig}`, href: `https://instagram.com/${ig}` });
-  if (str("direccion")) out.push({ label: "Dirección", text: str("direccion") });
-  if (str("horarios")) out.push({ label: "Horarios", text: str("horarios") });
+  if (str("direccion")) out.push({ label: en ? "Address" : "Dirección", text: str("direccion") });
+  if (str("horarios")) out.push({ label: en ? "Opening hours" : "Horarios", text: str("horarios") });
   return out;
 }
 

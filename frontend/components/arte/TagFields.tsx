@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { aiTags } from "@/app/arte/(app)/perfil/actions";
+import { aiTags } from "@/app/arte/[lang]/(app)/perfil/actions";
 import { AI_ERROR } from "@/lib/arte/ai-answer";
 
 /** Disciplines and themes of the profile form, with a button that reads them from the artist's works and texts. */

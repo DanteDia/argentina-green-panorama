@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { aiDraft, aiTranslate, saveText } from "@/app/arte/(app)/perfil/actions";
+import { aiDraft, aiTranslate, saveText } from "@/app/arte/[lang]/(app)/perfil/actions";
 import { AI_ERROR } from "@/lib/arte/ai-answer";
 import type { Lang } from "@/lib/arte/types";
 

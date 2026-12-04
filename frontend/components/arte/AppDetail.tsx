@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { saveNotes, setStatus, toggleItem } from "@/app/arte/(app)/postulaciones/actions";
+import { saveNotes, setStatus, toggleItem } from "@/app/arte/[lang]/(app)/postulaciones/actions";
 import type { AppStatus } from "@/lib/arte/types";
 
 const ESTADOS: [AppStatus, string][] = [["preparing", "Preparando"], ["sent", "Enviada"], ["selected", "Seleccionado"], ["rejected", "No quedé"], ["withdrawn", "La dejé"]];
