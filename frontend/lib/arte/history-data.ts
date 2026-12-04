@@ -14,7 +14,7 @@ const EDGE_COLS = "source_id, target_id, relationship_type, fecha, description, 
  *  is theirs: node_id is writable by the artist. */
 export async function loadHistory(programId: string, profile: ArteProfile | null): Promise<History | null> {
   const db = createAdminSupabase();
-  const { data: calls } = await db.from("nodes").select("id, categoria, proceso:extra->>proceso").overlaps("industries", ["arte"]).eq("extra->>programa", programId).limit(10);
+  const { data: calls } = await db.from("nodes").select("id, nombre, categoria, proceso:extra->>proceso").overlaps("industries", ["arte"]).eq("extra->>programa", programId).limit(10);
   if (!calls?.length) return null;
   const callIds = calls.map((c) => c.id);
   const [{ data: edges }, artistNodeId] = await Promise.all([
@@ -46,7 +46,7 @@ export async function loadHistory(programId: string, profile: ArteProfile | null
   const h = buildHistory({
     callNodeIds: new Set(callIds), edges: edges as HistoryEdge[], nodes, context, mine,
     linked: new Set([...nodes.values()].filter((n) => PUBLIC_CATEGORIES.includes(n.categoria || "")).map((n) => n.id)),
-    callNodeId: main?.id ?? null, process: (main?.proceso as string | null) ?? null,
+    callNodeId: main?.id ?? null, process: (main?.proceso as string | null) ?? null, callNames: calls.map((c) => decodeEntities(c.nombre)),
   });
   return h.editions.length ? h : null;   // every person filtered out: the page shows its no-data note
 }

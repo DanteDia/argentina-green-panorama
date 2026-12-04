@@ -2,7 +2,7 @@
 // Instagram tags and press mentions are left out: they say someone posted together, not that they work together.
 
 type Edge = { source_id: string; target_id: string; relationship_type: string };
-export type Section = { title: string; items: { id: string; name: string }[] };
+export type Section = { title: string; type: string; items: { id: string; name: string }[] };
 
 // Collectors are public actors of the scene: who acquired, sold or donated whose work, read from museums' and fairs'
 // announcements. A collection guessed from a scraped bio ("en_coleccion_de", 0.6) is not shown: see shownEdges.
@@ -54,7 +54,7 @@ export function relationSections(nodeId: string, edges: Edge[], names: Map<strin
       if (items.length) {
         const same = out.find((s) => s.title === title);   // "Colabora con" reads the same from both sides
         if (same) same.items.push(...items.filter((i) => !same.items.some((x) => x.id === i.id)));
-        else out.push({ title, items });
+        else out.push({ title, type, items });
       }
     }
   }
@@ -125,5 +125,27 @@ export function contactLines(c: Record<string, unknown> | null | undefined): Con
   if (ig) out.push({ label: "Instagram", text: `@${ig}`, href: `https://instagram.com/${ig}` });
   if (str("direccion")) out.push({ label: "Dirección", text: str("direccion") });
   if (str("horarios")) out.push({ label: "Horarios", text: str("horarios") });
+  return out;
+}
+
+export type Piece = string | { id: string; name: string };
+/** Splits a bio so every name of a node it is linked to becomes a link: "Dirige BIENALSUR desde 2015" ->
+ *  ["Dirige ", {id, name: "BIENALSUR"}, " desde 2015"]. Longest names first, whole words only, each name linked once. */
+export function linkNames(text: string, people: { id: string; name: string }[]): Piece[] {
+  const named = [...new Map(people.filter((p) => p.name.length >= 3).map((p) => [p.name.toLowerCase(), p])).values()].sort((a, b) => b.name.length - a.name.length);
+  if (!named.length) return [text];
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${named.map((p) => esc(p.name)).join("|")})(?![\\p{L}\\p{N}])`, "giu");
+  const out: Piece[] = [], used = new Set<string>();
+  let at = 0;
+  for (const m of text.matchAll(re)) {
+    const p = named.find((x) => x.name.toLowerCase() === m[0].toLowerCase())!;
+    if (used.has(p.id)) continue;
+    used.add(p.id);
+    if (m.index! > at) out.push(text.slice(at, m.index));
+    out.push({ id: p.id, name: m[0] });
+    at = m.index! + m[0].length;
+  }
+  if (at < text.length) out.push(text.slice(at));
   return out;
 }
