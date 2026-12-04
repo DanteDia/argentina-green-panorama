@@ -38,7 +38,7 @@ export default async function Postulacion({ params }: { params: Promise<{ id: st
           <Link href={`/arte/postulaciones/${id}/dossier`} className="card block p-5 hover:shadow-sm">
             <p className="eyebrow">Dossier</p>
             <p className="display mt-1 text-xl">Armar mi postulación →</p>
-            <p className="mt-1 text-sm muted">Carta, bio, CV y obras elegidas para esta convocatoria, en un PDF listo.</p>
+            <p className="mt-1 text-sm muted">Carta, bio, CV y una selección de obras para esta convocatoria: la ajustás y bajás el PDF.</p>
           </Link>
           {p.url && <a href={p.url} target="_blank" rel="noreferrer" className="btn btn-ghost w-full justify-center">Bases oficiales ↗</a>}
         </aside>

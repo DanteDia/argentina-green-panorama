@@ -34,7 +34,7 @@ export default async function Oportunidades({ searchParams }: { searchParams: Pr
   return (
     <div>
       <p className="eyebrow">Oportunidades</p>
-      <h1 className="display mt-2 text-4xl">A qué te conviene postularte</h1>
+      <h1 className="display mt-2 text-4xl">Convocatorias para tu obra</h1>
       <p className="mt-2 muted">{resumen ? `${resumen}. Ordenadas por afinidad con tu perfil; solo ves aquellas a las que podés aplicar.` : "Todavía no hay oportunidades para tu perfil."}{ranked.length !== total && ` Con estos filtros: ${ranked.length}.`}</p>
       {needsStatement(ctx) && <StatementNotice className="card mt-6 p-4" />}
 
