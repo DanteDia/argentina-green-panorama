@@ -4,8 +4,11 @@ import { loadStudio } from "@/lib/arte/data";
 import { loadDiscover } from "@/lib/arte/discover-data";
 import { affineArtists, affineVenues } from "@/lib/arte/discover";
 import { SceneMap, type MapNode } from "@/components/arte/SceneMap";
+import { asLang, tr } from "@/lib/arte/i18n";
 
-export default async function Mapa() {
+export default async function Mapa({ params }: { params: Promise<{ lang: string }> }) {
+  const lang = asLang((await params).lang);
+  const t = tr(lang);
   const { user, supabase } = await requireUser();
   const studio = await loadStudio(supabase, user.id);
   if (!studio.profile) redirect("/arte/onboarding");
@@ -20,15 +23,15 @@ export default async function Mapa() {
   const linked = new Set([me, ...edges.flatMap((e) => [e.source, e.target])]);
   const nodes: MapNode[] = [...keep].filter((id) => byId.has(id) && linked.has(id)).map((id) => {
     const n = byId.get(id)!;
-    return { id, name: n.name, cluster: id === me ? "vos" : n.kind === "artista" ? "artista" : "espacio", link: ctx.rows.get(id)?.link ?? null, descripcion: n.text };
+    return { id, name: n.name, cluster: id === me ? "vos" : n.kind === "artista" ? "artista" : "espacio", link: ctx.rows.get(id)?.link ?? null, descripcion: (lang === "en" && ctx.rows.get(id)?.en) || n.text };
   });
 
   return (
     <div>
-      <p className="eyebrow">Mapa</p>
-      <h1 className="display mt-2 text-4xl">Tu vecindario en la escena</h1>
-      <p className="mt-2 muted">Vos en naranja, los espacios en negro, artistas afines en gris. Tocá un nodo para abrir su sitio.</p>
-      {nodes.length > 1 ? <SceneMap nodes={nodes} edges={edges} me={me} /> : <p className="card mt-6 p-6 muted">Todavía no hay suficiente información para dibujar tu mapa. Sumá tu CV o conectá tu Instagram.</p>}
+      <p className="eyebrow">{t("Mapa", "Map")}</p>
+      <h1 className="display mt-2 text-4xl">{t("Tu vecindario en la escena", "Your neighborhood in the scene")}</h1>
+      <p className="mt-2 muted">{t("Vos en naranja, los espacios en negro, artistas afines en gris. Tocá un nodo para abrir su sitio.", "You in orange, spaces in black, kindred artists in gray. Tap a node to open its website.")}</p>
+      {nodes.length > 1 ? <SceneMap nodes={nodes} edges={edges} me={me} /> : <p className="card mt-6 p-6 muted">{t("Todavía no hay suficiente información para dibujar tu mapa. Sumá tu CV o conectá tu Instagram.", "There isn't enough information to draw your map yet. Add your CV or connect your Instagram.")}</p>}
     </div>
   );
 }

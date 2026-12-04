@@ -6,17 +6,18 @@ import { Meter, ProfileTabs } from "@/components/arte/ProfileTabs";
 import { TextEditor } from "@/components/arte/TextEditor";
 import { TagFields } from "@/components/arte/TagFields";
 import { saveProfile } from "./actions";
+import { asLang, tr, type Lang } from "@/lib/arte/i18n";
 
 // the AI drafts started from this page are server actions that wait up to 45 s for the model (lib/arte/llm.ts)
 export const maxDuration = 60;
 
 /** Country as a name; the value saved is the ISO code that calls use for eligibility. */
-function Pais({ label, name, def }: { label: string; name: string; def?: string | null }) {
+function Pais({ label, name, def, lang }: { label: string; name: string; def?: string | null; lang: Lang }) {
   return (
     <label className="block text-sm">
       <span className="text-[var(--ink-2)]">{label}</span>
       <select className="input mt-1" name={name} defaultValue={countryCode(def) || "AR"}>
-        {countryOptions(def).map(([code, country]) => <option key={code} value={code}>{country}</option>)}
+        {countryOptions(def, lang).map(([code, country]) => <option key={code} value={code}>{country}</option>)}
       </select>
     </label>
   );
@@ -31,42 +32,44 @@ function Campo({ label, name, def, placeholder, type = "text" }: { label: string
   );
 }
 
-export default async function Perfil() {
+export default async function Perfil({ params }: { params: Promise<{ lang: string }> }) {
+  const lang = asLang((await params).lang);
+  const t = tr(lang);
   const { user, supabase } = await requireUser();
   const s = await loadStudio(supabase, user.id);
   const p = s.profile;
   const c = completeness(p ?? ({ name: "", mediums: [], themes: [] } as never), s.works, s.cv, s.texts);
   return (
     <div className="max-w-4xl">
-      <p className="eyebrow">Perfil</p>
-      <h1 className="display mt-2 text-4xl">Tu estudio</h1>
-      <p className="mt-2 muted">Lo cargás una vez. Lo usamos en cada postulación.</p>
+      <p className="eyebrow">{t("Perfil", "Profile")}</p>
+      <h1 className="display mt-2 text-4xl">{t("Tu estudio", "Your studio")}</h1>
+      <p className="mt-2 muted">{t("Lo cargás una vez. Lo usamos en cada postulación.", "You fill it in once. We use it in every application.")}</p>
       <ProfileTabs />
       <div className="mt-6 grid gap-6 md:grid-cols-[1fr_280px]">
         <form id="datos" action={saveProfile} className="card scroll-mt-6 space-y-4 p-5">
           <div className="grid gap-4 md:grid-cols-2">
-            <Campo label="Nombre artístico" name="name" def={p?.name} />
-            <Campo label="Año de nacimiento" name="birth_year" type="number" def={p?.birth_year} />
-            <Campo label="Lugar de nacimiento" name="birth_place" def={p?.birth_place} />
-            <Campo label="Ciudad donde vivís" name="base_city" def={p?.base_city} placeholder="Buenos Aires" />
-            <Campo label="Web" name="website" def={p?.website} placeholder="https://" />
-            <Campo label="Instagram" name="instagram" def={p?.instagram} placeholder="@usuario" />
+            <Campo label={t("Nombre artístico", "Artist name")} name="name" def={p?.name} />
+            <Campo label={t("Año de nacimiento", "Year of birth")} name="birth_year" type="number" def={p?.birth_year} />
+            <Campo label={t("Lugar de nacimiento", "Place of birth")} name="birth_place" def={p?.birth_place} />
+            <Campo label={t("Ciudad donde vivís", "City where you live")} name="base_city" def={p?.base_city} placeholder="Buenos Aires" />
+            <Campo label={t("Web", "Website")} name="website" def={p?.website} placeholder="https://" />
+            <Campo label="Instagram" name="instagram" def={p?.instagram} placeholder={t("@usuario", "@username")} />
             <TagFields mediums={p?.mediums.join(", ") ?? ""} themes={p?.themes.join(", ") ?? ""} />
-            <label className="block text-sm"><span className="text-[var(--ink-2)]">Momento de carrera</span>
+            <label className="block text-sm"><span className="text-[var(--ink-2)]">{t("Momento de carrera", "Career stage")}</span>
               <select name="career_stage" className="input mt-1" defaultValue={p?.career_stage || "emerging"}>
-                <option value="emerging">Emergente</option><option value="mid">Media carrera</option><option value="established">Consolidada</option>
+                <option value="emerging">{t("Emergente", "Emerging")}</option><option value="mid">{t("Media carrera", "Mid-career")}</option><option value="established">{t("Consolidada", "Established")}</option>
               </select>
             </label>
-            <Campo label="Postulaciones por mes que querés hacer" name="monthly_budget" type="number" def={p?.monthly_budget ?? 2} />
-            <Pais label="Nacionalidad" name="nationality" def={p?.nationality} />
-            <Pais label="País donde vivís" name="residence" def={p?.residence} />
+            <Campo label={t("Postulaciones por mes que querés hacer", "Applications you want to make per month")} name="monthly_budget" type="number" def={p?.monthly_budget ?? 2} />
+            <Pais label={t("Nacionalidad", "Nationality")} name="nationality" def={p?.nationality} lang={lang} />
+            <Pais label={t("País donde vivís", "Country where you live")} name="residence" def={p?.residence} lang={lang} />
           </div>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="portfolio_public" defaultChecked={p?.portfolio_public} /> Publicar mi portfolio en un link público</label>
-          <button className="btn btn-primary">Guardar datos</button>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="portfolio_public" defaultChecked={p?.portfolio_public} /> {t("Publicar mi portfolio en un link público", "Publish my portfolio on a public link")}</label>
+          <button className="btn btn-primary">{t("Guardar datos", "Save details")}</button>
         </form>
         <div className="space-y-4">
           <Meter score={c.score} todo={c.todo} />
-          {p?.slug && p.portfolio_public && <a className="btn btn-ghost w-full justify-center" href={`/arte/a/${p.slug}`} target="_blank">Ver mi portfolio público ↗</a>}
+          {p?.slug && p.portfolio_public && <a className="btn btn-ghost w-full justify-center" href={`/arte/a/${p.slug}`} target="_blank">{t("Ver mi portfolio público ↗", "See my public portfolio ↗")}</a>}
         </div>
       </div>
       <div id="textos" className="mt-6 grid scroll-mt-6 gap-4">

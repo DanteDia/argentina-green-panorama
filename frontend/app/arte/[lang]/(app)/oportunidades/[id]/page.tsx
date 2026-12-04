@@ -11,15 +11,22 @@ import { createApplication } from "../../postulaciones/actions";
 import { loadHistory } from "@/lib/arte/history-data";
 import { ProgramHistory } from "@/components/arte/ProgramHistory";
 import type { Program, Requirements } from "@/lib/arte/types";
+import { asLang, tr, type Lang } from "@/lib/arte/i18n";
+import { say } from "@/lib/arte/en";
 
-const REQ: [keyof Requirements, (v: never) => string][] = [
-  ["letter", () => "Carta de motivación"], ["cv", () => "CV"], ["bio", () => "Biografía"], ["statement", () => "Statement"],
-  ["portfolio", () => "Portfolio / dossier"], ["images_n", (n: number) => `${n} imágenes de obra`], ["pdf_pages_max", (n: number) => `PDF de hasta ${n} páginas`],
-  ["pdf_mb_max", (n: number) => `Archivo de hasta ${n} MB`], ["project", () => "Proyecto"], ["budget", () => "Presupuesto"], ["video", () => "Video"],
-];
+const REQ = (lang: Lang): [keyof Requirements, (v: never) => string][] => {
+  const t = tr(lang);
+  return [
+    ["letter", () => t("Carta de motivación", "Cover letter")], ["cv", () => "CV"], ["bio", () => t("Biografía", "Biography")], ["statement", () => "Statement"],
+    ["portfolio", () => "Portfolio / dossier"], ["images_n", (n: number) => t(`${n} imágenes de obra`, `${n} images of work`)], ["pdf_pages_max", (n: number) => t(`PDF de hasta ${n} páginas`, `PDF of up to ${n} pages`)],
+    ["pdf_mb_max", (n: number) => t(`Archivo de hasta ${n} MB`, `File of up to ${n} MB`)], ["project", () => t("Proyecto", "Project")], ["budget", () => t("Presupuesto", "Budget")], ["video", () => "Video"],
+  ];
+};
 
-export default async function Oportunidad({ params }: { params: Promise<{ id: string }> }) {
+export default async function Oportunidad({ params }: { params: Promise<{ id: string; lang: string }> }) {
   const { id } = await params;
+  const lang = asLang((await params).lang);
+  const t = tr(lang), L = say(lang);
   const { user, supabase } = await requireUser();
   const [{ data }, studio] = await Promise.all([
     supabase.from("arte_programs").select("*").eq("id", decodeURIComponent(id)).maybeSingle(),
@@ -33,34 +40,35 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
   const el = checkEligibility(ctx.profile, p, ctx.now);
   const st = programState(p, ctx.now);
   const ya = ctx.appliedProgramIds.has(p.id);
-  const reqs = REQ.filter(([k]) => p.requirements?.[k]);
+  const reqs = REQ(lang).filter(([k]) => p.requirements?.[k]);
   // a short summary written for the artist from the call's own text (pipeline resumir.py); the pasted listing otherwise
-  const about = p.evidence?.resumen || p.description;
+  const about = (lang === "en" && p.evidence?.resumen_en) || p.evidence?.resumen || p.description;
+  const benefit = (lang === "en" && p.evidence?.beneficio_en) || p.benefit;
 
   return (
     <div className="max-w-3xl">
-      <Link href="/arte/oportunidades" className="eyebrow">← Oportunidades</Link>
+      <Link href="/arte/oportunidades" className="eyebrow">{t("← Oportunidades", "← Opportunities")}</Link>
       <h1 className="display mt-3 text-4xl leading-tight">{p.name}</h1>
-      <p className="mt-1 muted">{[p.organizer, p.type, p.country].filter(Boolean).join(" · ")}</p>
+      <p className="mt-1 muted">{[p.organizer, p.type && L(p.type), p.country].filter(Boolean).join(" · ")}</p>
       <div className="mt-5 grid gap-4 md:grid-cols-3">
-        <div className="card p-4"><p className="eyebrow">Estado</p><p className="mt-1 font-medium">{st.text}</p></div>
-        <div className="card p-4"><p className="eyebrow">Afinidad</p><p className="display mt-1 text-3xl">{s.score}</p></div>
-        <div className="card p-4"><p className="eyebrow">Preparación</p><p className="mt-1 font-medium">~{s.effortDays} días</p></div>
+        <div className="card p-4"><p className="eyebrow">{t("Estado", "Status")}</p><p className="mt-1 font-medium">{L(st.text)}</p></div>
+        <div className="card p-4"><p className="eyebrow">{t("Afinidad", "Fit")}</p><p className="display mt-1 text-3xl">{s.score}</p></div>
+        <div className="card p-4"><p className="eyebrow">{t("Preparación", "Preparation")}</p><p className="mt-1 font-medium">~{s.effortDays} {t("días", "days")}</p></div>
       </div>
 
       <section className="card mt-4 p-5">
-        <h2 className="display text-xl">Por qué te la recomendamos</h2>
-        {s.reasons.length > 0 && <ul className="mt-2 space-y-1 text-sm">{s.reasons.map((r) => <li key={r}>→ {r}</li>)}</ul>}
-        {thin ? <StatementNotice className="mt-2 text-[var(--ink-2)]" /> : s.reasons.length === 0 && <p className="mt-2 text-sm muted">Podés aplicar, pero no encontramos una conexión particular con tu obra.</p>}
-        {!el.ok && <p className="mt-3 text-sm text-[var(--warn)]">No sos elegible: {el.reasons.join(" · ")}</p>}
-        {el.ok && el.reasons.length > 0 && <p className="mt-3 text-sm text-[var(--warn)]">{el.reasons.join(" · ")}</p>}
+        <h2 className="display text-xl">{t("Por qué te la recomendamos", "Why we recommend it")}</h2>
+        {s.reasons.length > 0 && <ul className="mt-2 space-y-1 text-sm">{s.reasons.map((r) => <li key={r}>→ {L(r)}</li>)}</ul>}
+        {thin ? <StatementNotice className="mt-2 text-[var(--ink-2)]" lang={lang} /> : s.reasons.length === 0 && <p className="mt-2 text-sm muted">{t("Podés aplicar, pero no encontramos una conexión particular con tu obra.", "You can apply, but we found no particular connection with your work.")}</p>}
+        {!el.ok && <p className="mt-3 text-sm text-[var(--warn)]">{t("No sos elegible:", "You are not eligible:")} {el.reasons.map(L).join(" · ")}</p>}
+        {el.ok && el.reasons.length > 0 && <p className="mt-3 text-sm text-[var(--warn)]">{el.reasons.map(L).join(" · ")}</p>}
       </section>
 
-      {about && <section className="mt-4"><h2 className="eyebrow">De qué se trata</h2><p className="mt-2 leading-relaxed text-[var(--ink-2)] whitespace-pre-line">{about}</p></section>}
-      {p.benefit && <section className="mt-4"><h2 className="eyebrow">Qué ofrece</h2><p className="mt-2 text-[var(--ink-2)]">{p.benefit}</p></section>}
+      {about && <section className="mt-4"><h2 className="eyebrow">{t("De qué se trata", "What it is about")}</h2><p className="mt-2 leading-relaxed text-[var(--ink-2)] whitespace-pre-line">{about}</p></section>}
+      {benefit && <section className="mt-4"><h2 className="eyebrow">{t("Qué ofrece", "What it offers")}</h2><p className="mt-2 text-[var(--ink-2)]">{benefit}</p></section>}
 
       <section className="mt-4">
-        <h2 className="eyebrow">Qué piden</h2>
+        <h2 className="eyebrow">{t("Qué piden", "What they ask for")}</h2>
         {reqs.length ? (
           <ul className="mt-2 space-y-2">
             {reqs.map(([k, f]) => (
@@ -70,23 +78,23 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
               </li>
             ))}
           </ul>
-        ) : <p className="mt-2 text-sm muted">Requisitos a confirmar en las bases oficiales.</p>}
+        ) : <p className="mt-2 text-sm muted">{t("Requisitos a confirmar en las bases oficiales.", "Requirements to be confirmed in the official guidelines.")}</p>}
       </section>
 
-      {history ? <ProgramHistory h={history} now={ctx.now} /> : (
+      {history ? <ProgramHistory h={history} now={ctx.now} lang={lang} /> : (
         <section id="historial" className="card mt-4 scroll-mt-6 p-5 text-sm">
-          <h2 className="display text-xl">Quién elige y quién quedó antes</h2>
-          <p className="mt-2 text-[var(--ink-2)]">Todavía no cargamos el jurado ni los seleccionados de esta convocatoria. Buscalos en las bases y en las redes del organizador: quiénes fueron jurado en ediciones anteriores, qué artistas quedaron y qué tipo de obra mandaron.</p>
+          <h2 className="display text-xl">{t("Quién elige y quién quedó antes", "Who chooses and who got in before")}</h2>
+          <p className="mt-2 text-[var(--ink-2)]">{t("Todavía no cargamos el jurado ni los seleccionados de esta convocatoria. Buscalos en las bases y en las redes del organizador: quiénes fueron jurado en ediciones anteriores, qué artistas quedaron y qué tipo de obra mandaron.", "We haven't loaded this call's jury or selected artists yet. Look for them in the guidelines and the organizer's social media: who sat on past juries, which artists got in and what kind of work they sent.")}</p>
         </section>
       )}
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
-        {ya ? <Link href="/arte/postulaciones" className="btn btn-ghost">Ya estás postulando · ver</Link> : (
-          <form action={createApplication.bind(null, p.id)}><button className="btn btn-primary" disabled={!el.ok}>Postularme</button></form>
+        {ya ? <Link href="/arte/postulaciones" className="btn btn-ghost">{t("Ya estás postulando · ver", "Already applying · view")}</Link> : (
+          <form action={createApplication.bind(null, p.id)}><button className="btn btn-primary" disabled={!el.ok}>{t("Postularme", "Apply")}</button></form>
         )}
-        {p.url && <a href={p.url} target="_blank" rel="noreferrer" className="btn btn-ghost">Bases oficiales ↗</a>}
+        {p.url && <a href={p.url} target="_blank" rel="noreferrer" className="btn btn-ghost">{t("Bases oficiales ↗", "Official guidelines ↗")}</a>}
       </div>
-      <p className="mt-6 text-xs muted">Fuente: {(p.source || "—").replace(/\s*\(https?:[^)]*\)/, "")}{p.verified_at ? ` · verificado el ${p.verified_at}` : ""}. Confirmá siempre fechas y requisitos en las bases oficiales.</p>
+      <p className="mt-6 text-xs muted">{t("Fuente", "Source")}: {(p.source || "—").replace(/\s*\(https?:[^)]*\)/, "")}{p.verified_at ? t(` · verificado el ${p.verified_at}`, ` · verified on ${p.verified_at}`) : ""}. {t("Confirmá siempre fechas y requisitos en las bases oficiales.", "Always confirm dates and requirements in the official guidelines.")}</p>
     </div>
   );
 }

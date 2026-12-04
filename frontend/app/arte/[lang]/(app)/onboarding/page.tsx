@@ -2,12 +2,13 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DraftProfile } from "@/lib/arte/import-map";
-import { CV_KINDS } from "@/lib/arte/cv";
+import { cvKinds } from "@/lib/arte/cv";
+import { useLang, useTr } from "@/components/arte/LangProvider";
+import { say } from "@/lib/arte/en";
 import { applyDraft } from "./actions";
 
-const FOLLOWS_LATER = "No pudimos leer a quién seguís ahora. Podés reintentarlo después desde Descubrir.";
 const MAX_WORKS = 12;   // what applyDraft imports
-const PASOS = ["Leyendo tu Instagram y tus últimas publicaciones", "Leyendo tu web", "Buscándote en el mapa de la escena", "Armando tu borrador"];
+const PASOS: [string, string][] = [["Leyendo tu Instagram y tus últimas publicaciones", "Reading your Instagram and latest posts"], ["Leyendo tu web", "Reading your website"], ["Buscándote en el mapa de la escena", "Looking for you on the scene map"], ["Armando tu borrador", "Building your draft"]];
 
 export default function Onboarding() {
   const router = useRouter();
@@ -21,6 +22,8 @@ export default function Onboarding() {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const [follows, setFollows] = useState("");
+  const lang = useLang(), t = useTr();
+  const FOLLOWS_LATER = t("No pudimos leer a quién seguís ahora. Podés reintentarlo después desde Descubrir.", "We couldn't read who you follow now. You can retry later from Discover.");
 
   async function importar(e: React.FormEvent) {
     e.preventDefault();
@@ -34,10 +37,10 @@ export default function Onboarding() {
       setDraft(d); setCvOn(d.cv.map(() => true)); setWorksOn(d.works.map((_, i) => !d.returning && i < 8));
       // Slow part, in the background while the artist reviews the draft: who they follow seeds Descubrir and Invitar
       if (d.igPk) {
-        setFollows("Leyendo a quién seguís en Instagram para armar tu escena…");
+        setFollows(t("Leyendo a quién seguís en Instagram para armar tu escena…", "Reading who you follow on Instagram to build your scene…"));
         fetch("/api/arte/import/follows", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pk: d.igPk }), keepalive: true })
           .then((x) => x.json()).then((f: { total?: number; inMap?: number; skipped?: boolean; error?: string }) =>
-            setFollows(f.error ? FOLLOWS_LATER : f.total && !f.skipped ? `Leímos ${f.total} cuentas que seguís: ${f.inMap ?? 0} están en el mapa de la escena.` : ""))
+            setFollows(f.error ? FOLLOWS_LATER : f.total && !f.skipped ? t(`Leímos ${f.total} cuentas que seguís: ${f.inMap ?? 0} están en el mapa de la escena.`, `We read ${f.total} accounts you follow: ${f.inMap ?? 0} are on the scene map.`) : ""))
           .catch(() => setFollows(FOLLOWS_LATER));
       }
     } catch (err) { setError(String(err instanceof Error ? err.message : err)); }
@@ -49,37 +52,37 @@ export default function Onboarding() {
     const elegido: DraftProfile = { ...draft, cv: draft.cv.filter((_, i) => cvOn[i]), works: draft.works.filter((_, i) => worksOn[i]) };
     start(async () => {
       try { setError(""); await applyDraft(elegido); router.push(draft.returning ? "/arte/perfil/obras" : "/arte/hoy"); }
-      catch { setError("No pudimos guardar tu perfil. Tu borrador sigue acá: probá de nuevo."); }   // keep the draft on screen
+      catch { setError(t("No pudimos guardar tu perfil. Tu borrador sigue acá: probá de nuevo.", "We couldn't save your profile. Your draft is still here: try again.")); }   // keep the draft on screen
     });
   }
 
   if (!draft) return (
     <div className="max-w-xl">
-      <p className="eyebrow">Bienvenida</p>
-      <h1 className="display mt-2 text-4xl md:text-5xl">Empecemos por lo que ya hiciste.</h1>
-      <p className="mt-3 text-[var(--ink-2)]">Pegá tu web y tu Instagram. Leemos tu bio, tus obras y tu trayectoria en la escena, y armamos un borrador para que lo revises.</p>
+      <p className="eyebrow">{t("Bienvenida", "Welcome")}</p>
+      <h1 className="display mt-2 text-4xl md:text-5xl">{t("Empecemos por lo que ya hiciste.", "Let's start with what you have already done.")}</h1>
+      <p className="mt-3 text-[var(--ink-2)]">{t("Pegá tu web y tu Instagram. Leemos tu bio, tus obras y tu trayectoria en la escena, y armamos un borrador para que lo revises.", "Paste your website and Instagram. We read your bio, your works and your career in the scene, and build a draft for you to review.")}</p>
       <form onSubmit={importar} className="mt-8 space-y-3">
-        <input className="input" placeholder="Tu nombre artístico" value={nombre} onChange={(e) => setNombre(e.target.value)} aria-label="Nombre" />
-        <input className="input" placeholder="Tu web (ej. tunombre.com)" value={web} onChange={(e) => setWeb(e.target.value)} aria-label="Web" />
-        <input className="input" placeholder="Tu Instagram (ej. @tunombre)" value={ig} onChange={(e) => setIg(e.target.value)} aria-label="Instagram" />
-        <button className="btn btn-primary" disabled={paso >= 0 || (!web && !ig && !nombre)}>{paso >= 0 ? "Leyendo…" : "Armar mi perfil"}</button>
-        <button type="button" className="btn btn-ghost ml-2" onClick={() => setDraft({ profile: { name: nombre }, texts: {}, cv: [], works: [], graphNodeId: null, warnings: [], sources: [] })}>Prefiero cargarlo a mano</button>
+        <input className="input" placeholder={t("Tu nombre artístico", "Your artist name")} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-label={t("Nombre", "Name")} />
+        <input className="input" placeholder={t("Tu web (ej. tunombre.com)", "Your website (e.g. yourname.com)")} value={web} onChange={(e) => setWeb(e.target.value)} aria-label="Web" />
+        <input className="input" placeholder={t("Tu Instagram (ej. @tunombre)", "Your Instagram (e.g. @yourname)")} value={ig} onChange={(e) => setIg(e.target.value)} aria-label="Instagram" />
+        <button className="btn btn-primary" disabled={paso >= 0 || (!web && !ig && !nombre)}>{paso >= 0 ? t("Leyendo…", "Reading…") : t("Armar mi perfil", "Build my profile")}</button>
+        <button type="button" className="btn btn-ghost ml-2" onClick={() => setDraft({ profile: { name: nombre }, texts: {}, cv: [], works: [], graphNodeId: null, warnings: [], sources: [] })}>{t("Prefiero cargarlo a mano", "I'd rather fill it in by hand")}</button>
       </form>
-      {paso >= 0 && <ol className="mt-8 space-y-2 text-sm">{PASOS.map((p, i) => <li key={p} className={i <= paso ? "" : "muted"}>{i < paso ? "✓" : i === paso ? "…" : "·"} {p}</li>)}</ol>}
-      {error && <p className="mt-4 text-sm text-[var(--warn)]">{error}</p>}
+      {paso >= 0 && <ol className="mt-8 space-y-2 text-sm">{PASOS.map((p, i) => <li key={p[0]} className={i <= paso ? "" : "muted"}>{i < paso ? "✓" : i === paso ? "…" : "·"} {t(...p)}</li>)}</ol>}
+      {error && <p className="mt-4 text-sm text-[var(--warn)]">{say(lang)(error)}</p>}
     </div>
   );
 
   return (
     <div className="max-w-4xl">
-      <p className="eyebrow">Revisá tu borrador</p>
-      <h1 className="display mt-2 text-4xl">Esto es lo que encontramos</h1>
-      {draft.sources.length > 0 && <p className="mt-2 text-sm muted">Fuentes: {draft.sources.join(" · ")}</p>}
-      {draft.warnings.map((w) => <p key={w} className="mt-2 text-sm text-[var(--warn)]">{w}</p>)}
+      <p className="eyebrow">{t("Revisá tu borrador", "Review your draft")}</p>
+      <h1 className="display mt-2 text-4xl">{t("Esto es lo que encontramos", "This is what we found")}</h1>
+      {draft.sources.length > 0 && <p className="mt-2 text-sm muted">{t("Fuentes", "Sources")}: {draft.sources.join(" · ")}</p>}
+      {draft.warnings.map((w) => <p key={w} className="mt-2 text-sm text-[var(--warn)]">{say(lang)(w)}</p>)}
       {follows && <p className="mt-2 text-sm muted" role="status">{follows}</p>}
 
       <section className="card mt-6 grid gap-3 p-5 md:grid-cols-2">
-        {([["name", "Nombre"], ["birth_year", "Año de nacimiento"], ["base_city", "Ciudad"], ["website", "Web"], ["instagram", "Instagram"], ["email_public", "Email de contacto"]] as const).map(([k, l]) => (
+        {([["name", t("Nombre", "Name")], ["birth_year", t("Año de nacimiento", "Year of birth")], ["base_city", t("Ciudad", "City")], ["website", t("Web", "Website")], ["instagram", "Instagram"], ["email_public", t("Email de contacto", "Contact email")]] as const).map(([k, l]) => (
           <label key={k} className="text-sm"><span className="muted">{l}</span>
             <input className="input mt-1" value={(draft.profile[k] as string | number | undefined) ?? ""} onChange={(e) => setDraft({ ...draft, profile: { ...draft.profile, [k]: k === "birth_year" ? Number(e.target.value) || undefined : e.target.value } })} aria-label={l} />
           </label>
@@ -88,27 +91,27 @@ export default function Onboarding() {
 
       <section className="card mt-4 p-5">
         <h2 className="display text-xl">Bio</h2>
-        <textarea className="input mt-2 min-h-32" value={draft.texts.bio_long || ""} onChange={(e) => setDraft({ ...draft, texts: { ...draft.texts, bio_long: e.target.value } })} placeholder="Todavía no tenemos tu bio: escribila o pegala acá." aria-label="Bio" />
+        <textarea className="input mt-2 min-h-32" value={draft.texts.bio_long || ""} onChange={(e) => setDraft({ ...draft, texts: { ...draft.texts, bio_long: e.target.value } })} placeholder={t("Todavía no tenemos tu bio: escribila o pegala acá.", "We don't have your bio yet: write it or paste it here.")} aria-label="Bio" />
       </section>
 
       {draft.cv.length > 0 && (
         <section className="card mt-4 p-5">
-          <h2 className="display text-xl">Trayectoria encontrada <span className="text-sm muted">({draft.cv.length})</span></h2>
-          <p className="text-sm muted">Destildá lo que no corresponda.</p>
+          <h2 className="display text-xl">{t("Trayectoria encontrada", "Career found")} <span className="text-sm muted">({draft.cv.length})</span></h2>
+          <p className="text-sm muted">{t("Destildá lo que no corresponda.", "Untick what doesn't belong.")}</p>
           <ul className="mt-3 grid gap-1 text-sm md:grid-cols-2">
             {draft.cv.map((c, i) => (
               <li key={i}><label className="flex items-start gap-2"><input type="checkbox" checked={cvOn[i]} onChange={() => setCvOn(cvOn.map((v, j) => (j === i ? !v : v)))} className="mt-1" />
-                <span><span className="muted">{c.year || "—"}</span> {c.title} <span className="pill ml-1">{CV_KINDS.find(([k]) => k === c.kind)?.[1]}</span></span></label></li>
+                <span><span className="muted">{c.year || "—"}</span> {c.title} <span className="pill ml-1">{cvKinds(lang).find(([k]) => k === c.kind)?.[1]}</span></span></label></li>
             ))}
           </ul>
         </section>
       )}
 
-      {draft.returning && draft.works.length === 0 && <p className="card mt-4 p-5 text-sm">No encontramos imágenes nuevas: lo que hay en tu Instagram y tu web ya está en tus obras.</p>}
+      {draft.returning && draft.works.length === 0 && <p className="card mt-4 p-5 text-sm">{t("No encontramos imágenes nuevas: lo que hay en tu Instagram y tu web ya está en tus obras.", "We found no new images: what is on your Instagram and website is already in your works.")}</p>}
       {draft.works.length > 0 && (
         <section className="card mt-4 p-5">
-          <h2 className="display text-xl">Tus imágenes</h2>
-          <p className="text-sm muted">De tu Instagram y tu web. {draft.returning ? "Tocá las que quieras sumar" : "Elegí cuáles son obras"} (hasta 12): las importamos con el texto de la publicación y después ajustás la ficha.</p>
+          <h2 className="display text-xl">{t("Tus imágenes", "Your images")}</h2>
+          <p className="text-sm muted">{t("De tu Instagram y tu web.", "From your Instagram and website.")} {draft.returning ? t("Tocá las que quieras sumar", "Tap the ones you want to add") : t("Elegí cuáles son obras", "Choose which ones are works")} {t("(hasta 12): las importamos con el texto de la publicación y después ajustás la ficha.", "(up to 12): we import them with the post's text and you adjust the details later.")}</p>
           <div className="mt-3 grid grid-cols-3 gap-2 md:grid-cols-6">
             {draft.works.map((w, i) => (
               <button key={i} type="button" disabled={!worksOn[i] && worksOn.filter(Boolean).length >= MAX_WORKS} onClick={() => setWorksOn(worksOn.map((v, j) => (j === i ? !v : v)))} className={`relative aspect-square overflow-hidden rounded-lg border-2 ${worksOn[i] ? "border-[var(--ink)]" : "border-transparent opacity-50"}`}>
@@ -123,8 +126,8 @@ export default function Onboarding() {
       )}
 
       <div className="mt-6 flex gap-3">
-        <button className="btn btn-primary" onClick={confirmar} disabled={pending || !draft.profile.name}>{pending ? "Guardando…" : "Confirmar y entrar"}</button>
-        <button className="btn btn-ghost" onClick={() => setDraft(null)}>Volver</button>
+        <button className="btn btn-primary" onClick={confirmar} disabled={pending || !draft.profile.name}>{pending ? t("Guardando…", "Saving…") : t("Confirmar y entrar", "Confirm and enter")}</button>
+        <button className="btn btn-ghost" onClick={() => setDraft(null)}>{t("Volver", "Back")}</button>
       </div>
       {error && <p className="mt-3 text-sm text-[var(--warn)]" role="alert">{error}</p>}
     </div>
