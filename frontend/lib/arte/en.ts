@@ -74,6 +74,12 @@ const RULES: [RegExp, string][] = [
   // ai-answer.ts
   [/^Llegaste al límite de borradores con IA por hoy\. Mañana podés seguir\.$/, "You reached today's limit of AI drafts. You can continue tomorrow."],
   [/^No pudimos generarlo ahora\. Probá de nuevo en un momento\.$/, "We couldn't generate it now. Try again in a moment."],
+  // discover.ts: why a space or artist is close to you
+  [/^lo seguís en Instagram$/, "you follow them on Instagram"], [/^la seguís en Instagram$/, "you follow it on Instagram"],
+  [/^comparten (galería|museo|institución|fundación|programa) (.+)$/, "you share the $1 $2"],
+  [/^vínculo con (galería|museo|institución|fundación|programa) (.+)$/, "linked to the $1 $2"],
+  [/^temas en común: (.+)$/, "themes in common: $1"],
+  [/^conexión con (\d+) artistas? que seguís$/, "connected to $1 artist(s) you follow"],
   // history.ts: what else a juror does
   [/^Jurado de (.+)$/, "Juror of $1"], [/^Curó (.+)$/, "Curated $1"], [/^Dirige (.+)$/, "Directs $1"], [/^Trabaja en (.+)$/, "Works at $1"], [/^Fundó (.+)$/, "Founded $1"],
   // labels: a call's state, its cost, its kind
@@ -93,6 +99,7 @@ export function en(s: string): string {
       return day(s.replace(re, to))
         .replace(/§([^·]+?)(?= ·)/, (_, last) => ` · the last one closed ${day(last).replace(/ de (\d{4})$/, " $1")}`)
         .replace(/§/, "")
+        .replace(/\b(galería|museo|institución|fundación|programa)\b(?= )/g, (m) => ({ galería: "gallery", museo: "museum", institución: "institution", fundación: "foundation", programa: "program" })[m]!)
         .replace(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/g, (m) => MONTH[m]);
     }
   }

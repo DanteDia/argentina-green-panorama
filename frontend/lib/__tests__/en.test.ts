@@ -11,6 +11,9 @@ describe("en", () => {
     expect(en("La organiza Fundación Andreani, que ya es parte de tu escena")).toBe("Organized by Fundación Andreani, already part of your scene");
     expect(en("obras (tenés 3, sumá hasta 6)")).toBe("works (you have 3, add up to 6)");
     expect(en("próxima")).toBe("upcoming");
+    expect(en("comparten galería Acéfala")).toBe("you share the gallery Acéfala");
+    expect(en("Completar perfil: bio corta")).toBe("Complete profile: short bio");
+    expect(en("Jurado de Premio Andreani (2024)")).toBe("Juror of Premio Andreani (2024)");
     expect(en("Un texto que no conoce")).toBe("Un texto que no conoce");
   });
 });
