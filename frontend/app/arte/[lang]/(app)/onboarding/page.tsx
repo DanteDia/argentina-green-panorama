@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { DraftProfile } from "@/lib/arte/import-map";
 import { cvKinds } from "@/lib/arte/cv";
 import { useLang, useTr } from "@/components/arte/LangProvider";
+import { say } from "@/lib/arte/en";
 import { applyDraft } from "./actions";
 
 const MAX_WORKS = 12;   // what applyDraft imports
@@ -68,7 +69,7 @@ export default function Onboarding() {
         <button type="button" className="btn btn-ghost ml-2" onClick={() => setDraft({ profile: { name: nombre }, texts: {}, cv: [], works: [], graphNodeId: null, warnings: [], sources: [] })}>{t("Prefiero cargarlo a mano", "I'd rather fill it in by hand")}</button>
       </form>
       {paso >= 0 && <ol className="mt-8 space-y-2 text-sm">{PASOS.map((p, i) => <li key={p[0]} className={i <= paso ? "" : "muted"}>{i < paso ? "✓" : i === paso ? "…" : "·"} {t(...p)}</li>)}</ol>}
-      {error && <p className="mt-4 text-sm text-[var(--warn)]">{error}</p>}
+      {error && <p className="mt-4 text-sm text-[var(--warn)]">{say(lang)(error)}</p>}
     </div>
   );
 
@@ -77,7 +78,7 @@ export default function Onboarding() {
       <p className="eyebrow">{t("Revisá tu borrador", "Review your draft")}</p>
       <h1 className="display mt-2 text-4xl">{t("Esto es lo que encontramos", "This is what we found")}</h1>
       {draft.sources.length > 0 && <p className="mt-2 text-sm muted">{t("Fuentes", "Sources")}: {draft.sources.join(" · ")}</p>}
-      {draft.warnings.map((w) => <p key={w} className="mt-2 text-sm text-[var(--warn)]">{w}</p>)}
+      {draft.warnings.map((w) => <p key={w} className="mt-2 text-sm text-[var(--warn)]">{say(lang)(w)}</p>)}
       {follows && <p className="mt-2 text-sm muted" role="status">{follows}</p>}
 
       <section className="card mt-6 grid gap-3 p-5 md:grid-cols-2">

@@ -80,6 +80,14 @@ const RULES: [RegExp, string][] = [
   [/^vínculo con (galería|museo|institución|fundación|programa) (.+)$/, "linked to the $1 $2"],
   [/^temas en común: (.+)$/, "themes in common: $1"],
   [/^conexión con (\d+) artistas? que seguís$/, "connected to $1 artist(s) you follow"],
+  // the import routes: what the onboarding and Descubrir show when Instagram or a website can't be read
+  [/^Ya lo intentamos hace unos minutos\. Probá de nuevo en un rato\.$/, "We already tried a few minutes ago. Try again in a while."],
+  [/^Cargá tu Instagram en el perfil primero\.$/, "Add your Instagram to your profile first."],
+  [/^Instagram no respondió\. Probá de nuevo en unos minutos\.$/, "Instagram did not respond. Try again in a few minutes."],
+  [/^Ya leímos tu Instagram hace unos minutos\. Probá de nuevo en un rato o completá a mano\.$/, "We already read your Instagram a few minutes ago. Try again in a while or fill it in by hand."],
+  [/^No pude leer tu Instagram \((.+)\)\. Podés completar a mano\.$/, "Couldn't read your Instagram ($1). You can fill it in by hand."],
+  [/^No pude leer tu web \((.+)\)\.$/, "Couldn't read your website ($1)."],
+  [/^no autenticado$/, "not signed in"],
   // history.ts: what else a juror does
   [/^Jurado de (.+)$/, "Juror of $1"], [/^Curó (.+)$/, "Curated $1"], [/^Dirige (.+)$/, "Directs $1"], [/^Trabaja en (.+)$/, "Works at $1"], [/^Fundó (.+)$/, "Founded $1"],
   // labels: a call's state, its cost, its kind
@@ -100,6 +108,7 @@ export function en(s: string): string {
         .replace(/§([^·]+?)(?= ·)/, (_, last) => ` · the last one closed ${day(last).replace(/ de (\d{4})$/, " $1")}`)
         .replace(/§/, "")
         .replace(/\b(galería|museo|institución|fundación|programa)\b(?= )/g, (m) => ({ galería: "gallery", museo: "museum", institución: "institution", fundación: "foundation", programa: "program" })[m]!)
+        .replace(/\((no existe esa cuenta|Instagram no respondió|usuario inválido|Instagram no configurado en este entorno|URL inválida|no responde)\)/, (_, m) => `(${({ "no existe esa cuenta": "no such account", "Instagram no respondió": "Instagram did not respond", "usuario inválido": "invalid username", "Instagram no configurado en este entorno": "Instagram not set up here", "URL inválida": "invalid URL", "no responde": "not responding" } as Record<string, string>)[m]})`)
         .replace(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/g, (m) => MONTH[m]);
     }
   }

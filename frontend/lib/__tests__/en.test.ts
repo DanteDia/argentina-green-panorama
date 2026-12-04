@@ -10,6 +10,7 @@ describe("en", () => {
     expect(en("Su convocatoria suele ser en junio (junio) · fecha a confirmar")).toBe("Its call is usually in June (June) · date to be confirmed");
     expect(en("La organiza Fundación Andreani, que ya es parte de tu escena")).toBe("Organized by Fundación Andreani, already part of your scene");
     expect(en("obras (tenés 3, sumá hasta 6)")).toBe("works (you have 3, add up to 6)");
+    expect(en("No pude leer tu Instagram (no existe esa cuenta). Podés completar a mano.")).toBe("Couldn't read your Instagram (no such account). You can fill it in by hand.");
     expect(en("próxima")).toBe("upcoming");
     expect(en("comparten galería Acéfala")).toBe("you share the gallery Acéfala");
     expect(en("Completar perfil: bio corta")).toBe("Complete profile: short bio");
