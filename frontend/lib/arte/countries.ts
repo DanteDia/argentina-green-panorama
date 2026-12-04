@@ -7,18 +7,23 @@ const CODES = ("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF B
   + "PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ "
   + "UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" ");
 
-const names = new Intl.DisplayNames(["es"], { type: "region" });
+const list = (lang: "es" | "en"): [code: string, name: string][] => {
+  const names = new Intl.DisplayNames([lang], { type: "region" });
+  return CODES
+    .map((c): [string, string] => [c, names.of(c) ?? c])
+    .sort((a, b) => (a[0] === "AR" ? -1 : b[0] === "AR" ? 1 : a[1].localeCompare(b[1], lang)));
+};
 
 /** [code, name in Spanish], Argentina first and the rest alphabetically. */
-export const COUNTRIES: [code: string, name: string][] = CODES
-  .map((c): [string, string] => [c, names.of(c) ?? c])
-  .sort((a, b) => (a[0] === "AR" ? -1 : b[0] === "AR" ? 1 : a[1].localeCompare(b[1], "es")));
+export const COUNTRIES = list("es");
+const COUNTRIES_EN = list("en");
 
 /** The code as stored and compared everywhere: trimmed, upper-case. Empty when there is none. */
 export const countryCode = (v: string | null | undefined) => (v || "").trim().toUpperCase();
 
 /** Options for a country select: the list, plus the profile's current value if it is not a code we know (never silently changed). */
-export function countryOptions(current: string | null | undefined): [string, string][] {
+export function countryOptions(current: string | null | undefined, lang: "es" | "en" = "es"): [string, string][] {
   const code = countryCode(current);
-  return !code || COUNTRIES.some(([c]) => c === code) ? COUNTRIES : [...COUNTRIES, [code, code]];
+  const all = lang === "en" ? COUNTRIES_EN : COUNTRIES;
+  return !code || all.some(([c]) => c === code) ? all : [...all, [code, code]];
 }
