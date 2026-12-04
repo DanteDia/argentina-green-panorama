@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { DEFAULT_TIPO, isTipo } from "@/lib/arte/escena";
 
 // Public pages need no session: skipping the auth round trip keeps them fast and cacheable.
-const PUBLIC = /^\/arte(\/?$|\/escena|\/a\/|\/datos|\/baja)/;
+const PUBLIC = /^\/arte(\/?$|\/(escena|datos|baja)(\/|$)|\/a\/)/;
 
 // Keeps the Supabase session fresh for the Arte career tool (cookie refresh before render).
 export async function proxy(request: NextRequest) {

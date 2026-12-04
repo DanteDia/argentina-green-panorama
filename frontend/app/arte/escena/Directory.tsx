@@ -28,7 +28,7 @@ export function Directory({ tipo, q, rows }: { tipo: string; q: string; rows: Ro
   return (
     <main className="mx-auto max-w-5xl px-5 py-10 md:py-16">
       <SceneHeader vista="lista" />
-      <form className="mt-6 flex gap-2">
+      <form action="/arte/escena" className="mt-6 flex gap-2">
         {tipo && <input type="hidden" name="tipo" value={tipo} />}
         <input name="q" defaultValue={q} placeholder="Buscar una galería, un museo, un artista…" className="input" aria-label="Buscar en la escena" />
         <button className="btn btn-primary shrink-0">Buscar</button>

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import GraphCanvas from "@/components/GraphCanvas";
 import { fetchGraph } from "@/lib/api";
 import { CLUSTERS } from "@/lib/clusters";
+import { PUBLIC_CATEGORIES } from "@/lib/arte/escena";
 import { CLUSTER_COLORS, type GreenEdge, type GreenNode } from "@/lib/types";
 
 const ARTE = CLUSTERS.find((c) => c.slug === "arte");
@@ -33,11 +34,11 @@ export function PublicSceneMap() {
   return (
     <>
       <div ref={box} className="card mt-6 h-[70vh] overflow-hidden">
-        {failed ? <p className="p-6 muted">No pudimos cargar el mapa. Probá de nuevo en un rato, o mirá la lista.</p>
+        {failed || data?.nodes.length === 0 ? <p className="p-6 muted">No pudimos cargar el mapa. Probá de nuevo en un rato, o mirá la lista.</p>
           : !data ? <p className="p-6 muted">Cargando el mapa…</p>
           : size && size.width > 0 && (
             <GraphCanvas nodes={data.nodes} edges={data.edges} selectedCluster={null} searchQuery="" hideVerificationBadges fitOnSettle size={size}
-              onNodeClick={(n) => router.push(`/arte/escena/${n.id}`)} />
+              onNodeClick={(n) => { if (PUBLIC_CATEGORIES.includes(n.categoria)) router.push(`/arte/escena/${n.id}`); }} />
           )}
       </div>
       {present.length > 0 && (
@@ -47,7 +48,7 @@ export function PublicSceneMap() {
           ))}
         </ul>
       )}
-      {data && <p className="mt-3 text-sm muted">Los {data.nodes.length} actores más conectados y quién expone, representa, colecciona, premia o cura a quién. Tocá uno para ver su ficha.</p>}
+      {!!data?.nodes.length && <p className="mt-3 text-sm muted">Los {data.nodes.length} actores más conectados y quién expone, representa, colecciona, premia o cura a quién. Tocá un espacio, artista o curador para ver su ficha.</p>}
     </>
   );
 }
