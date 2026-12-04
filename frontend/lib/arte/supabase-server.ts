@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import type { ArteProfile } from "./types";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -32,10 +33,11 @@ export function createAdminSupabase(): SupabaseClient {
 }
 
 /** Signed-in user + their profile; redirects to the login page when there is no session. */
-export async function requireUser(): Promise<{ user: User; profile: ArteProfile | null; supabase: SupabaseClient }> {
+// cache(): the layout and the page both ask in the same request; one check against Supabase Auth instead of two
+export const requireUser = cache(async (): Promise<{ user: User; profile: ArteProfile | null; supabase: SupabaseClient }> => {
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/arte/login");
   const { data: profile } = await supabase.from("arte_profiles").select("*").eq("user_id", data.user.id).maybeSingle();
   return { user: data.user, profile: (profile as ArteProfile) ?? null, supabase };
-}
+});

@@ -21,10 +21,12 @@ const REQ: [keyof Requirements, (v: never) => string][] = [
 export default async function Oportunidad({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { user, supabase } = await requireUser();
-  const { data } = await supabase.from("arte_programs").select("*").eq("id", decodeURIComponent(id)).maybeSingle();
+  const [{ data }, studio] = await Promise.all([
+    supabase.from("arte_programs").select("*").eq("id", decodeURIComponent(id)).maybeSingle(),
+    loadStudio(supabase, user.id),
+  ]);
   if (!data) notFound();
   const p = data as Program;
-  const studio = await loadStudio(supabase, user.id);
   const [ctx, programs, history] = await Promise.all([buildMatchContext(supabase, user.id, studio), loadPrograms(supabase), loadHistory(p.id, studio.profile)]);
   const thin = needsStatement(ctx);
   const s = scoreProgram({ ...ctx, share: wordShare(programs) }, p);   // same score and reasons as the list

@@ -28,7 +28,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  // refreshes the session cookie; getClaims checks the token locally when it can instead of calling Auth every click
+  await supabase.auth.getClaims();
   return response;
 }
 

@@ -7,10 +7,15 @@ import { cache } from "react";
 import { supabase } from "@/lib/supabase";
 import { contactLines, decodeEntities, PRIVATE_PEOPLE, PUBLIC_CATEGORIES, publicLink, redactContacts, relationSections, shownEdges, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
 import { formatDay } from "@/lib/arte/dates";
-import { claimNode } from "../actions";
+import { Suspense } from "react";
+import { ClaimForm } from "./ClaimForm";
 
 type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null };
 const SHOW = 60;
+
+// built on the first visit and kept a day (the pipeline syncs weekly-to-daily); the claim form reads its ?gracias itself
+export const revalidate = 86400;
+export const generateStaticParams = () => [];
 
 // one query per request even though metadata and the page both ask
 const load = cache(async (id: string) => {
@@ -25,8 +30,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return n ? { title: `${decodeEntities(n.nombre)} en la escena del arte argentino · Escena`, description: `${n.cluster ?? ""}: con quién trabaja, muestras y vínculos en el mapa de la escena.` } : {};
 }
 
-export default async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
+export default async function Ficha({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const n = await load(id);
   if (!n || !supabase) notFound();
   const [{ data: edges }, { data: events }] = await Promise.all([
@@ -95,24 +100,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
         <aside id="sumate" className="card-deep h-fit p-5 lg:sticky lg:top-6">
           <h2 className="display text-xl">¿Sos parte de {nombre}?</h2>
           <p className="mt-2 text-sm opacity-90">Este mapa lo armamos con fuentes públicas. Sumate como coautor: corregí la ficha, sumá a tus artistas y tus muestras, y aparecé ante los artistas que buscan dónde mostrar.</p>
-          {sp.gracias ? (
-            <p className="mt-4 text-sm font-medium">¡Gracias! Te escribimos en estos días.</p>
-          ) : (
-            <form action={claimNode} className="mt-4 space-y-2">
-              <input type="hidden" name="node_id" value={n.id} />
-              <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-              <input name="name" required placeholder="Tu nombre" className="input !text-[var(--ink)]" aria-label="Tu nombre" />
-              <input name="email" type="email" required placeholder="Tu mail" className="input !text-[var(--ink)]" aria-label="Tu mail" />
-              <select name="role" className="input !text-[var(--ink)]" aria-label="Tu rol" defaultValue="">
-                <option value="" disabled>Tu rol</option>
-                <option>Trabajo en este espacio</option><option>Soy esta persona</option><option>Curaduría</option><option>Otro</option>
-              </select>
-              <textarea name="message" rows={3} placeholder="¿Qué querés corregir o sumar? (opcional)" className="input !text-[var(--ink)]" aria-label="Mensaje" />
-              {sp.falta && <p className="text-sm">Falta tu nombre o un mail válido.</p>}
-              {sp.error && <p className="text-sm">No pudimos guardarlo, probá de nuevo.</p>}
-              <button className="btn w-full justify-center bg-white text-[var(--accent)]">Sumarme</button>
-            </form>
-          )}
+          <Suspense fallback={null}><ClaimForm nodeId={n.id} /></Suspense>
           <Link href={`/arte/datos?ficha=${n.id}#pedido`} className="mt-4 block text-xs underline opacity-80">¿Preferís que saquemos esta ficha?</Link>
         </aside>
       </div>
