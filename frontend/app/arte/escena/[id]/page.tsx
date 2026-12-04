@@ -4,13 +4,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { contactLines, decodeEntities, PRIVATE_PEOPLE, PUBLIC_CATEGORIES, publicLink, redactContacts, relationSections, shownEdges, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
+import { contactLines, decodeEntities, PRIVATE_PEOPLE, PUBLIC_CATEGORIES, publicLink, linkNames, redactContacts, relationSections, shownEdges, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
 import { formatDay } from "@/lib/arte/dates";
 import { cache, Suspense } from "react";
 import { ClaimForm, ClaimFormView } from "./ClaimForm";
 
-type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null };
+type Diderot = { url: string; trayectoria?: string | null; visto?: string; obras?: { url: string; titulo: string; precio?: string | null; disponible?: boolean; fuente: string; credito?: string }[] };
+type Perfil = { bio?: string; linea?: string; imagenes?: { url: string; que?: string; credito?: string; fuente: string }[]; fuentes?: string[] };
+type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null; extra: { perfil?: Perfil; diderot?: Diderot } | null };
 const SHOW = 60;
+const CITED = new Set(["perfil-investigado", "lectura-manual"]);
 
 // built on the first visit and kept a day (the pipeline syncs weekly-to-daily); the claim form reads its ?gracias itself
 export const revalidate = 86400;
@@ -19,7 +22,7 @@ export const generateStaticParams = () => [];
 // one query per request even though metadata and the page both ask
 const load = cache(async (id: string) => {
   if (!supabase || !UUID.test(id)) return null;
-  const { data } = await supabase.from("nodes").select("id, nombre, cluster, categoria, link, descripcion, contact_info")
+  const { data } = await supabase.from("nodes").select("id, nombre, cluster, categoria, link, descripcion, contact_info, extra")
     .eq("id", id).overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES).maybeSingle();
   return data as Node | null;
 });
@@ -34,7 +37,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const n = await load(id);
   if (!n || !supabase) notFound();
   const [{ data: edges }, { data: events }] = await Promise.all([
-    supabase.from("edges").select("source_id, target_id, relationship_type, confidence").or(`source_id.eq.${id},target_id.eq.${id}`).in("relationship_type", SHOWN_TYPES).limit(2000),
+    supabase.from("edges").select("source_id, target_id, relationship_type, confidence, description, source, discovery_method").or(`source_id.eq.${id},target_id.eq.${id}`).in("relationship_type", [...SHOWN_TYPES, "mencionado_con"]).limit(2000),
     supabase.from("arte_events").select("id, title, starts_on, url").eq("venue_node_id", id).order("starts_on", { ascending: false }).limit(8),
   ]);
   const ids = [...new Set((edges || []).flatMap((e) => [e.source_id, e.target_id]))].filter((x) => x !== id);
@@ -43,6 +46,22 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const pages = await Promise.all(chunks.map((c) => supabase!.from("nodes").select("id, nombre").in("id", c).overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES)));
   for (const { data } of pages) for (const r of data || []) names.set(r.id, decodeEntities(r.nombre));
   const sections = relationSections(id, shownEdges(edges || []), names);
+  // what each tie is ("Directora artística (2015)", the show's name) and the page it was read from
+  const detail = new Map<string, { desc: string | null; src: string | null }>();
+  const shown = shownEdges(edges || []).filter((e) => SHOWN_TYPES.includes(e.relationship_type) && names.has(e.source_id === id ? e.target_id : e.source_id));
+  for (const e of shown) {
+    const other = e.source_id === id ? e.target_id : e.source_id;
+    const src = e.source?.split(" | ").find((u: string) => /^https?:\/\//.test(u)) ?? null;
+    // only text a person read and cited (a hand-read list, a researched profile); scraped captions and snippets stay out
+    const desc = CITED.has(e.discovery_method ?? "") && e.description ? redactContacts(decodeEntities(e.description)) : null;
+    if (!detail.has(`${e.relationship_type}:${other}`)) detail.set(`${e.relationship_type}:${other}`, { desc, src });
+  }
+  const perfil = n.extra?.perfil;
+  const linked = [...names].map(([nid, name]) => ({ id: nid, name }));
+  const fuentes = [...new Set([...(perfil?.fuentes || []), ...(n.extra?.diderot?.url ? [n.extra.diderot.url] : []), ...shown.flatMap((e) => (e.source || "").split(" | "))].filter((u) => /^https?:\/\//.test(u)))];
+  const privado = PRIVATE_PEOPLE.has(n.categoria || "");
+  const obras = (n.extra?.diderot?.obras || []).filter((o) => /^https:\/\//.test(o.url) && /^https:\/\//.test(o.fuente));
+  const imagenes = (perfil?.imagenes || []).filter((im) => /^https:\/\//.test(im.url) && /^https?:\/\//.test(im.fuente) && !(privado && im.que === "retrato"));   // no portraits of private people
   const site = publicLink(n.link);
   // a collector or a critic is a private person: their Instagram, never a scraped phone, mail or address
   const contacto = contactLines(n.contact_info).filter((l) => !PRIVATE_PEOPLE.has(n.categoria || "") || l.label === "Instagram");
@@ -54,8 +73,40 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
       <Link href="/arte/escena" className="eyebrow">← La escena</Link>
       <p className="mt-8 text-sm muted">{n.cluster}</p>
       <h1 className="display mt-1 text-4xl md:text-5xl">{nombre}</h1>
-      {bio && <p className="mt-3 max-w-2xl text-[var(--ink-2)]">{bio}</p>}
+      {bio && <p className="mt-3 max-w-2xl text-[var(--ink-2)]">{linkNames(bio, linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{x.name}</Link>)}</p>}
+      {perfil?.linea && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">Su línea</span>{linkNames(redactContacts(perfil.linea), linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2">{x.name}</Link>)}</p>}
+      {!!imagenes.length && (
+        <div className="mt-6 flex snap-x gap-3 overflow-x-auto pb-2">
+          {imagenes.map((im, k) => (
+            <figure key={k} className="w-56 shrink-0 snap-start">
+              {/* eslint-disable-next-line @next/next/no-img-element -- images from many outside sites, shown with credit and source */}
+              <img src={im.url} alt={[im.que, im.credito].filter(Boolean).join(" · ") || nombre} loading="lazy" referrerPolicy="no-referrer" className="h-40 w-56 rounded-2xl bg-[var(--line)] object-cover" />
+              <figcaption className="mt-1 text-[11px] leading-snug muted">{im.credito && <>{im.credito} · </>}<a href={im.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">fuente</a></figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
       {site && <a href={site} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-block text-sm underline">{site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a>}
+
+      {!privado && !!obras.length && (
+        <section className="mt-8">
+          <h2 className="eyebrow">Obra{n.extra?.diderot?.trayectoria && <> · {n.extra.diderot.trayectoria} según Diderot.art</>}{n.extra?.diderot?.visto && <> · precios al {n.extra.diderot.visto.split("-").reverse().join("/")}</>}</h2>
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {obras.slice(0, 12).map((o) => (
+              <figure key={o.fuente}>
+                <a href={o.fuente} target="_blank" rel="noopener noreferrer nofollow">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- outside images, shown with credit and a link to their page */}
+                  <img src={o.url} alt={o.titulo} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-2xl bg-[var(--line)] object-cover" />
+                </a>
+                <figcaption className="mt-1.5 text-xs leading-snug">
+                  <span className="block">{o.titulo.startsWith(`${nombre}. `) ? o.titulo.slice(nombre.length + 2) : o.titulo}</span>
+                  <span className="muted">{o.disponible === false ? "No disponible" : o.precio}{" · "}<a href={o.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">{o.credito || "Diderot.art"}</a></span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
@@ -76,10 +127,24 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           {sections.map((s) => (
             <section key={s.title} className="card p-5">
               <h2 className="eyebrow">{s.title} · {s.items.length}</h2>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {s.items.slice(0, SHOW).map((i) => <li key={i.id}><Link href={`/arte/escena/${i.id}`} className="pill hover:bg-white">{i.name}</Link></li>)}
-                {s.items.length > SHOW && <li className="pill">y {s.items.length - SHOW} más</li>}
-              </ul>
+              {s.items.some((i) => detail.get(`${s.type}:${i.id}`)?.desc) ? (
+                <ul className="mt-3 space-y-1.5 text-sm">
+                  {s.items.slice(0, SHOW).map((i) => {
+                    const d = detail.get(`${s.type}:${i.id}`);
+                    return (
+                      <li key={i.id}><Link href={`/arte/escena/${i.id}`} className="font-medium underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{i.name}</Link>
+                        {d?.desc && <span className="muted"> · {d.desc}</span>}
+                        {d?.src && <a href={d.src} target="_blank" rel="noopener noreferrer nofollow" className="ml-1 text-[11px] muted underline">fuente</a>}</li>
+                    );
+                  })}
+                  {s.items.length > SHOW && <li className="muted">y {s.items.length - SHOW} más</li>}
+                </ul>
+              ) : (
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {s.items.slice(0, SHOW).map((i) => <li key={i.id}><Link href={`/arte/escena/${i.id}`} className="pill hover:bg-white">{i.name}</Link></li>)}
+                  {s.items.length > SHOW && <li className="pill">y {s.items.length - SHOW} más</li>}
+                </ul>
+              )}
             </section>
           ))}
           {!sections.length && <p className="card p-5 muted">Todavía no tenemos vínculos cargados para esta ficha.</p>}
@@ -103,6 +168,12 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           <Link href={`/arte/datos?ficha=${n.id}#pedido`} className="mt-4 block text-xs underline opacity-80">¿Preferís que saquemos esta ficha?</Link>
         </aside>
       </div>
+      {fuentes.length > 0 && (
+        <p className="mt-10 text-[11px] leading-relaxed muted">Fuentes:{" "}
+          {fuentes.slice(0, 30).map((u, i) => <span key={u}>{i > 0 && " · "}<a href={u} target="_blank" rel="noopener noreferrer nofollow" className="underline">{u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 48)}</a></span>)}
+          {fuentes.length > 30 && <> · y {fuentes.length - 30} más</>}
+        </p>
+      )}
     </main>
   );
 }

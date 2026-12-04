@@ -42,6 +42,7 @@ export function buildHistory(input: {
   mine?: Set<string>;              // the artist's own node and the spaces they are linked to
   callNodeId?: string | null;
   process?: string | null;
+  callNames?: string[];           // the names of the call's nodes: a juror's line about this same call is left out
 }): History {
   const { edges, nodes, linked, callNodeIds } = input;
   const editions = new Map<string, Edition>();
@@ -49,6 +50,7 @@ export function buildHistory(input: {
   const people = new Map<string, Person>();
   const juryYears = new Map<string, Set<string>>(), alumniYears = new Map<string, Set<string>>();
   const context = input.context || [];
+  const callNames = new Set((input.callNames || []).map((x) => x.toLowerCase()));
 
   for (const e of edges) {
     const kind = KINDS[e.relationship_type as keyof typeof KINDS];
@@ -57,7 +59,10 @@ export function buildHistory(input: {
     const p = people.get(n.id) ?? people.set(n.id, {
       id: n.id, name: n.nombre, linked: linked.has(n.id), years: [], roles: [],
       context: context.filter((c) => c.source_id === n.id && c.relationship_type !== "representado_por" && !callNodeIds.has(c.target_id) && nodes.has(c.target_id))
-        .map((c) => `${CONTEXT_LABEL[c.relationship_type] ?? c.relationship_type} ${nodes.get(c.target_id)!.nombre}${yearsOf(c.fecha).length ? ` (${yearsOf(c.fecha).join(", ")})` : ""}`).slice(0, 4),
+        // the same call is often several nodes with one name (one per source): its own jury line and repeats say nothing
+        .filter((c) => !callNames.has(nodes.get(c.target_id)!.nombre.toLowerCase()))
+        .map((c) => `${CONTEXT_LABEL[c.relationship_type] ?? c.relationship_type} ${nodes.get(c.target_id)!.nombre}${yearsOf(c.fecha).length ? ` (${yearsOf(c.fecha).join(", ")})` : ""}`)
+        .filter((x, i, all) => all.indexOf(x) === i).slice(0, 4),
       yours: input.mine ? [...new Set(context.filter((c) => c.source_id === n.id && input.mine!.has(c.target_id) && nodes.has(c.target_id)).map((c) => nodes.get(c.target_id)!.nombre))] : [],
     }).get(n.id)!;
     for (const y of yearsOf(e.fecha)) {
