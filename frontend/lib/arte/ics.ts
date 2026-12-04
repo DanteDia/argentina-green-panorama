@@ -24,7 +24,7 @@ const fold = (line: string) => {
 /** Null when no event has a real date (a calendar with no events is not a valid file). */
 export function toIcs(events: IcsEvent[], now: Date): string | null {
   const stamp = `${ymd(now)}T${now.toISOString().slice(11, 19).replace(/:/g, "")}Z`;
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//IndustriesVerified//Arte//ES", "CALSCALE:GREGORIAN"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//IndustriesVerified//Escena//ES", "CALSCALE:GREGORIAN"];
   let n = 0;
   for (const e of events) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;

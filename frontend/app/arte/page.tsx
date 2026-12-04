@@ -18,7 +18,7 @@ export default function ArteLanding() {
       </div>
 
       <section className="mt-16 md:mt-24 max-w-3xl">
-        <p className="eyebrow">Cluster · Arte</p>
+        <p className="eyebrow">Cluster · Escena</p>
         <h1 className="display mt-4 text-5xl md:text-7xl leading-[1.02]">
           Hacé obra.<br />Del resto nos ocupamos.
         </h1>

@@ -8,7 +8,7 @@ export default async function Baja({ searchParams }: { searchParams: Promise<Rec
   const ok = sp.u && sp.t && !sp.error;
   return (
     <main className="mx-auto max-w-md px-5 py-16">
-      <Link href="/arte" className="eyebrow">← Arte</Link>
+      <Link href="/arte" className="eyebrow">← Escena</Link>
       <div className="card mt-6 p-6">
         <h1 className="display text-2xl">El mail de los lunes</h1>
         {!ok ? (

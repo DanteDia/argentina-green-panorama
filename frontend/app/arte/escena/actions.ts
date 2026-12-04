@@ -57,7 +57,7 @@ async function notifyTeam(subject: string, text: string) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.ARTE_MAIL_FROM || "Arte · IndustriesVerified <arte@industriesverified.com>", to, subject, text }),
+      body: JSON.stringify({ from: process.env.ARTE_MAIL_FROM || "Escena · IndustriesVerified <arte@industriesverified.com>", to, subject, text }),
       signal: AbortSignal.timeout(5000),   // a hung mail never keeps the visitor waiting: the request is already saved
     });
     if (!res.ok) console.error("[arte/datos] Resend", res.status, await res.text());

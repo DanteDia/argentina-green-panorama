@@ -21,7 +21,7 @@ export default function Login() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <Link href="/arte" className="eyebrow">← Arte</Link>
+      <Link href="/arte" className="eyebrow">← Escena</Link>
       <h1 className="display mt-6 text-4xl">Entrá a tu estudio</h1>
       <p className="mt-2 text-[var(--ink-2)]">Te mandamos un link a tu mail. Sin contraseñas.</p>
       {estado === "enviado" ? (

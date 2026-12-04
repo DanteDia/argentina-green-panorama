@@ -6,7 +6,7 @@ import { escapeLike } from "@/lib/arte/guards";
 import { decodeEntities, PUBLIC_CATEGORIES } from "@/lib/arte/escena";
 
 export const metadata: Metadata = {
-  title: "La escena del arte argentino · Arte",
+  title: "La escena del arte argentino · Escena",
   description: "Galerías, museos, espacios, artistas, curadores y coleccionistas de la escena argentina, y quién trabaja con quién.",
 };
 
@@ -32,7 +32,7 @@ export default async function Escena({ searchParams }: { searchParams: Promise<R
   return (
     <main className="mx-auto max-w-5xl px-5 py-10 md:py-16">
       <div className="flex items-center justify-between">
-        <Link href="/arte" className="eyebrow">← Arte</Link>
+        <Link href="/arte" className="eyebrow">← Escena</Link>
         <Link href="/arte/login" className="btn btn-ghost">Entrar</Link>
       </div>
       <h1 className="display mt-8 text-4xl md:text-5xl">La escena del arte argentino</h1>

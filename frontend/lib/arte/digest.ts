@@ -56,7 +56,7 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
     ${block("Cierran pronto", d.cierran)}
     <p style="margin:28px 0 0"><a href="${esc(o.baseUrl)}/arte/oportunidades" style="display:inline-block;background:#175c41;color:#fff;border-radius:999px;padding:10px 18px;font:500 14px system-ui,sans-serif;text-decoration:none">Ver todas</a></p>
   </div>
-  <p style="max-width:560px;margin:14px auto 0;font:12px system-ui,sans-serif;color:#4d5c52">Te llega cada lunes porque tenés cuenta en Arte · <a href="${esc(o.unsubscribeUrl)}" style="color:#4d5c52">No recibir más este mail</a></p>
+  <p style="max-width:560px;margin:14px auto 0;font:12px system-ui,sans-serif;color:#4d5c52">Te llega cada lunes porque tenés cuenta en Escena · <a href="${esc(o.unsubscribeUrl)}" style="color:#4d5c52">No recibir más este mail</a></p>
 </body></html>`;
 
   const text = [

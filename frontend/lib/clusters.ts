@@ -48,14 +48,14 @@ const INDUSTRIES: Cluster[] = [
   {
     slug: "arte",
     kind: "industry",
-    name: "Arte",
+    name: "Escena",
     href: "/arte",
     blurb: {
       es: "La escena del arte argentino: galerías, museos, artistas y curadores, y las convocatorias, premios y residencias a las que un artista puede postular.",
       en: "The Argentine art scene: galleries, museums, artists and curators, and the open calls, prizes and residencies an artist can apply to.",
     },
     audience: { es: "Para artistas: postulaciones, dossier e invitados", en: "For artists: applications, dossier and guest lists" },
-    cta: { es: "Abrir Arte", en: "Open Arte" },
+    cta: { es: "Abrir Escena", en: "Open Escena" },
     stat: { es: "6.000+ actores", en: "6,000+ actors" },
     industries: ["arte"],
     // 6,000 actors and 13,000 links: the live map draws the 500 most connected, and the relationships that shape a

@@ -6,7 +6,7 @@ import { decodeEntities, PUBLIC_CATEGORIES, UUID } from "@/lib/arte/escena";
 import { requestCorrection } from "../escena/actions";
 
 export const metadata: Metadata = {
-  title: "Tus datos en la escena · Arte",
+  title: "Tus datos en Escena",
   description: "De dónde salen los datos del mapa de la escena y cómo pedir que los corrijamos o los saquemos.",
 };
 

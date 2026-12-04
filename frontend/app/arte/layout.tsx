@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./arte.css";
 
 export const metadata: Metadata = {
-  title: "Arte · IndustriesVerified",
+  title: "Escena · IndustriesVerified",
   description: "Tu carrera artística, ordenada: convocatorias que te convienen, dossiers listos y todo el seguimiento en un lugar.",
 };
 

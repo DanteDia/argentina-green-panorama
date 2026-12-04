@@ -22,7 +22,7 @@ const load = cache(async (id: string) => {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const n = await load((await params).id);
-  return n ? { title: `${decodeEntities(n.nombre)} en la escena del arte argentino · Arte`, description: `${n.cluster ?? ""}: con quién trabaja, muestras y vínculos en el mapa de la escena.` } : {};
+  return n ? { title: `${decodeEntities(n.nombre)} en la escena del arte argentino · Escena`, description: `${n.cluster ?? ""}: con quién trabaja, muestras y vínculos en el mapa de la escena.` } : {};
 }
 
 export default async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {

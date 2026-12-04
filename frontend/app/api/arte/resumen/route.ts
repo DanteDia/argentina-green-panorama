@@ -13,7 +13,7 @@ export const maxDuration = 60;
 const BUDGET_MS = 50_000;   // stop sending before the function is killed; the rest go first next week
 const POOL = 5;
 
-const FROM = process.env.ARTE_MAIL_FROM || "Arte · IndustriesVerified <arte@industriesverified.com>";
+const FROM = process.env.ARTE_MAIL_FROM || "Escena · IndustriesVerified <arte@industriesverified.com>";
 const BASE = (process.env.NEXT_PUBLIC_SITE_URL || "https://industriesverified.com").replace(/\/$/, "");
 
 export async function GET(request: Request) {
