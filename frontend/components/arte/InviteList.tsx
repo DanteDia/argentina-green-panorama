@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { markInvited, unmarkInvited } from "@/app/arte/(app)/invitar/actions";
+import { markInvited, unmarkInvited } from "@/app/arte/[lang]/(app)/invitar/actions";
 import { VENUES } from "@/lib/arte/discover";
 import { contactOf, gmailComposeUrl, inviteText, instagramDmUrl, type Contact, type Show } from "@/lib/arte/invite";
 

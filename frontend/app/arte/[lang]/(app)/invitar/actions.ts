@@ -16,7 +16,7 @@ export async function saveShow(form: FormData) {
   const q = id ? supabase.from("arte_shows").update(row).eq("id", id).select("id").single() : supabase.from("arte_shows").insert(row).select("id").single();
   const { data, error } = await q;
   if (error) throw new Error(error.message);
-  revalidatePath("/arte/invitar");
+  revalidatePath("/arte/[lang]/(app)/invitar", "page");
   redirect(`/arte/invitar?muestra=${data.id}`);
 }
 
@@ -30,12 +30,12 @@ export async function markInvited(showId: string, guest: { nodeId?: string | nul
     { onConflict: "show_id,key", ignoreDuplicates: true },
   );
   if (error) throw new Error(error.message);
-  revalidatePath("/arte/invitar");
+  revalidatePath("/arte/[lang]/(app)/invitar", "page");
 }
 
 export async function unmarkInvited(inviteId: string) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("arte_invites").delete().eq("id", inviteId);
   if (error) throw new Error(error.message);
-  revalidatePath("/arte/invitar");
+  revalidatePath("/arte/[lang]/(app)/invitar", "page");
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { createBrowserSupabase } from "@/lib/arte/supabase-browser";
-import { deleteWork, upsertWork } from "@/app/arte/(app)/perfil/actions";
+import { deleteWork, upsertWork } from "@/app/arte/[lang]/(app)/perfil/actions";
 import type { ArteWork } from "@/lib/arte/types";
 
 /** Technical-sheet editor for one work; images go straight to the artist's private storage folder. */

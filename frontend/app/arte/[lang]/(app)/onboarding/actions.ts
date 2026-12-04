@@ -53,5 +53,5 @@ export async function applyDraft(d: DraftProfile) {
     const { error } = await supabase.from("arte_works").insert(rows);
     if (error) throw new Error(error.message);
   }
-  revalidatePath("/arte/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
+  revalidatePath("/arte/[lang]/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
 }

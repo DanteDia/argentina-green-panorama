@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { addCvItems, aiCvFromText } from "@/app/arte/(app)/perfil/actions";
+import { addCvItems, aiCvFromText } from "@/app/arte/[lang]/(app)/perfil/actions";
 import { AI_ERROR } from "@/lib/arte/ai-answer";
 import { CV_KINDS } from "@/lib/arte/cv";
 import { MAX_CHARS, type CvDraftItem } from "@/lib/arte/cv-parse";

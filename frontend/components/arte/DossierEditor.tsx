@@ -1,7 +1,7 @@
 "use client";
 import { AI_ERROR } from "@/lib/arte/ai-answer";
 import { useState, useTransition } from "react";
-import { regenerateLetter, saveDossier, type DossierDraft } from "@/app/arte/(app)/postulaciones/[id]/dossier/actions";
+import { regenerateLetter, saveDossier, type DossierDraft } from "@/app/arte/[lang]/(app)/postulaciones/[id]/dossier/actions";
 
 interface W { id: string; title: string; year: string | null; thumb: string | null }
 

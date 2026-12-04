@@ -30,14 +30,14 @@ export async function createApplication(programId: string) {
     user_id: user.id, application_id: data.id, key: it.key, label: it.label, sort: i,
     due_at: due ? minusDays(due, it.due_offset_days) : null,
   })));
-  revalidatePath("/arte/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
+  revalidatePath("/arte/[lang]/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
   redirect(`/arte/postulaciones/${data.id}`);
 }
 
 export async function toggleItem(id: string, done: boolean) {
   const { supabase } = await requireUser();
   await supabase.from("arte_application_items").update({ done }).eq("id", id);
-  revalidatePath("/arte/postulaciones");
+  revalidatePath("/arte/[lang]/(app)/postulaciones", "page");
 }
 
 export async function saveNotes(id: string, notes: string) {
@@ -56,12 +56,12 @@ export async function setStatus(id: string, status: AppStatus) {
     const kind = t.includes("resid") ? "residency" : t.includes("beca") ? "grant" : t.includes("premio") ? "prize" : "group";
     await supabase.from("arte_cv_items").insert({ user_id: user.id, kind, title: p.name, org: p.organizer, country: p.country, year: String(new Date().getFullYear()), source: "application", confirmed: true });
   }
-  revalidatePath("/arte/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
+  revalidatePath("/arte/[lang]/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
 }
 
 export async function deleteApplication(id: string) {
   const { supabase } = await requireUser();
   await supabase.from("arte_applications").delete().eq("id", id);
-  revalidatePath("/arte/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
+  revalidatePath("/arte/[lang]/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
   redirect("/arte/postulaciones");
 }

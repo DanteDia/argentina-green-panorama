@@ -26,7 +26,7 @@ export async function saveProfile(form: FormData) {
     portfolio_public: form.get("portfolio_public") === "on", updated_at: new Date().toISOString(),
   };
   await upsertProfile(supabase, row);
-  revalidatePath("/arte/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
+  revalidatePath("/arte/[lang]/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
 }
 
 export async function saveText(kind: Exclude<TextKind, "letter">, lang: Lang, body: string) {
@@ -35,7 +35,7 @@ export async function saveText(kind: Exclude<TextKind, "letter">, lang: Lang, bo
     .is("application_id", null).order("version", { ascending: false }).limit(1).maybeSingle();
   const { error } = await supabase.from("arte_texts").insert({ user_id: user.id, kind, lang, body: body.trim(), version: (prev?.version || 0) + 1 });
   if (error) throw new Error(error.message);
-  revalidatePath("/arte/perfil");
+  revalidatePath("/arte/[lang]/(app)/perfil", "page");
 }
 
 export async function upsertWork(form: FormData) {
@@ -50,20 +50,20 @@ export async function upsertWork(form: FormData) {
   const q = id ? supabase.from("arte_works").update(row).eq("id", id) : supabase.from("arte_works").insert({ ...row, sort: Date.now() % 1e9 });
   const { error } = await q;
   if (error) throw new Error(error.message);
-  revalidatePath("/arte/perfil/obras");
+  revalidatePath("/arte/[lang]/(app)/perfil/obras", "page");
 }
 
 export async function reorderWorks(ids: string[]) {
   const { supabase } = await requireUser();
   await Promise.all(ids.map((id, i) => supabase.from("arte_works").update({ sort: i }).eq("id", id)));
-  revalidatePath("/arte/perfil/obras");
+  revalidatePath("/arte/[lang]/(app)/perfil/obras", "page");
 }
 
 export async function deleteWork(id: string) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("arte_works").delete().eq("id", id);
   if (error) throw new Error(error.message);
-  revalidatePath("/arte/perfil/obras");
+  revalidatePath("/arte/[lang]/(app)/perfil/obras", "page");
 }
 
 export async function upsertCvItem(form: FormData) {
@@ -76,13 +76,13 @@ export async function upsertCvItem(form: FormData) {
   if (!row.title) return;
   const { error } = id ? await supabase.from("arte_cv_items").update(row).eq("id", id) : await supabase.from("arte_cv_items").insert(row);
   if (error) throw new Error(error.message);
-  revalidatePath("/arte/perfil/cv");
+  revalidatePath("/arte/[lang]/(app)/perfil/cv", "page");
 }
 
 export async function deleteCvItem(id: string) {
   const { supabase } = await requireUser();
   await supabase.from("arte_cv_items").delete().eq("id", id);
-  revalidatePath("/arte/perfil/cv");
+  revalidatePath("/arte/[lang]/(app)/perfil/cv", "page");
 }
 
 // ---------- AI drafts: these only return text; the editor saves it when the artist presses Guardar ----------
@@ -131,7 +131,7 @@ export async function addCvItems(items: CvDraftItem[]): Promise<number> {
     const { error } = await supabase.from("arte_cv_items").insert(rows);
     if (error) throw new Error(error.message);
   }
-  revalidatePath("/arte/perfil/cv");
+  revalidatePath("/arte/[lang]/(app)/perfil/cv", "page");
   return rows.length;
 }
 
@@ -143,6 +143,6 @@ export async function addWorks(items: { path: string; title: string; year: strin
     const { error } = await supabase.from("arte_works").insert(rows);
     if (error) throw new Error(error.message);
   }
-  revalidatePath("/arte/perfil/obras");
+  revalidatePath("/arte/[lang]/(app)/perfil/obras", "page");
   return rows.length;
 }

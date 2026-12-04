@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { createBrowserSupabase } from "@/lib/arte/supabase-browser";
-import { addWorks } from "@/app/arte/(app)/perfil/actions";
+import { addWorks } from "@/app/arte/[lang]/(app)/perfil/actions";
 import { MAX_BULK, workFromFilename } from "@/lib/arte/works";
 
 const MAX_MB = 25;
