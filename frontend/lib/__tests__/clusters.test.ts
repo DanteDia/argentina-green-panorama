@@ -20,6 +20,7 @@ describe("clusters registry", () => {
   it("holds the three clusters of today: Green Panorama, Arte and BlockchainRio", () => {
     expect(CLUSTERS.map((c) => c.slug)).toEqual(["green-panorama", "arte", "blockchainrio-2026"]);
     expect(CLUSTERS.find((c) => c.slug === "arte")?.href).toBe("/arte");
+    expect(CLUSTERS.find((c) => c.slug === "arte")?.name).toBe("Escena");   // the product name; the slug and routes stay "arte"
     expect(newestCluster()?.slug).toBe("arte");   // the banner announces the newest one
   });
 });

@@ -128,7 +128,7 @@ export function mapImport(input: { ig?: IgProfile | { error: string }; site?: Si
   const g = input.graphNode;
   if (g) {
     d.graphNodeId = g.id;
-    d.sources.push("Mapa de la escena (IndustriesVerified · Arte)");
+    d.sources.push("Mapa de la escena (IndustriesVerified · Escena)");
     d.profile.name = g.nombre;
     if (g.extra.nacimiento) d.profile.birth_year = Number(g.extra.nacimiento) || undefined;
     if (g.extra.lugar_nacimiento) d.profile.birth_place = g.extra.lugar_nacimiento;
