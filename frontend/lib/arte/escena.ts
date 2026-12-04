@@ -74,7 +74,8 @@ export const decodeEntities = (s: string) =>
  *  whose juries we read by hand. Media and private people are left out. */
 /** Public pages of private people: shown with their sourced relationships, not their contact data. */
 export const PRIVATE_PEOPLE = new Set(["coleccionista", "critico"]);
-export const PUBLIC_CATEGORIES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion", "feria", "escuela", "artista", "curador", "critico", "coleccionista", "coleccion", "convocatoria"];
+// gestores (cultural managers, directors) and prizes are public actors too: a juror or a prize named in a profile links to its page
+export const PUBLIC_CATEGORIES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion", "feria", "escuela", "artista", "curador", "critico", "gestor", "coleccionista", "coleccion", "convocatoria", "premio"];
 // The directory's default list (no type chosen) is served at /arte/escena/tipo/espacios.
 export const DEFAULT_TIPO = "espacios";
 export const isTipo = (t: string | null | undefined): t is string => !!t && PUBLIC_CATEGORIES.includes(t);
@@ -132,15 +133,16 @@ export type Piece = string | { id: string; name: string };
 /** Splits a bio so every name of a node it is linked to becomes a link: "Dirige BIENALSUR desde 2015" ->
  *  ["Dirige ", {id, name: "BIENALSUR"}, " desde 2015"]. Longest names first, whole words only, each name linked once. */
 export function linkNames(text: string, people: { id: string; name: string }[]): Piece[] {
-  const named = [...new Map(people.filter((p) => p.name.length >= 3).map((p) => [p.name.toLowerCase(), p])).values()].sort((a, b) => b.name.length - a.name.length);
+  // case-sensitive and 4+ letters: a stray node called "Sur" or "Arte" must not link every common word in a bio
+  const named = [...new Map(people.filter((p) => p.name.length >= 4).map((p) => [p.name, p])).values()].sort((a, b) => b.name.length - a.name.length);
   if (!named.length) return [text];
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${named.map((p) => esc(p.name)).join("|")})(?![\\p{L}\\p{N}])`, "giu");
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${named.map((p) => esc(p.name)).join("|")})(?![\\p{L}\\p{N}])`, "gu");
   const out: Piece[] = [], used = new Set<string>();
   let at = 0;
   for (const m of text.matchAll(re)) {
-    const p = named.find((x) => x.name.toLowerCase() === m[0].toLowerCase())!;
-    if (used.has(p.id)) continue;
+    const p = named.find((x) => x.name === m[0]);
+    if (!p || used.has(p.id)) continue;
     used.add(p.id);
     if (m.index! > at) out.push(text.slice(at, m.index));
     out.push({ id: p.id, name: m[0] });

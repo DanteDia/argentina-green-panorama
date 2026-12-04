@@ -9,7 +9,7 @@ import type { ArteProfile } from "./types";
 export async function sceneEntry(db: ReturnType<typeof createAdminSupabase>, profile: ArteProfile): Promise<string | null> {
   const handle = igHandle(profile.instagram);
   if (!handle) return null;
-  const q = db.from("nodes").select("id, ig:contact_info->>instagram").overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES.filter((c) => c !== "convocatoria" && !PRIVATE_PEOPLE.has(c) && c !== "coleccion"));   // an artist's entry is never a call, a collector's page or a collection
+  const q = db.from("nodes").select("id, ig:contact_info->>instagram").overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES.filter((c) => c !== "convocatoria" && c !== "premio" && !PRIVATE_PEOPLE.has(c) && c !== "coleccion"));   // an artist's entry is never a call, a collector's page or a collection
   const { data } = await (profile.node_id ? q.eq("id", profile.node_id) : q.ilike("contact_info->>instagram", `%${escapeLike(handle)}%`).limit(20));
   const hits = (data || []).filter((n) => igHandle(n.ig) === handle);
   if (hits.length === 1) return hits[0].id;

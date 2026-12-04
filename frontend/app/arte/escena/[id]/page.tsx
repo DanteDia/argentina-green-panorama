@@ -9,9 +9,11 @@ import { formatDay } from "@/lib/arte/dates";
 import { cache, Suspense } from "react";
 import { ClaimForm, ClaimFormView } from "./ClaimForm";
 
+type Diderot = { url: string; trayectoria?: string | null; obras?: { url: string; titulo: string; precio?: string | null; disponible?: boolean; fuente: string; credito?: string }[] };
 type Perfil = { bio?: string; linea?: string; imagenes?: { url: string; que?: string; credito?: string; fuente: string }[]; fuentes?: string[] };
-type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null; extra: { perfil?: Perfil } | null };
+type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null; extra: { perfil?: Perfil; diderot?: Diderot } | null };
 const SHOW = 60;
+const CITED = new Set(["perfil-investigado", "lectura-manual"]);
 
 // built on the first visit and kept a day (the pipeline syncs weekly-to-daily); the claim form reads its ?gracias itself
 export const revalidate = 86400;
@@ -35,7 +37,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const n = await load(id);
   if (!n || !supabase) notFound();
   const [{ data: edges }, { data: events }] = await Promise.all([
-    supabase.from("edges").select("source_id, target_id, relationship_type, confidence, description, source").or(`source_id.eq.${id},target_id.eq.${id}`).in("relationship_type", [...SHOWN_TYPES, "mencionado_con"]).limit(2000),
+    supabase.from("edges").select("source_id, target_id, relationship_type, confidence, description, source, discovery_method").or(`source_id.eq.${id},target_id.eq.${id}`).in("relationship_type", [...SHOWN_TYPES, "mencionado_con"]).limit(2000),
     supabase.from("arte_events").select("id, title, starts_on, url").eq("venue_node_id", id).order("starts_on", { ascending: false }).limit(8),
   ]);
   const ids = [...new Set((edges || []).flatMap((e) => [e.source_id, e.target_id]))].filter((x) => x !== id);
@@ -46,13 +48,19 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const sections = relationSections(id, shownEdges(edges || []), names);
   // what each tie is ("Directora artística (2015)", the show's name) and the page it was read from
   const detail = new Map<string, { desc: string | null; src: string | null }>();
-  for (const e of edges || []) {
+  const shown = shownEdges(edges || []).filter((e) => names.has(e.source_id === id ? e.target_id : e.source_id));
+  for (const e of shown) {
     const other = e.source_id === id ? e.target_id : e.source_id;
-    if (!detail.has(`${e.relationship_type}:${other}`)) detail.set(`${e.relationship_type}:${other}`, { desc: e.description, src: e.source?.split(" | ")[0] ?? null });
+    const src = e.source?.split(" | ").find((u: string) => /^https?:\/\//.test(u)) ?? null;
+    // only text a person read and cited (a hand-read list, a researched profile); scraped captions and snippets stay out
+    const desc = CITED.has(e.discovery_method ?? "") && e.description ? redactContacts(decodeEntities(e.description)) : null;
+    if (!detail.has(`${e.relationship_type}:${other}`)) detail.set(`${e.relationship_type}:${other}`, { desc, src });
   }
   const perfil = n.extra?.perfil;
   const linked = [...names].map(([nid, name]) => ({ id: nid, name }));
-  const fuentes = [...new Set([...(perfil?.fuentes || []), ...(edges || []).flatMap((e) => (e.source || "").split(" | "))].filter((u) => /^https?:\/\//.test(u)))];
+  const fuentes = [...new Set([...(perfil?.fuentes || []), ...(n.extra?.diderot?.url ? [n.extra.diderot.url] : []), ...shown.flatMap((e) => (e.source || "").split(" | "))].filter((u) => /^https?:\/\//.test(u)))];
+  const privado = PRIVATE_PEOPLE.has(n.categoria || "");
+  const imagenes = (perfil?.imagenes || []).filter((im) => /^https:\/\//.test(im.url) && /^https?:\/\//.test(im.fuente) && !(privado && im.que === "retrato"));   // no portraits of private people
   const site = publicLink(n.link);
   // a collector or a critic is a private person: their Instagram, never a scraped phone, mail or address
   const contacto = contactLines(n.contact_info).filter((l) => !PRIVATE_PEOPLE.has(n.categoria || "") || l.label === "Instagram");
@@ -65,11 +73,11 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
       <p className="mt-8 text-sm muted">{n.cluster}</p>
       <h1 className="display mt-1 text-4xl md:text-5xl">{nombre}</h1>
       {bio && <p className="mt-3 max-w-2xl text-[var(--ink-2)]">{linkNames(bio, linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{x.name}</Link>)}</p>}
-      {perfil?.linea && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">Su línea</span>{linkNames(perfil.linea, linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2">{x.name}</Link>)}</p>}
-      {!!perfil?.imagenes?.length && (
+      {perfil?.linea && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">Su línea</span>{linkNames(redactContacts(perfil.linea), linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2">{x.name}</Link>)}</p>}
+      {!!imagenes.length && (
         <div className="mt-6 flex snap-x gap-3 overflow-x-auto pb-2">
-          {perfil.imagenes.map((im) => (
-            <figure key={im.url} className="w-56 shrink-0 snap-start">
+          {imagenes.map((im, k) => (
+            <figure key={k} className="w-56 shrink-0 snap-start">
               {/* eslint-disable-next-line @next/next/no-img-element -- images from many outside sites, shown with credit and source */}
               <img src={im.url} alt={[im.que, im.credito].filter(Boolean).join(" · ") || nombre} loading="lazy" referrerPolicy="no-referrer" className="h-40 w-56 rounded-2xl bg-[var(--line)] object-cover" />
               <figcaption className="mt-1 text-[11px] leading-snug muted">{im.credito && <>{im.credito} · </>}<a href={im.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">fuente</a></figcaption>
@@ -78,6 +86,26 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         </div>
       )}
       {site && <a href={site} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-block text-sm underline">{site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a>}
+
+      {!!n.extra?.diderot?.obras?.length && (
+        <section className="mt-8">
+          <h2 className="eyebrow">Obra{n.extra.diderot.trayectoria && <> · {n.extra.diderot.trayectoria} según Diderot.art</>}</h2>
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {n.extra.diderot.obras.slice(0, 12).map((o) => (
+              <figure key={o.fuente}>
+                <a href={o.fuente} target="_blank" rel="noopener noreferrer nofollow">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- outside images, shown with credit and a link to their page */}
+                  <img src={o.url} alt={o.titulo} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-2xl bg-[var(--line)] object-cover" />
+                </a>
+                <figcaption className="mt-1.5 text-xs leading-snug">
+                  <span className="block">{o.titulo.replace(/^[^.]+\.\s*/, "")}</span>
+                  <span className="muted">{o.disponible === false ? "Vendida" : o.precio}{" · "}<a href={o.fuente} target="_blank" rel="noopener noreferrer nofollow" className="underline">{o.credito || "Diderot.art"}</a></span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
@@ -141,7 +169,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
       </div>
       {fuentes.length > 0 && (
         <p className="mt-10 text-[11px] leading-relaxed muted">Fuentes:{" "}
-          {fuentes.slice(0, 30).map((u, i) => <span key={u}>{i > 0 && " · "}<a href={u} target="_blank" rel="noopener noreferrer nofollow" className="underline">{u.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]}</a></span>)}
+          {fuentes.slice(0, 30).map((u, i) => <span key={u}>{i > 0 && " · "}<a href={u} target="_blank" rel="noopener noreferrer nofollow" className="underline">{u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 48)}</a></span>)}
           {fuentes.length > 30 && <> · y {fuentes.length - 30} más</>}
         </p>
       )}

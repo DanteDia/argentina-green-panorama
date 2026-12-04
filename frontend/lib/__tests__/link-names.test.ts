@@ -9,5 +9,6 @@ describe("linkNames", () => {
     ]);
     expect(linkNames("MUNTREFS no es MUNTREF", people)).toEqual(["MUNTREFS no es ", { id: "m", name: "MUNTREF" }]);
     expect(linkNames("Sin nombres", [])).toEqual(["Sin nombres"]);
+    expect(linkNames("muntref y Sur", [...people, { id: "s", name: "Sur" }])).toEqual(["muntref y Sur"]);   // case and length guard
   });
 });
