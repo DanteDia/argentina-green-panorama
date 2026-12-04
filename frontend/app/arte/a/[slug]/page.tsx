@@ -68,7 +68,7 @@ export default async function Portfolio({ params }: { params: Promise<{ slug: st
           </section>
         )}
       </div>
-      <p className="mt-20 text-xs muted">Portfolio en IndustriesVerified · Arte</p>
+      <p className="mt-20 text-xs muted">Portfolio en IndustriesVerified · Escena</p>
     </main>
   );
 }

@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 mx-auto max-w-6xl px-3 pt-3 md:px-6">
         <div className="topbar flex items-center gap-2 py-1.5 pl-5 pr-2">
-          <Link href="/arte/hoy" className="display shrink-0 text-xl">Arte</Link>
+          <Link href="/arte/hoy" className="display shrink-0 text-xl">Escena</Link>
           <Nav />
           <p className="ml-auto hidden max-w-[11rem] shrink-0 truncate pr-3 text-xs muted lg:block">{profile?.name || user.email}</p>
         </div>
