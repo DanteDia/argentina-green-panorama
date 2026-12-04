@@ -130,20 +130,23 @@ export function contactLines(c: Record<string, unknown> | null | undefined): Con
   return out;
 }
 
+const COMMON = new Set(["arte", "artes", "museo", "galería", "galeria", "espacio", "centro", "casa", "taller", "obra", "obras", "premio", "salón", "salon", "feria", "bienal", "fundación", "fundacion", "proyecto", "colectivo", "estudio", "buenos aires", "argentina"]);
 export type Piece = string | { id: string; name: string };
 /** Splits a bio so every name of a node it is linked to becomes a link: "Dirige BIENALSUR desde 2015" ->
  *  ["Dirige ", {id, name: "BIENALSUR"}, " desde 2015"]. Longest names first, whole words only, each name linked once. */
 export function linkNames(text: string, people: { id: string; name: string }[]): Piece[] {
-  // case-sensitive and 4+ letters: a stray node called "Sur" or "Mar" must not link every common word in a bio
-  const named = [...new Map(people.filter((p) => p.name.length >= 4).map((p) => [p.name, p])).values()].sort((a, b) => b.name.length - a.name.length);
+  // any case ("BIENALSUR" in a bio is the node "Bienalsur"), whole words, 4+ letters, and never a common word:
+  // a stray node called "Arte" or "Museo" must not link every bio
+  const named = [...new Map(people.map((p) => ({ ...p, name: p.name.trim() })).filter((p) => p.name.length >= 4 && !COMMON.has(p.name.toLowerCase())).map((p) => [p.name.toLowerCase(), p])).values()].sort((a, b) => b.name.length - a.name.length);
   if (!named.length) return [text];
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${named.map((p) => esc(p.name)).join("|")})(?![\\p{L}\\p{N}])`, "gu");
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${named.map((p) => esc(p.name)).join("|")})(?![\\p{L}\\p{N}])`, "giu");
   const out: Piece[] = [], used = new Set<string>();
   let at = 0;
   for (const m of text.matchAll(re)) {
-    const p = named.find((x) => x.name === m[0]);
+    const p = named.find((x) => x.name.toLowerCase() === m[0].toLowerCase());
     if (!p || used.has(p.id)) continue;
+    if (!/\s/.test(p.name) && m[0][0] === m[0][0].toLowerCase()) continue;   // a one-word name links only as a proper noun: "Blanco", not "en blanco y negro"
     used.add(p.id);
     if (m.index! > at) out.push(text.slice(at, m.index));
     out.push({ id: p.id, name: m[0] });
