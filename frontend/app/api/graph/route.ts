@@ -25,6 +25,8 @@ async function readAll(table: string, scope: (q: any) => any, columns = "*"): Pr
 
 export const dynamic = "force-dynamic";
 
+const NODE_COLS = "id, nombre, link, followers, cluster, categoria, quien_fondea, aliados_portfolio, clientes, descripcion, logo_url, industries, industry, verified, verification_tx, verification_attempts, verification_status, verification_failure_reason, verification_details, source";
+
 export async function GET(request: NextRequest) {
   // ?max=N keeps the N most connected nodes of a big cluster (lib/clusters.ts sets it per cluster)
   // whole numbers 1-1000 only, and 1,000 when none is given: the whole database (6,600 nodes, 16,000 edges) is over the
@@ -41,8 +43,9 @@ export async function GET(request: NextRequest) {
   if (supabase) {
     try {
       const scoped = industries && industries.length > 0;
+      // only the columns the response below sends: "*" also pulled extra and contact_info, ~1.2 MB a read for nothing
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const nodesP = readAll("nodes", (q: any) => (scoped ? q.overlaps("industries", industries) : q));
+      const nodesP = readAll("nodes", (q: any) => (scoped ? q.overlaps("industries", industries) : q), NODE_COLS);
       // every edge is read and scoped in JS: filtering with .in(...) on thousands of UUIDs overflows the URL
       // only what the map shows: the edge's description is an Instagram caption on many art-scene links, cut to 200 below
       const [all, allEdges] = await Promise.all([nodesP, readAll("edges", (q) => q, "id, source_id, target_id, relationship_type, description, confidence, source, created_at")]);
@@ -80,7 +83,7 @@ export async function GET(request: NextRequest) {
             confidence: e.confidence || 1.0,
             source: e.source || "manual",
           })),
-        }, { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600" } });   // the maps change weekly
+        }, { headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" } });   // the maps change weekly; every miss reads both tables whole (~13 MB of database egress)
       }
     } catch {
       // Fall through to seed data
