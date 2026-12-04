@@ -26,7 +26,7 @@ export async function saveProfile(form: FormData) {
     portfolio_public: form.get("portfolio_public") === "on", updated_at: new Date().toISOString(),
   };
   await upsertProfile(supabase, row);
-  revalidatePath("/arte", "layout");
+  revalidatePath("/arte/(app)", "layout");   // the logged-in area only: "/arte" would also drop every cached public profile
 }
 
 export async function saveText(kind: Exclude<TextKind, "letter">, lang: Lang, body: string) {

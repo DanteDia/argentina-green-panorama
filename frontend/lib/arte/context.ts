@@ -10,9 +10,23 @@ const EMPTY_PROFILE = (userId: string): ArteProfile => ({
   monthly_budget: 2, portfolio_public: false, onboarded_at: null,
 });
 
-export async function loadPrograms(supabase: SupabaseClient): Promise<Program[]> {
-  const { data } = await supabase.from("arte_programs").select("*").limit(2000);
-  return (data as Program[]) || [];
+// The whole table is ~1 MB and every page that scores a call needs it: keep it in the server's memory for 10 minutes
+// instead of downloading it on every click. Programs are public (RLS "public read"), so one copy serves every user.
+// ponytail: per-instance memo; a cold instance still fetches once. Move to a shared cache if that start is still slow.
+let memo: { at: number; rows: Promise<Program[]> } | null = null;
+const TTL = 10 * 60_000;
+
+/** `fresh` skips the memo: the weekly mail must see the calls the sync added minutes ago, or it never mails them. */
+export function loadPrograms(supabase: SupabaseClient, { fresh = false } = {}): Promise<Program[]> {
+  if (!fresh && memo && Date.now() - memo.at < TTL) return memo.rows;
+  const rows = (async () => {
+    const { data, error } = await supabase.from("arte_programs").select("*").limit(2000);
+    if (error) throw error;
+    return (data as Program[]) || [];
+  })();
+  memo = { at: Date.now(), rows };
+  rows.catch(() => { if (memo?.rows === rows) memo = null; });   // a failed read is not kept
+  return rows;
 }
 
 // Kinds of node that can run a call. People, media and the artist's own programmes are not organisers.
