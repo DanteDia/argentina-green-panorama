@@ -16,8 +16,9 @@ const EMPTY_PROFILE = (userId: string): ArteProfile => ({
 let memo: { at: number; rows: Promise<Program[]> } | null = null;
 const TTL = 10 * 60_000;
 
-export function loadPrograms(supabase: SupabaseClient): Promise<Program[]> {
-  if (memo && Date.now() - memo.at < TTL) return memo.rows;
+/** `fresh` skips the memo: the weekly mail must see the calls the sync added minutes ago, or it never mails them. */
+export function loadPrograms(supabase: SupabaseClient, { fresh = false } = {}): Promise<Program[]> {
+  if (!fresh && memo && Date.now() - memo.at < TTL) return memo.rows;
   const rows = (async () => {
     const { data, error } = await supabase.from("arte_programs").select("*").limit(2000);
     if (error) throw error;

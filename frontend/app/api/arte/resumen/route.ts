@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   let q = admin.from("arte_profiles").select("user_id, name, digest_sent_at").eq("digest_opt_out", false)
     .order("digest_sent_at", { ascending: true, nullsFirst: true });
   if (params.get("u")) q = q.eq("user_id", params.get("u")!);
-  const [{ data: profiles, error }, programs] = await Promise.all([q, loadPrograms(admin)]);
+  const [{ data: profiles, error }, programs] = await Promise.all([q, loadPrograms(admin, { fresh: true })]);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const emails = new Map<string, string | undefined>();
   for (let page = 1; ; page++) {

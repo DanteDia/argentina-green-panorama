@@ -3,12 +3,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache } from "react";
 import { supabase } from "@/lib/supabase";
 import { contactLines, decodeEntities, PRIVATE_PEOPLE, PUBLIC_CATEGORIES, publicLink, redactContacts, relationSections, shownEdges, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
 import { formatDay } from "@/lib/arte/dates";
-import { Suspense } from "react";
-import { ClaimForm } from "./ClaimForm";
+import { cache, Suspense } from "react";
+import { ClaimForm, ClaimFormView } from "./ClaimForm";
 
 type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null };
 const SHOW = 60;
@@ -100,7 +99,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         <aside id="sumate" className="card-deep h-fit p-5 lg:sticky lg:top-6">
           <h2 className="display text-xl">¿Sos parte de {nombre}?</h2>
           <p className="mt-2 text-sm opacity-90">Este mapa lo armamos con fuentes públicas. Sumate como coautor: corregí la ficha, sumá a tus artistas y tus muestras, y aparecé ante los artistas que buscan dónde mostrar.</p>
-          <Suspense fallback={null}><ClaimForm nodeId={n.id} /></Suspense>
+          <Suspense fallback={<ClaimFormView nodeId={n.id} sp={null} />}><ClaimForm nodeId={n.id} /></Suspense>
           <Link href={`/arte/datos?ficha=${n.id}#pedido`} className="mt-4 block text-xs underline opacity-80">¿Preferís que saquemos esta ficha?</Link>
         </aside>
       </div>
