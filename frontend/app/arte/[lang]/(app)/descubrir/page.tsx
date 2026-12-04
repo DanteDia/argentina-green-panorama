@@ -10,13 +10,13 @@ import { say } from "@/lib/arte/en";
 
 const KIND: Record<string, [string, string]> = { galeria: ["Galería", "Gallery"], museo: ["Museo", "Museum"], institucion: ["Institución", "Institution"], fundacion: ["Fundación", "Foundation"], programa: ["Programa", "Program"], artista: ["Artista", "Artist"] };
 
-function Lista({ items, rows, lang }: { lang: Lang; items: Affine[]; rows: Map<string, { link: string | null; descripcion: string | null; contact_info?: { ig_bio?: string } | null }> }) {
+function Lista({ items, rows, lang }: { lang: Lang; items: Affine[]; rows: Map<string, { link: string | null; descripcion: string | null; en?: string | null; contact_info?: { ig_bio?: string } | null }> }) {
   const t = tr(lang), L = say(lang);
   return (
     <ul className="mt-3 grid gap-3 md:grid-cols-2">
       {items.map((a) => {
         const r = rows.get(a.nodeId);
-        const blurb = sceneBlurb(r?.descripcion ?? null, r?.contact_info);
+        const blurb = sceneBlurb((lang === "en" && r?.en) || (r?.descripcion ?? null), r?.contact_info);
         const body = (
           <>
             <div className="flex items-baseline justify-between gap-3"><span className="display text-lg leading-snug">{a.name}</span><span className="shrink-0 text-xs muted">{KIND[a.kind] ? t(...KIND[a.kind]) : a.kind}</span></div>

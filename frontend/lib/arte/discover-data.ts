@@ -4,8 +4,9 @@ import type { ArteProfile, CvItem } from "./types";
 import type { DiscoverCtx, GEdge, GNode } from "./discover";
 import { createAdminSupabase } from "./supabase-server";
 
-type NodeRow = { id: string; nombre: string; categoria: string; descripcion: string | null; link: string | null; contact_info: { email?: string; instagram?: string; ig_bio?: string } | null };
-const COLS = "id, nombre, categoria, descripcion, link, contact_info";
+type NodeRow = { id: string; nombre: string; categoria: string; descripcion: string | null; en?: string | null; link: string | null; contact_info: { email?: string; instagram?: string; ig_bio?: string } | null };
+// en: the English description (traducir.py) for display; matching reads the Spanish one
+const COLS = "id, nombre, categoria, descripcion, en:extra->en->descripcion, link, contact_info";
 const unescape = (s: string | null) => s?.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&") ?? null;
 const chunks = <T,>(xs: T[], n = 200) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 

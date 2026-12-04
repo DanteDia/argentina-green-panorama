@@ -7,7 +7,8 @@ import { SceneMap, type MapNode } from "@/components/arte/SceneMap";
 import { asLang, tr } from "@/lib/arte/i18n";
 
 export default async function Mapa({ params }: { params: Promise<{ lang: string }> }) {
-  const t = tr(asLang((await params).lang));
+  const lang = asLang((await params).lang);
+  const t = tr(lang);
   const { user, supabase } = await requireUser();
   const studio = await loadStudio(supabase, user.id);
   if (!studio.profile) redirect("/arte/onboarding");
@@ -22,7 +23,7 @@ export default async function Mapa({ params }: { params: Promise<{ lang: string 
   const linked = new Set([me, ...edges.flatMap((e) => [e.source, e.target])]);
   const nodes: MapNode[] = [...keep].filter((id) => byId.has(id) && linked.has(id)).map((id) => {
     const n = byId.get(id)!;
-    return { id, name: n.name, cluster: id === me ? "vos" : n.kind === "artista" ? "artista" : "espacio", link: ctx.rows.get(id)?.link ?? null, descripcion: n.text };
+    return { id, name: n.name, cluster: id === me ? "vos" : n.kind === "artista" ? "artista" : "espacio", link: ctx.rows.get(id)?.link ?? null, descripcion: (lang === "en" && ctx.rows.get(id)?.en) || n.text };
   });
 
   return (

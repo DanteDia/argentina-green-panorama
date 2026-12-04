@@ -12,7 +12,9 @@ import { ClaimForm, ClaimFormView } from "./ClaimForm";
 
 type Diderot = { url: string; trayectoria?: string | null; visto?: string; obras?: { url: string; titulo: string; precio?: string | null; disponible?: boolean; fuente: string; credito?: string }[] };
 type Perfil = { bio?: string; linea?: string; imagenes?: { url: string; que?: string; credito?: string; fuente: string }[]; fuentes?: string[] };
-type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null; extra: { perfil?: Perfil; diderot?: Diderot } | null };
+type Node = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null; extra: { perfil?: Perfil; diderot?: Diderot; en?: English } | null };
+// the pipeline's English (traducir.py), only for texts unchanged since they were translated; a tie's rides on its source node
+type English = { descripcion?: string; linea?: string; rel?: Record<string, string> };
 const TRAYECTORIA_EN: Record<string, string> = { emergente: "emerging", "carrera joven": "early career", "carrera media": "mid-career", "carrera consolidada": "established" };
 const SHOW = 60;
 const CITED = new Set(["perfil-investigado", "lectura-manual"]);
@@ -48,9 +50,10 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   ]);
   const ids = [...new Set((edges || []).flatMap((e) => [e.source_id, e.target_id]))].filter((x) => x !== id);
   const names = new Map<string, string>();
+  const relEn = new Map<string, Record<string, string>>([[id, n.extra?.en?.rel ?? {}]]);
   const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));   // a long id list overflows the URL
-  const pages = await Promise.all(chunks.map((c) => supabase!.from("nodes").select("id, nombre").in("id", c).overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES)));
-  for (const { data } of pages) for (const r of data || []) names.set(r.id, decodeEntities(r.nombre));
+  const pages = await Promise.all(chunks.map((c) => supabase!.from("nodes").select("id, nombre, rel:extra->en->rel").in("id", c).overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES)));
+  for (const { data } of pages) for (const r of data || []) { names.set(r.id, decodeEntities(r.nombre)); if (r.rel) relEn.set(r.id, r.rel as Record<string, string>); }
   const sections = relationSections(id, shownEdges(edges || []), names, lang);
   // what each tie is ("Directora artística (2015)", the show's name) and the page it was read from
   const detail = new Map<string, { desc: string | null; src: string | null }>();
@@ -59,7 +62,8 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
     const other = e.source_id === id ? e.target_id : e.source_id;
     const src = e.source?.split(" | ").find((u: string) => /^https?:\/\//.test(u)) ?? null;
     // only text a person read and cited (a hand-read list, a researched profile); scraped captions and snippets stay out
-    const desc = CITED.has(e.discovery_method ?? "") && e.description ? redactContacts(decodeEntities(e.description)) : null;
+    const text = (lang === "en" && relEn.get(e.source_id)?.[`${e.target_id}|${e.relationship_type}`]) || e.description;
+    const desc = CITED.has(e.discovery_method ?? "") && text ? redactContacts(decodeEntities(text)) : null;
     if (!detail.has(`${e.relationship_type}:${other}`)) detail.set(`${e.relationship_type}:${other}`, { desc, src });
   }
   const perfil = n.extra?.perfil;
@@ -72,7 +76,10 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   // a collector or a critic is a private person: their Instagram, never a scraped phone, mail or address
   const contacto = contactLines(n.contact_info, lang).filter((l) => !PRIVATE_PEOPLE.has(n.categoria || "") || l.label === "Instagram");
   const nombre = decodeEntities(n.nombre);
-  const bio = n.descripcion ? redactContacts(decodeEntities(n.descripcion)) : "";
+  const en = lang === "en" ? n.extra?.en : undefined;
+  const descripcion = en?.descripcion || n.descripcion;
+  const linea = en?.linea || perfil?.linea;
+  const bio = descripcion ? redactContacts(decodeEntities(descripcion)) : "";
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-10 md:py-16">
@@ -80,7 +87,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
       <p className="mt-8 text-sm muted">{n.cluster && clusterName(n.cluster, lang)}</p>
       <h1 className="display mt-1 text-4xl md:text-5xl">{nombre}</h1>
       {bio && <p className="mt-3 max-w-2xl text-[var(--ink-2)]">{linkNames(bio, linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{x.name}</Link>)}</p>}
-      {perfil?.linea && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">{t("Su línea", "Their line")}</span>{linkNames(redactContacts(perfil.linea), linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2">{x.name}</Link>)}</p>}
+      {linea && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">{t("Su línea", "Their line")}</span>{linkNames(redactContacts(linea), linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2">{x.name}</Link>)}</p>}
       {!!imagenes.length && (
         <div className="mt-6 flex snap-x gap-3 overflow-x-auto pb-2">
           {imagenes.map((im, k) => (
