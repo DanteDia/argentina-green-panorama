@@ -3,6 +3,7 @@ import { useRef, useState, useTransition } from "react";
 import { createBrowserSupabase } from "@/lib/arte/supabase-browser";
 import { deleteWork, upsertWork } from "@/app/arte/[lang]/(app)/perfil/actions";
 import type { ArteWork } from "@/lib/arte/types";
+import { useTr } from "./LangProvider";
 
 /** Technical-sheet editor for one work; images go straight to the artist's private storage folder. */
 export function WorkForm({ userId, work, previews, onDone }: { userId: string; work?: ArteWork; previews?: Record<string, string>; onDone?: () => void }) {
@@ -11,6 +12,7 @@ export function WorkForm({ userId, work, previews, onDone }: { userId: string; w
   const [subiendo, setSubiendo] = useState(false);
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
+  const t = useTr();
 
   async function subir(files: FileList | null) {
     if (!files?.length) return;
@@ -32,27 +34,27 @@ export function WorkForm({ userId, work, previews, onDone }: { userId: string; w
           <div key={p} className="relative h-24 w-24 overflow-hidden rounded-lg bg-[var(--paper-2)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {(local[p] || previews?.[p]) && <img src={local[p] || previews?.[p]} alt="" className="h-full w-full object-cover" />}
-            <button type="button" onClick={() => setImages(images.filter((x) => x !== p))} className="absolute right-1 top-1 rounded-full bg-black/60 px-1.5 text-xs text-white" aria-label="Quitar imagen">×</button>
+            <button type="button" onClick={() => setImages(images.filter((x) => x !== p))} className="absolute right-1 top-1 rounded-full bg-black/60 px-1.5 text-xs text-white" aria-label={t("Quitar imagen", "Remove image")}>×</button>
           </div>
         ))}
         <button type="button" onClick={() => fileRef.current?.click()} className="flex h-24 w-24 items-center justify-center rounded-lg border border-dashed border-[var(--line)] text-sm muted">
-          {subiendo ? "Subiendo…" : "+ Imagen"}
+          {subiendo ? t("Subiendo…", "Uploading…") : t("+ Imagen", "+ Image")}
         </button>
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => subir(e.target.files)} />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
-        <input className="input" name="title" placeholder="Título" defaultValue={work?.title} required aria-label="Título" />
-        <input className="input" name="year" placeholder="Año" defaultValue={work?.year ?? ""} aria-label="Año" />
-        <input className="input" name="technique" placeholder="Técnica (ej. óleo sobre tela)" defaultValue={work?.technique ?? ""} aria-label="Técnica" />
-        <input className="input" name="dimensions" placeholder="Medidas (ej. 100 x 80 cm)" defaultValue={work?.dimensions ?? ""} aria-label="Medidas" />
-        <input className="input md:col-span-2" name="series" placeholder="Serie (opcional)" defaultValue={work?.series ?? ""} aria-label="Serie" />
+        <input className="input" name="title" placeholder={t("Título", "Title")} defaultValue={work?.title} required aria-label={t("Título", "Title")} />
+        <input className="input" name="year" placeholder={t("Año", "Year")} defaultValue={work?.year ?? ""} aria-label={t("Año", "Year")} />
+        <input className="input" name="technique" placeholder={t("Técnica (ej. óleo sobre tela)", "Technique (e.g. oil on canvas)")} defaultValue={work?.technique ?? ""} aria-label={t("Técnica", "Technique")} />
+        <input className="input" name="dimensions" placeholder={t("Medidas (ej. 100 x 80 cm)", "Size (e.g. 100 x 80 cm)")} defaultValue={work?.dimensions ?? ""} aria-label={t("Medidas", "Size")} />
+        <input className="input md:col-span-2" name="series" placeholder={t("Serie (opcional)", "Series (optional)")} defaultValue={work?.series ?? ""} aria-label={t("Serie", "Series")} />
       </div>
-      <textarea className="input min-h-24" name="description" placeholder="Texto de la obra: qué es, cómo se hizo, qué pregunta." defaultValue={work?.description ?? ""} aria-label="Descripción" />
+      <textarea className="input min-h-24" name="description" placeholder={t("Texto de la obra: qué es, cómo se hizo, qué pregunta.", "About the work: what it is, how it was made, what it asks.")} defaultValue={work?.description ?? ""} aria-label={t("Descripción", "Description")} />
       <div className="flex items-center justify-between">
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="public" defaultChecked={work?.public} /> Mostrar en mi portfolio público</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="public" defaultChecked={work?.public} /> {t("Mostrar en mi portfolio público", "Show on my public portfolio")}</label>
         <div className="flex gap-2">
-          {work && <button type="button" className="btn btn-ghost" onClick={() => start(async () => { await deleteWork(work.id); onDone?.(); })}>Borrar</button>}
-          <button className="btn btn-primary" disabled={pending || subiendo}>{pending ? "Guardando…" : "Guardar obra"}</button>
+          {work && <button type="button" className="btn btn-ghost" onClick={() => start(async () => { await deleteWork(work.id); onDone?.(); })}>{t("Borrar", "Delete")}</button>}
+          <button className="btn btn-primary" disabled={pending || subiendo}>{pending ? t("Guardando…", "Saving…") : t("Guardar obra", "Save work")}</button>
         </div>
       </div>
     </form>
