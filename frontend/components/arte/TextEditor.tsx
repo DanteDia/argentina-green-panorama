@@ -46,12 +46,12 @@ export function TextEditor({ kind, initial }: { kind: Kind; initial: Partial<Rec
       <p className="mt-1 text-sm muted">{LABEL[kind].hint}</p>
       <textarea className="input mt-3 min-h-36 leading-relaxed" maxLength={LABEL[kind].max} value={val[lang]} readOnly={writing}
         onChange={(e) => setVal({ ...val, [lang]: e.target.value })} aria-label={`${LABEL[kind].t} (${lang})`}
-        placeholder={lang === "en" ? "English version: write it, or translate the Spanish one with one click." : "Escribilo con tus palabras, o dejá que lo escribamos con lo que ya cargaste."} />
+        placeholder={lang === "en" ? "English version: write it, or translate the Spanish one with one click." : "Escribilo con tus palabras, o partí de un borrador armado con lo que ya cargaste."} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-ghost !py-1.5 text-sm" disabled={writing || pending || (lang === "en" && !val.es.trim())} onClick={ai}>{writing ? "Escribiendo…" : aiLabel}</button>
         {undo && undo.lang === lang && !writing && <button type="button" className="text-xs underline muted" onClick={() => { setVal((v) => ({ ...v, [undo.lang]: undo.text })); setUndo(null); setNote(""); }}>Deshacer</button>}
         {note && <span className="text-xs text-[var(--ink-2)]" role="status">{note}</span>}
-        {lang === "es" && !val.es.trim() && !note && <span className="text-xs muted">o tirá dos líneas sueltas y tocá el botón: las ordenamos por vos.</span>}
+        {lang === "es" && !val.es.trim() && !note && <span className="text-xs muted">o tirá dos líneas sueltas y tocá el botón: te ayudamos a ordenarlas.</span>}
       </div>
       <div className="mt-2 flex items-center justify-between text-xs muted">
         <span>{words} palabras</span>

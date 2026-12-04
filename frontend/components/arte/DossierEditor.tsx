@@ -21,7 +21,7 @@ export function DossierEditor({ applicationId, initial, works, maxWorks }: { app
     if (r.capped && d.letter.trim()) { setNote(AI_ERROR.limit); return; }
     setD((x) => ({ ...x, letter: r.text }));
     setNote(r.usedAI ? "Borrador generado: revisalo y hacelo tuyo."
-      : r.capped ? `${AI_ERROR.limit} Te armamos un borrador con tu statement y tus obras.`
+      : r.capped ? `${AI_ERROR.limit} Te dejamos un borrador con tu statement y tus obras para que lo ajustes.`
       : "Borrador armado con tu statement y tus obras (la IA no respondió).");
   });
   const toggle = (id: string) => setD((x) => ({ ...x, workIds: x.workIds.includes(id) ? x.workIds.filter((y) => y !== id) : x.workIds.length < maxWorks ? [...x.workIds, id] : x.workIds }));

@@ -49,7 +49,7 @@ export function CvPaste() {
   return (
     <div className="card mt-6 p-5">
       <p className="text-sm font-medium">Pegá tu CV como lo tengas</p>
-      <p className="text-sm muted">Copialo de tu Word, tu PDF o tu web. Lo ordenamos en muestras, premios, becas, residencias y formación.</p>
+      <p className="text-sm muted">Copialo de tu Word, tu PDF o tu web. Lo ordenamos en muestras, premios, becas, residencias y formación, y vos lo revisás.</p>
       <textarea className="input mt-3 min-h-28" value={text} onChange={(e) => setText(e.target.value)} readOnly={pending} aria-label="Tu CV en texto" placeholder={"2026 — Frecuencias Híbridas, Acéfala Galería, Buenos Aires (colectiva)\n2024 — Beca de creación, Fondo Nacional de las Artes\n…"} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-primary" disabled={pending || !text.trim()} onClick={read}>{pending ? "Leyendo tu CV…" : "Ordenar mi CV"}</button>

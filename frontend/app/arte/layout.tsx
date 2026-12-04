@@ -3,7 +3,7 @@ import "./arte.css";
 
 export const metadata: Metadata = {
   title: "Escena · IndustriesVerified",
-  description: "Tu carrera artística, ordenada: convocatorias que te convienen, dossiers listos y todo el seguimiento en un lugar.",
+  description: "Una herramienta que acompaña tu carrera artística: research de convocatorias, ayuda con cada postulación y todo el seguimiento en un lugar.",
 };
 
 export default function ArteLayout({ children }: { children: React.ReactNode }) {
