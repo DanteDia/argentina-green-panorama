@@ -23,6 +23,24 @@ async function readAll(table: string, scope: (q: any) => any, columns = "*"): Pr
   return out.flat();
 }
 
+/** Rows of `table` with these ids, in the order of `ids`: a long id list overflows the URL, so 100 a request, six at a time. */
+async function readIds(table: string, ids: string[], columns: string): Promise<Row[]> {
+  const out: Row[] = [];
+  for (let i = 0; i < ids.length; i += 600) {
+    const pages = await Promise.all(Array.from({ length: Math.ceil(Math.min(600, ids.length - i) / 100) }, async (_, k) => {
+      const c = ids.slice(i + k * 100, i + k * 100 + 100);
+      for (let attempt = 0; ; attempt++) {
+        const r = await supabase!.from(table).select(columns).in("id", c);
+        if (!r.error) return (r.data || []) as unknown as Row[];
+        if (attempt >= 1) throw r.error;
+      }
+    }));
+    out.push(...pages.flat());
+  }
+  const byId = new Map(out.map((r) => [r.id, r]));
+  return ids.map((id) => byId.get(id)).filter((r): r is Row => !!r);   // a row the sync deleted in between is dropped
+}
+
 export const dynamic = "force-dynamic";
 
 const NODE_COLS = "id, nombre, link, followers, cluster, categoria, quien_fondea, aliados_portfolio, clientes, descripcion, logo_url, industries, industry, verified, verification_tx, verification_attempts, verification_status, verification_failure_reason, verification_details, source";
@@ -43,48 +61,53 @@ export async function GET(request: NextRequest) {
   if (supabase) {
     try {
       const scoped = industries && industries.length > 0;
-      // only the columns the response below sends: "*" also pulled extra and contact_info, ~1.2 MB a read for nothing
+      // Ranking needs only ids, and the map draws at most `max` nodes: reading every column of both tables cost ~33 MB of
+      // database egress a cache miss (25,000 nodes, 44,000 edges) and put the plan over its monthly quota. So the whole
+      // graph is read as ids only (~4 MB), scoped in JS (filtering .in(...) on thousands of UUIDs overflows the URL), and
+      // the columns the response sends are read for the kept rows alone.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const nodesP = readAll("nodes", (q: any) => (scoped ? q.overlaps("industries", industries) : q), NODE_COLS);
-      // every edge is read and scoped in JS: filtering with .in(...) on thousands of UUIDs overflows the URL
+      const idsP = readAll("nodes", (q: any) => (scoped ? q.overlaps("industries", industries) : q), "id");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const linksP = readAll("edges", (q: any) => (types.length ? q.in("relationship_type", types) : q), "id, source_id, target_id");
+      const [ids, links] = await Promise.all([idsP, linksP]);
+      const kept = scopeGraph(ids as Array<{ id: string } & Row>, links as Array<{ source_id: string; target_id: string } & Row>, max);
       // only what the map shows: the edge's description is an Instagram caption on many art-scene links, cut to 200 below
-      const [all, allEdges] = await Promise.all([nodesP, readAll("edges", (q) => q, "id, source_id, target_id, relationship_type, description, confidence, source, created_at")]);
-      if (all) {
-        const drawn = types.length ? allEdges.filter((e) => types.includes(String(e.relationship_type))) : allEdges;
-        const { nodes, edges } = scopeGraph(all as Array<{ id: string } & Row>, drawn as Array<{ source_id: string; target_id: string } & Row>, max);
-        return NextResponse.json({
-          nodes: nodes.map((n) => ({
-            id: n.id,
-            nombre: n.nombre,
-            link: n.link,
-            followers: n.followers,
-            cluster: n.cluster,
-            categoria: n.categoria,
-            quien_fondea: n.quien_fondea,
-            aliados_portfolio: n.aliados_portfolio || [],
-            clientes: n.clientes || [],
-            descripcion: n.descripcion,
-            logo_url: n.logo_url,
-            industries: n.industries || (n.industry ? [n.industry] : ["green"]),
-            verified: n.verified || false,
-            verification_tx: n.verification_tx,
-            verification_attempts: n.verification_attempts || 0,
-            verification_status: n.verification_status || "unverified",
-            verification_failure_reason: n.verification_failure_reason || null,
-            verification_details: n.verification_details || {},
-            source: n.source || "manual",
-          })),
-          edges: edges.map((e) => ({
-            id: e.id,
-            source_id: e.source_id,
-            target_id: e.target_id,
-            relationship_type: e.relationship_type,
-            description: String(e.description || "").slice(0, 200),
-            confidence: e.confidence || 1.0,
-            source: e.source || "manual",
-          })),
-        }, { headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" } });   // the maps change weekly; every miss reads both tables whole (~13 MB of database egress)
-      }
+      const [nodes, edges] = await Promise.all([
+        readIds("nodes", kept.nodes.map((n) => n.id), NODE_COLS),
+        readIds("edges", kept.edges.map((e) => e.id), "id, source_id, target_id, relationship_type, description, confidence, source"),
+      ]);
+      return NextResponse.json({
+        nodes: nodes.map((n) => ({
+          id: n.id,
+          nombre: n.nombre,
+          link: n.link,
+          followers: n.followers,
+          cluster: n.cluster,
+          categoria: n.categoria,
+          quien_fondea: n.quien_fondea,
+          aliados_portfolio: n.aliados_portfolio || [],
+          clientes: n.clientes || [],
+          descripcion: n.descripcion,
+          logo_url: n.logo_url,
+          industries: n.industries || (n.industry ? [n.industry] : ["green"]),
+          verified: n.verified || false,
+          verification_tx: n.verification_tx,
+          verification_attempts: n.verification_attempts || 0,
+          verification_status: n.verification_status || "unverified",
+          verification_failure_reason: n.verification_failure_reason || null,
+          verification_details: n.verification_details || {},
+          source: n.source || "manual",
+        })),
+        edges: edges.map((e) => ({
+          id: e.id,
+          source_id: e.source_id,
+          target_id: e.target_id,
+          relationship_type: e.relationship_type,
+          description: String(e.description || "").slice(0, 200),
+          confidence: e.confidence || 1.0,
+          source: e.source || "manual",
+        })),
+      }, { headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" } });   // the maps change weekly; every miss reads both tables as ids (~4 MB of database egress)
     } catch {
       // Fall through to seed data
     }
