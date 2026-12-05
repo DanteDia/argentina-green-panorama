@@ -7,7 +7,7 @@ export default async function AppLayout({ children, params }: { children: React.
   const { user, profile, supabase } = await requireUser();
   // the weekly mail goes out in the language the artist uses Escena in: kept in their account, written only when it changes
   const lang = asLang((await params).lang);
-  if (user.user_metadata?.arte_lang !== lang) {
+  if ((user.user_metadata?.arte_lang ?? "es") !== lang) {   // no value reads as Spanish, as in the mail
     const { error } = await supabase.auth.updateUser({ data: { arte_lang: lang } });
     if (error) console.error("[arte/lang]", error.message);   // the mail stays in the last saved language; the page renders anyway
   }

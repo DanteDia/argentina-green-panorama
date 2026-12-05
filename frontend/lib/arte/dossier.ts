@@ -29,7 +29,9 @@ export function dossierFileName(name: string, program: string, lang: Lang = "es"
 
 /** `lang` is the language the artist uses Escena in: its texts in that language when they exist, the Spanish ones otherwise. */
 export function assembleDossier(ctx: DossierCtx, overrides: Partial<{ letter: string; bio: string; statement: string; workIds: string[] }> = {}, lang: Lang = "es"): Dossier {
-  const text = (k: "bio_long" | "bio_short" | "statement") => ctx.texts[k]?.[lang] || ctx.texts[k]?.es;
+  // the artist's language first, then the longer text: an English short bio beats a Spanish long one
+  type K = "bio_long" | "bio_short" | "statement";
+  const text = (...ks: K[]) => ks.map((k) => ctx.texts[k]?.[lang]).find((x) => x != null) ?? ks.map((k) => ctx.texts[k]?.es).find((x) => x != null);
   const r = ctx.program.requirements || {};
   const n = r.images_n || DEFAULT_WORKS;
   const byId = new Map(ctx.works.map((w) => [w.id, w]));
@@ -37,7 +39,7 @@ export function assembleDossier(ctx: DossierCtx, overrides: Partial<{ letter: st
   return {
     sections: {
       letter: overrides.letter ?? "",
-      bio: overrides.bio ?? text("bio_long") ?? text("bio_short") ?? "",
+      bio: overrides.bio ?? text("bio_long", "bio_short") ?? "",
       statement: overrides.statement ?? text("statement") ?? "",
       cv: ctx.cv.filter((c) => c.confirmed),
       works,

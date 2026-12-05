@@ -47,9 +47,9 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
   const link = (r: Ranked) => `${site}/oportunidades/${encodeURIComponent(r.program.id)}`;
   const when = (r: Ranked) => (r.program.closes_at ? t(`cierra el ${formatDay(r.program.closes_at)}`, `closes ${formatDay(r.program.closes_at, "en")}`) : say(lang)(r.state.text));
   const line = (r: Ranked) => [r.program.name, r.program.organizer, when(r)].filter(Boolean).join(" · ");
-  const intro = t("Esto es lo que encontramos esta semana para tu perfil, sin las que ya postulaste.", "This is what we found this week for your profile, leaving out the calls you already applied to.");
+  const intro = t("Esto es lo que encontramos esta semana para tu perfil, sin las que ya postulaste.", "Here's what we found for your profile this week, minus the calls you've already applied to.");
   const [NUEVAS, CIERRAN] = [t("Nuevas para vos", "New for you"), t("Cierran pronto", "Closing soon")];
-  const [todas, baja] = [t("Ver todas", "See all"), t("No recibir más este mail", "Stop receiving this email")];
+  const [todas, baja] = [t("Ver todas", "See all"), t("No recibir más este mail", "Unsubscribe")];
 
   const block = (title: string, list: Ranked[]) => !list.length ? "" : `
     <h2 style="font:600 13px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#175c41;margin:28px 0 8px">${title}</h2>

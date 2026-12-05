@@ -42,7 +42,8 @@ describe("assembleDossier", () => {
     expect(d.sections.statement).toBe("My work.");
     expect(d.sections.bio).toBe("Dante Arola (Buenos Aires, 1993).");
     expect(d.fileName).toBe("Dante Arola - application to Beca Arte y Tecnología 2027.pdf");
-    expect(assembleDossier(ctx(), { statement: "Editado." }, "en").sections.statement).toBe("Editado.");   // what the artist edited is kept as written
+    expect(assembleDossier(ctx(), { statement: "Editado." }, "en").sections.statement).toBe("Editado.");
+    expect(assembleDossier(ctx({ texts: { bio_short: { en: "Short." }, bio_long: { es: "Larga." } } }), {}, "en").sections.bio).toBe("Short.");   // what the artist edited is kept as written
   });
 
   it("strips characters that break file names", () => {
