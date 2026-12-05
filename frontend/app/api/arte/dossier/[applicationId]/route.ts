@@ -7,6 +7,7 @@ import { loadStudio, signedUrls } from "@/lib/arte/data";
 import { assembleDossier } from "@/lib/arte/dossier";
 import { DossierDocument, type PdfWork, type Template } from "@/lib/arte/pdf/DossierDocument";
 import type { Program } from "@/lib/arte/types";
+import { asLang, LANG_COOKIE } from "@/lib/arte/i18n";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -32,7 +33,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!studio.profile) return NextResponse.json({ error: "completá tu perfil" }, { status: 400 });
   const program = app.arte_programs as unknown as Program;
   const saved = (app.dossier || {}) as { letter?: string; bio?: string; statement?: string; workIds?: string[]; template?: Template };
-  const d = assembleDossier({ profile: studio.profile, works: studio.works, cv: studio.cv, texts: studio.texts, program }, saved);
+  const lang = asLang(request.cookies.get(LANG_COOKIE)?.value);   // the language the artist is using Escena in
+  const d = assembleDossier({ profile: studio.profile, works: studio.works, cv: studio.cv, texts: studio.texts, program }, saved, lang);
 
   const template = (request.nextUrl.searchParams.get("template") as Template) || saved.template || "editorial";
   // Images get the size budget; without a stated limit we still keep files mailable (~15 MB)
@@ -53,7 +55,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const handle = contactOf({ instagram: studio.profile.instagram }).instagram;   // stored as typed: may carry an @ or a full profile url
   const pdf = await renderToBuffer(DossierDocument({
     name: studio.profile.name, city: studio.profile.base_city, contact: [studio.profile.email_public, studio.profile.website, handle && `@${handle}`].filter(Boolean).join(" · "),
-    program, letter: d.sections.letter, bio: d.sections.bio, statement: d.sections.statement, cv: d.sections.cv, works, template, worksPerPage,
+    program, letter: d.sections.letter, bio: d.sections.bio, statement: d.sections.statement, cv: d.sections.cv, works, template, worksPerPage, lang,
   }));
   return new NextResponse(new Uint8Array(pdf), {
     headers: {

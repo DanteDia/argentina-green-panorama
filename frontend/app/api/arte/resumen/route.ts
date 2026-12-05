@@ -8,6 +8,7 @@ import { buildMatchContext, loadPrograms } from "@/lib/arte/context";
 import { rankPrograms } from "@/lib/arte/match";
 import { todayAR } from "@/lib/arte/dates";
 import { buildDigest, renderDigestEmail, unsubscribeToken } from "@/lib/arte/digest";
+import { asLang, type Lang } from "@/lib/arte/i18n";
 
 export const maxDuration = 60;
 const BUDGET_MS = 50_000;   // stop sending before the function is killed; the rest go first next week
@@ -35,10 +36,11 @@ export async function GET(request: Request) {
   if (params.get("u")) q = q.eq("user_id", params.get("u")!);
   const [{ data: profiles, error }, programs] = await Promise.all([q, loadPrograms(admin, { fresh: true })]);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const emails = new Map<string, string | undefined>();
+  // the language the artist last used Escena in, kept by the app layout in their account (Spanish until they switch)
+  const emails = new Map<string, { to?: string; lang: Lang }>();
   for (let page = 1; ; page++) {
     const { data } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-    for (const u of data?.users || []) emails.set(u.id, u.email);
+    for (const u of data?.users || []) emails.set(u.id, { to: u.email, lang: asLang(u.user_metadata?.arte_lang) });
     if ((data?.users.length ?? 0) < 1000) break;
   }
 
@@ -46,7 +48,7 @@ export async function GET(request: Request) {
   const weekAgo = new Date(now.getTime() - 7 * 864e5).toISOString();
   const out = { artists: profiles?.length ?? 0, withNews: 0, sent: 0, failed: 0, left: 0, dry };
   const one = async (p: { user_id: string; name: string | null; digest_sent_at: string | null }) => {
-    const to = emails.get(p.user_id);
+    const { to, lang } = emails.get(p.user_id) ?? { lang: "es" as Lang };
     if (!to) return;
     const studio = await loadStudio(admin, p.user_id);
     const ctx = await buildMatchContext(admin, p.user_id, studio, now);
@@ -55,7 +57,7 @@ export async function GET(request: Request) {
     out.withNews++;
     if (dry) return;
     const sig = `u=${p.user_id}&t=${unsubscribeToken(p.user_id, signing)}`;
-    const m = renderDigestEmail(d, { name: p.name || "", baseUrl: BASE, unsubscribeUrl: `${BASE}/arte/baja?${sig}` });
+    const m = renderDigestEmail(d, { name: p.name || "", baseUrl: BASE, unsubscribeUrl: `${BASE}/arte${lang === "en" ? "/en" : ""}/baja?${sig}`, lang });
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },

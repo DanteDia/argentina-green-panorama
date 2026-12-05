@@ -1,9 +1,16 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/arte/supabase-server";
+import { asLang } from "@/lib/arte/i18n";
 import { Nav } from "@/components/arte/Nav";
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, profile } = await requireUser();
+export default async function AppLayout({ children, params }: { children: React.ReactNode; params: Promise<{ lang: string }> }) {
+  const { user, profile, supabase } = await requireUser();
+  // the weekly mail goes out in the language the artist uses Escena in: kept in their account, written only when it changes
+  const lang = asLang((await params).lang);
+  if (user.user_metadata?.arte_lang !== lang) {
+    const { error } = await supabase.auth.updateUser({ data: { arte_lang: lang } });
+    if (error) console.error("[arte/lang]", error.message);   // the mail stays in the last saved language; the page renders anyway
+  }
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 mx-auto max-w-6xl px-3 pt-3 md:px-6">

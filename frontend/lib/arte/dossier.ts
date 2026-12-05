@@ -1,5 +1,6 @@
 import type { ArteProfile, ArteWork, CvItem, Program, TextSet } from "./types";
 import { CV_KINDS } from "./cv";
+import type { Lang } from "./i18n";
 
 export interface DossierCtx { profile: ArteProfile; works: ArteWork[]; cv: CvItem[]; texts: TextSet; program: Program }
 export type SelectedWork = ArteWork;
@@ -21,12 +22,14 @@ function rankWorks(works: ArteWork[], p: Program): ArteWork[] {
   return works.filter((w) => w.images.length).map((w) => ({ w, f: fit(w) })).sort((a, b) => b.f - a.f || a.w.sort - b.w.sort).map((x) => x.w);
 }
 
-export function dossierFileName(name: string, program: string) {
+export function dossierFileName(name: string, program: string, lang: Lang = "es") {
   const clean = (s: string) => s.replace(/[\\/]/g, "-").replace(/[:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
-  return `${clean(name)} - postulación a ${clean(program)}.pdf`;
+  return `${clean(name)} - ${lang === "en" ? "application to" : "postulación a"} ${clean(program)}.pdf`;
 }
 
-export function assembleDossier(ctx: DossierCtx, overrides: Partial<{ letter: string; bio: string; statement: string; workIds: string[] }> = {}): Dossier {
+/** `lang` is the language the artist uses Escena in: its texts in that language when they exist, the Spanish ones otherwise. */
+export function assembleDossier(ctx: DossierCtx, overrides: Partial<{ letter: string; bio: string; statement: string; workIds: string[] }> = {}, lang: Lang = "es"): Dossier {
+  const text = (k: "bio_long" | "bio_short" | "statement") => ctx.texts[k]?.[lang] || ctx.texts[k]?.es;
   const r = ctx.program.requirements || {};
   const n = r.images_n || DEFAULT_WORKS;
   const byId = new Map(ctx.works.map((w) => [w.id, w]));
@@ -34,8 +37,8 @@ export function assembleDossier(ctx: DossierCtx, overrides: Partial<{ letter: st
   return {
     sections: {
       letter: overrides.letter ?? "",
-      bio: overrides.bio ?? ctx.texts.bio_long?.es ?? ctx.texts.bio_short?.es ?? "",
-      statement: overrides.statement ?? ctx.texts.statement?.es ?? "",
+      bio: overrides.bio ?? text("bio_long") ?? text("bio_short") ?? "",
+      statement: overrides.statement ?? text("statement") ?? "",
       cv: ctx.cv.filter((c) => c.confirmed),
       works,
     },
@@ -44,7 +47,7 @@ export function assembleDossier(ctx: DossierCtx, overrides: Partial<{ letter: st
       // 5% kept for text, fonts and PDF overhead
       image_budget_bytes: r.pdf_mb_max ? Math.floor(r.pdf_mb_max * 1024 * 1024 * 0.95) : undefined,
     },
-    fileName: dossierFileName(ctx.profile.name || "Artista", ctx.program.name),
+    fileName: dossierFileName(ctx.profile.name || (lang === "en" ? "Artist" : "Artista"), ctx.program.name, lang),
   };
 }
 
