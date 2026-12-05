@@ -47,8 +47,8 @@ const NODE_COLS = "id, nombre, link, followers, cluster, categoria, quien_fondea
 
 export async function GET(request: NextRequest) {
   // ?max=N keeps the N most connected nodes of a big cluster (lib/clusters.ts sets it per cluster)
-  // whole numbers 1-1000 only, and 1,000 when none is given: the whole database (6,600 nodes, 16,000 edges) is over the
-  // 4.5 MB a function may return, and every distinct value is a cache miss that costs ~25 database reads
+  // whole numbers 1-1000 only, and 1,000 when none is given: the whole database (25,000 nodes, 44,000 edges) is over the
+  // 4.5 MB a function may return, and every distinct value is a cache miss that reads both tables
   const asked = Math.trunc(Number(request.nextUrl.searchParams.get("max")));
   const max = asked >= 1 ? Math.min(asked, 1000) : 1000;
   // ?types= draws (and ranks by) only these relationship types, so a node is not kept for links the map hides
@@ -72,10 +72,12 @@ export async function GET(request: NextRequest) {
       const [ids, links] = await Promise.all([idsP, linksP]);
       const kept = scopeGraph(ids as Array<{ id: string } & Row>, links as Array<{ source_id: string; target_id: string } & Row>, max);
       // only what the map shows: the edge's description is an Instagram caption on many art-scene links, cut to 200 below
-      const [nodes, edges] = await Promise.all([
+      const [nodes, read] = await Promise.all([
         readIds("nodes", kept.nodes.map((n) => n.id), NODE_COLS),
         readIds("edges", kept.edges.map((e) => e.id), "id, source_id, target_id, relationship_type, description, confidence, source"),
       ]);
+      const drawn = new Set(nodes.map((n) => n.id));   // a node the sync deleted between the two reads takes its edges along
+      const edges = read.filter((e) => drawn.has(e.source_id) && drawn.has(e.target_id));
       return NextResponse.json({
         nodes: nodes.map((n) => ({
           id: n.id,
