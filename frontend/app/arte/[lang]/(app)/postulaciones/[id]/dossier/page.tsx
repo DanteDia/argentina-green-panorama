@@ -13,7 +13,8 @@ export const maxDuration = 60;
 
 export default async function DossierPage({ params }: { params: Promise<{ id: string; lang: string }> }) {
   const { id } = await params;
-  const t = tr(asLang((await params).lang));
+  const lang = asLang((await params).lang);
+  const t = tr(lang);
   const { user, supabase } = await requireUser();
   const { data: app } = await supabase.from("arte_applications").select("dossier, arte_programs(*)").eq("id", id).maybeSingle();
   if (!app) notFound();
@@ -21,7 +22,7 @@ export default async function DossierPage({ params }: { params: Promise<{ id: st
   if (!studio.profile) redirect("/arte/onboarding");
   const program = app.arte_programs as unknown as Program;
   const saved = (app.dossier || {}) as Partial<DossierDraft>;
-  const d = assembleDossier({ profile: studio.profile, works: studio.works, cv: studio.cv, texts: studio.texts, program }, saved);
+  const d = assembleDossier({ profile: studio.profile, works: studio.works, cv: studio.cv, texts: studio.texts, program }, saved, lang);
   const withImages = studio.works.filter((w) => w.images.length);
   const thumbs = await signedUrls(supabase, withImages.map((w) => w.images[0]));
 

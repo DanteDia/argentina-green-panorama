@@ -1,10 +1,11 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { CvItem, Program } from "../types";
-import { CV_KINDS } from "../cv";
+import { cvKinds } from "../cv";
+import { tr, type Lang } from "../i18n";
 
 export type Template = "editorial" | "minimal";
 export interface PdfWork { title: string; year: string | null; technique: string | null; dimensions: string | null; src: Buffer | null }
-export interface PdfData { name: string; city: string | null; contact: string; program: Program; letter: string; bio: string; statement: string; cv: CvItem[]; works: PdfWork[]; template: Template; worksPerPage: 1 | 2 }
+export interface PdfData { name: string; city: string | null; contact: string; program: Program; letter: string; bio: string; statement: string; cv: CvItem[]; works: PdfWork[]; template: Template; worksPerPage: 1 | 2; lang?: Lang }
 
 const INK = "#1c1b18", MUTED = "#76746c";
 
@@ -27,13 +28,14 @@ const paras = (s: string, st: ReturnType<typeof styles>) => s.split(/\n{2,}/).fi
 
 export function DossierDocument(d: PdfData) {
   const st = styles(d.template);
+  const t = tr(d.lang ?? "es");
   const letter = d.letter.trim();   // a letter box left with only spaces is no letter
   const footer = <View style={st.footer} fixed><Text>{d.name} · {d.program.name}</Text><Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} /></View>;
-  const grupos = CV_KINDS.map(([k, l]) => [l, d.cv.filter((c) => c.kind === k)] as const).filter(([, xs]) => xs.length);
+  const grupos = cvKinds(d.lang ?? "es").map(([k, l]) => [l, d.cv.filter((c) => c.kind === k)] as const).filter(([, xs]) => xs.length);
   const textos = (
     <View>
       {d.statement ? <View><Text style={st.h2}>Statement</Text>{paras(d.statement, st)}</View> : null}
-      {d.bio ? <View style={{ marginTop: d.statement ? 20 : 0 }}><Text style={st.h2}>Biografía</Text>{paras(d.bio, st)}</View> : null}
+      {d.bio ? <View style={{ marginTop: d.statement ? 20 : 0 }}><Text style={st.h2}>{t("Biografía", "Biography")}</Text>{paras(d.bio, st)}</View> : null}
     </View>
   );
   const pages: PdfWork[][] = [];
@@ -42,7 +44,7 @@ export function DossierDocument(d: PdfData) {
   return (
     <Document title={`${d.name} - ${d.program.name}`} author={d.name}>
       <Page size="A4" style={st.page}>
-        <Text style={st.eyebrow}>Postulación a {d.program.name}</Text>
+        <Text style={st.eyebrow}>{t("Postulación a", "Application to")} {d.program.name}</Text>
         <Text style={st.h1}>{d.name}</Text>
         <Text style={[st.muted, { marginTop: 6 }]}>{[d.city, d.contact].filter(Boolean).join(" · ")}</Text>
         {letter ? <View style={{ marginTop: 36 }}>{paras(letter, st)}</View> : null}

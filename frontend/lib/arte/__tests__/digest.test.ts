@@ -69,6 +69,22 @@ describe("renderDigestEmail", () => {
     expect(m.html).toContain('href="https://iv.test/arte/baja?u=1&amp;t=x"');
     expect(m.text).toContain("https://iv.test/arte/baja?u=1&t=x");
   });
+
+  it("is written in English for an artist who uses Escena in English, links to the English site included", () => {
+    const soon = buildDigest([r("Premio", { closes_at: "2026-12-10" }, 50)], SINCE, TODAY)!;
+    const en = renderDigestEmail(d, { name: "Dante Arola", baseUrl: "https://iv.test", unsubscribeUrl: "https://iv.test/arte/baja?u=1&t=x", lang: "en" });
+    expect(en.subject).toBe("1 new open call for you");
+    expect(en.text).toContain("Hi, Dante");
+    expect(en.text).toContain("NEW FOR YOU");
+    expect(en.text).toContain("closes Dec 10");
+    expect(en.text).toContain("https://iv.test/arte/en/oportunidades/");
+    expect(en.html).toContain("Unsubscribe");
+    expect(en.html).not.toMatch(/Hola|para vos|Cierran|cierra el/);
+    expect(renderDigestEmail(soon, { name: "", baseUrl: "https://iv.test", unsubscribeUrl: "u", lang: "en" }).subject).toBe("1 call closing in the coming weeks");
+    // a call with no closing date says its state, translated
+    const undated = { nuevas: [{ ...d.nuevas[0], program: { ...d.nuevas[0].program, closes_at: null }, state: { label: "abierta" as const, text: "Cierra mañana" } }], cierran: [] };
+    expect(renderDigestEmail(undated, { name: "", baseUrl: "https://iv.test", unsubscribeUrl: "u", lang: "en" }).text).toContain("Closes tomorrow");
+  });
 });
 
 describe("unsubscribe token", () => {

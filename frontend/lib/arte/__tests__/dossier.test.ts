@@ -37,6 +37,15 @@ describe("assembleDossier", () => {
     expect(assembleDossier(ctx()).fileName).toBe("Dante Arola - postulación a Beca Arte y Tecnología 2027.pdf");
   });
 
+  it("in English, takes the English texts when the artist has them, the Spanish ones otherwise, and names the file in English", () => {
+    const d = assembleDossier(ctx({ texts: { statement: { es: "Mi obra.", en: "My work." }, bio_long: { es: "Dante Arola (Buenos Aires, 1993)." } } }), {}, "en");
+    expect(d.sections.statement).toBe("My work.");
+    expect(d.sections.bio).toBe("Dante Arola (Buenos Aires, 1993).");
+    expect(d.fileName).toBe("Dante Arola - application to Beca Arte y Tecnología 2027.pdf");
+    expect(assembleDossier(ctx(), { statement: "Editado." }, "en").sections.statement).toBe("Editado.");
+    expect(assembleDossier(ctx({ texts: { bio_short: { en: "Short." }, bio_long: { es: "Larga." } } }), {}, "en").sections.bio).toBe("Short.");   // what the artist edited is kept as written
+  });
+
   it("strips characters that break file names", () => {
     const d = assembleDossier(ctx({ program: programa({ name: "Premio A/B: 2027" }) }));
     expect(d.fileName).toBe("Dante Arola - postulación a Premio A-B 2027.pdf");
