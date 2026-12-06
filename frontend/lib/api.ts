@@ -4,8 +4,11 @@ import { GraphData, GraphStats } from "./types";
 // Falls back to external backend URL if set
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
-export async function fetchGraph(industries?: string[], max?: number, types?: string[]): Promise<GraphData> {
+/** `slim` leaves out what only a detail panel shows (description, links, verification; an edge's text): a node's fields
+ *  are then id, nombre, followers, cluster and categoria. */
+export async function fetchGraph(industries?: string[], max?: number, types?: string[], slim = false): Promise<GraphData> {
   const params = new URLSearchParams();
+  if (slim) params.set("slim", "1");
   if (industries && industries.length > 0) params.set("industries", industries.join(","));
   if (max) params.set("max", String(max));
   if (types && types.length > 0) params.set("types", types.join(","));

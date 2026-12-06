@@ -1,6 +1,6 @@
 "use client";
-// The scene as a network, like the landing's live map: the art cluster's most connected actors and the relationships
-// that shape the scene. Clicking a node opens its public page.
+// The scene as a network: the art cluster's most connected actors (every one with two or more ties, ~3,800) and the
+// relationships that shape the scene. Clicking a node opens its public page, so the map loads only what it draws.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import GraphCanvas from "@/components/GraphCanvas";
@@ -12,6 +12,7 @@ import { clusterName } from "@/lib/arte/i18n";
 import { useLang, useTr } from "./LangProvider";
 
 const ARTE = CLUSTERS.find((c) => c.slug === "arte");
+const MAX_NODES = 4000;   // the most /api/graph sends slim
 
 export function PublicSceneMap() {
   const router = useRouter();
@@ -20,10 +21,10 @@ export function PublicSceneMap() {
   const [failed, setFailed] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
-    // same request as the landing's map, so both share one CDN-cached response
-    fetchGraph(ARTE?.industries, ARTE?.maxNodes, ARTE?.edgeFilter).then(setData, () => setFailed(true));
+    fetchGraph(ARTE?.industries, MAX_NODES, ARTE?.edgeFilter, true).then(setData, () => setFailed(true));
   }, []);
   useEffect(() => {
     const el = box.current;
@@ -34,13 +35,24 @@ export function PublicSceneMap() {
   }, []);
 
   const present = data ? [...new Set(data.nodes.map((n) => n.cluster))].filter((c) => CLUSTER_COLORS[c]) : [];
+  // the list holds each name once; the API sends the most connected first, so a shared name finds the bigger actor
+  const byName = new Map<string, string>();
+  for (const n of data?.nodes ?? []) if (!byName.has(n.nombre)) byName.set(n.nombre, n.id);
   return (
     <>
+      {!!data?.nodes.length && (
+        <label className="mt-6 block max-w-sm text-sm">
+          <span className="muted">{t("Buscar en el mapa", "Search the map")}</span>
+          <input type="search" list="escena-mapa-nombres" className="input mt-1 w-full" placeholder={t("Un espacio, artista o curador", "A space, artist or curator")}
+            onChange={(e) => setFocus(byName.get(e.target.value) ?? null)} />
+          <datalist id="escena-mapa-nombres">{[...byName.keys()].map((name) => <option key={name} value={name} />)}</datalist>
+        </label>
+      )}
       <div ref={box} className="card mt-6 h-[70vh] overflow-hidden">
         {failed || data?.nodes.length === 0 ? <p className="p-6 muted">{t("No pudimos cargar el mapa. Probá de nuevo en un rato, o mirá la lista.", "We couldn't load the map. Try again in a while, or look at the list.")}</p>
           : !data ? <p className="p-6 muted">{t("Cargando el mapa…", "Loading the map…")}</p>
           : size && size.width > 0 && (
-            <GraphCanvas nodes={data.nodes} edges={data.edges} selectedCluster={null} searchQuery="" hideVerificationBadges fitOnSettle size={size}
+            <GraphCanvas nodes={data.nodes} edges={data.edges} selectedCluster={null} searchQuery="" hideVerificationBadges fitOnSettle size={size} focusId={focus}
               onNodeClick={(n) => { if (PUBLIC_CATEGORIES.includes(n.categoria)) router.push(`/arte/escena/${n.id}`); }} />
           )}
       </div>

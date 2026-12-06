@@ -43,14 +43,22 @@ async function readIds(table: string, ids: string[], columns: string): Promise<R
 
 export const dynamic = "force-dynamic";
 
+// the maps change weekly; every miss reads both tables as ids (~4 MB of database egress)
+const CACHE = { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" };
+const SLIM_NODE_COLS = "id, nombre, followers, cluster, categoria";
 const NODE_COLS = "id, nombre, link, followers, cluster, categoria, quien_fondea, aliados_portfolio, clientes, descripcion, logo_url, industries, industry, verified, verification_tx, verification_attempts, verification_status, verification_failure_reason, verification_details, source";
 
 export async function GET(request: NextRequest) {
+  // ?slim=1 sends only what a map draws (name, type, size; edges without their text), for a map whose node opens a page
+  // of its own: the art scene's 4,000 most connected actors are 6.5 MB with every field, over the 4.5 MB a function may
+  // return, and 2 MB slim.
+  const slim = request.nextUrl.searchParams.get("slim") === "1";
   // ?max=N keeps the N most connected nodes of a big cluster (lib/clusters.ts sets it per cluster)
-  // whole numbers 1-1000 only, and 1,000 when none is given: the whole database (25,000 nodes, 44,000 edges) is over the
-  // 4.5 MB a function may return, and every distinct value is a cache miss that reads both tables
+  // whole numbers 1-1000 only (1-4000 slim), and the cap when none is given: the whole database (25,000 nodes, 44,000
+  // edges) is over that 4.5 MB, and every distinct value is a cache miss that reads both tables
+  const cap = slim ? 4000 : 1000;
   const asked = Math.trunc(Number(request.nextUrl.searchParams.get("max")));
-  const max = asked >= 1 ? Math.min(asked, 1000) : 1000;
+  const max = asked >= 1 ? Math.min(asked, cap) : cap;
   // ?types= draws (and ranks by) only these relationship types, so a node is not kept for links the map hides
   const types = (request.nextUrl.searchParams.get("types") || "").split(",").map((t) => t.trim()).filter(Boolean);
   const industriesParam = request.nextUrl.searchParams.get("industries");
@@ -73,11 +81,12 @@ export async function GET(request: NextRequest) {
       const kept = scopeGraph(ids as Array<{ id: string } & Row>, links as Array<{ source_id: string; target_id: string } & Row>, max);
       // only what the map shows: the edge's description is an Instagram caption on many art-scene links, cut to 200 below
       const [nodes, read] = await Promise.all([
-        readIds("nodes", kept.nodes.map((n) => n.id), NODE_COLS),
-        readIds("edges", kept.edges.map((e) => e.id), "id, source_id, target_id, relationship_type, description, confidence, source"),
+        readIds("nodes", kept.nodes.map((n) => n.id), slim ? SLIM_NODE_COLS : NODE_COLS),
+        readIds("edges", kept.edges.map((e) => e.id), slim ? "id, source_id, target_id, relationship_type" : "id, source_id, target_id, relationship_type, description, confidence, source"),
       ]);
       const drawn = new Set(nodes.map((n) => n.id));   // a node the sync deleted between the two reads takes its edges along
       const edges = read.filter((e) => drawn.has(e.source_id) && drawn.has(e.target_id));
+      if (slim) return NextResponse.json({ nodes, edges }, { headers: CACHE });
       return NextResponse.json({
         nodes: nodes.map((n) => ({
           id: n.id,
@@ -109,7 +118,7 @@ export async function GET(request: NextRequest) {
           confidence: e.confidence || 1.0,
           source: e.source || "manual",
         })),
-      }, { headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" } });   // the maps change weekly; every miss reads both tables as ids (~4 MB of database egress)
+      }, { headers: CACHE });
     } catch {
       // Fall through to seed data
     }

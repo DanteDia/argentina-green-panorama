@@ -26,6 +26,8 @@ interface GraphCanvasProps {
   fitOnSettle?: boolean;
   /** Canvas size when the host lays the graph out in its own box; default is the full-page map's window-based size. */
   size?: { width: number; height: number };
+  /** Centre the view on this node and mark it, as a search pick does. Changing it never re-runs the layout. */
+  focusId?: string | null;
 }
 
 interface ForceNode {
@@ -69,6 +71,7 @@ export default function GraphCanvas({
   fitOnSettle = false,
   size,
   isMobile = false,
+  focusId = null,
 }: GraphCanvasProps) {
   const fgRef = useRef<any>(null); // eslint-disable-line @typescript-eslint/no-explicit-any
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
@@ -169,11 +172,11 @@ export default function GraphCanvas({
   );
 
   const paintNode = useCallback(
-    (node: ForceNode, ctx: CanvasRenderingContext2D) => {
+    (node: ForceNode, ctx: CanvasRenderingContext2D, globalScale: number) => {
       const size = getNodeSize(node);
       const color = (clusterColors ?? CLUSTER_COLORS)[node.cluster] || "#6b7280";
       const isHovered = hoveredNode === node.id;
-      const isHighlighted = node.highlighted;
+      const isHighlighted = node.highlighted || node.id === focusId;
       const isSearchMatch =
         searchQuery &&
         node.nombre.toLowerCase().includes(searchQuery.toLowerCase());
@@ -255,11 +258,13 @@ export default function GraphCanvas({
         ctx.stroke();
       }
 
-      // Label
-      if (isHovered || size > 7 || isSearchMatch || isHighlighted) {
+      // Label: a node's name once it is drawn big enough on screen to carry one. Zoomed out over thousands of nodes,
+      // every name was painted every frame at 1-2px, unreadable and the slowest part of the frame; zooming in reveals them.
+      // The font never shrinks under 9px on screen.
+      if (isHovered || isSearchMatch || isHighlighted || (size > 7 && size * globalScale > 6)) {
         ctx.font = `${isHovered ? "bold " : ""}${
-          isHovered ? "11px" : "9px"
-        } Inter, Arial, sans-serif`;
+          Math.max(isHovered ? 11 : 9, (isHovered ? 11 : 9) / globalScale)
+        }px Inter, Arial, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         ctx.fillStyle = darkMode ? "#e2e8f0" : "#1a1a1a";
@@ -269,34 +274,20 @@ export default function GraphCanvas({
         ctx.fillText(node.nombre, node.x!, node.y! + size + 3);
       }
     },
-    [hoveredNode, searchQuery, getNodeSize, clusterColors, darkMode, hideVerificationBadges]
+    [hoveredNode, searchQuery, getNodeSize, clusterColors, darkMode, hideVerificationBadges, focusId]
   );
 
-  const paintLink = useCallback(
-    (link: ForceLink, ctx: CanvasRenderingContext2D) => {
-      const source = link.source as ForceNode;
-      const target = link.target as ForceNode;
-      if (!source.x || !target.x) return;
+  // Links are drawn by the library, which bundles one stroke per colour, width and dash: a custom painter stroked each of
+  // the art scene's 10,000 links on its own every frame. Colours are 6-digit hex; "4d" is the 0.3 opacity they had.
+  const linkColor = useCallback((link: Record<string, unknown>) => `${(edgeColors ?? EDGE_COLORS)[String(link.type)] || "#4b5563"}4d`, [edgeColors]);
 
-      const color = (edgeColors ?? EDGE_COLORS)[link.type] || "#4b5563";
-
-      ctx.beginPath();
-      ctx.moveTo(source.x, source.y!);
-      ctx.lineTo(target.x, target.y!);
-      ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.3;
-      ctx.lineWidth = link.type === "funds" ? 1.5 : 0.8;
-
-      if (link.type === "client_of") {
-        ctx.setLineDash([4, 4]);
-      }
-
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
-    },
-    [edgeColors]
-  );
+  useEffect(() => {
+    if (!focusId) return;
+    const n = graphData.nodes.find((x) => x.id === focusId);
+    if (n?.x == null) return;
+    fgRef.current?.centerAt(n.x, n.y, 600);
+    fgRef.current?.zoom(4, 600);
+  }, [focusId, graphData]);
 
   return (
     <ForceGraph2D
@@ -305,7 +296,9 @@ export default function GraphCanvas({
       height={(size ?? dimensions).height}
       graphData={graphData}
       nodeCanvasObject={paintNode as any}
-      linkCanvasObject={paintLink as any}
+      linkColor={linkColor}
+      linkWidth={(link: Record<string, unknown>) => (link.type === "funds" ? 1.5 : 0.8)}
+      linkLineDash={(link: Record<string, unknown>) => (link.type === "client_of" ? [4, 4] : null)}
       nodePointerAreaPaint={((node: ForceNode, color: string, ctx: CanvasRenderingContext2D) => {
         const size = getNodeSize(node);
         ctx.beginPath();
