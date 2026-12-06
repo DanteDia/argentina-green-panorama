@@ -141,8 +141,8 @@ export async function GET(request: NextRequest) {
           source: e.source || "manual",
         })),
       }, { headers: CACHE });
-    } catch {
-      // Fall through to seed data
+    } catch (e) {
+      console.error("[api/graph]", e instanceof Error ? e.stack : e);   // falls through to the seed data
     }
   }
 
