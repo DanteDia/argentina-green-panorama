@@ -152,6 +152,19 @@ export default function GraphCanvas({
 
   // Node size based on connections + followers
   // links per node, counted once: the art scene has 3,000 links, and counting them per node on every frame stalled it
+  // The fit frames the biggest connected group when it holds most nodes: the 4,000-node art map has dozens of small
+  // groups (a prize and its winner) that the layout pushes to a far ring, and fitting them too left the core a speck
+  const fitIds = useMemo(() => {
+    const parent = new Map<string, string>();
+    const root = (x: string): string => { let r = x; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(x, r); return r; };
+    for (const n of nodes) parent.set(n.id, n.id);
+    for (const e of edges) if (parent.has(e.source_id) && parent.has(e.target_id)) parent.set(root(e.source_id), root(e.target_id));
+    const size = new Map<string, number>();
+    for (const n of nodes) size.set(root(n.id), (size.get(root(n.id)) ?? 0) + 1);
+    const [big, count] = [...size].reduce((m, x) => (x[1] > m[1] ? x : m), ["", 0]);
+    return count * 2 >= nodes.length ? new Set(nodes.filter((n) => root(n.id) === big).map((n) => n.id)) : null;
+  }, [nodes, edges]);
+
   const degree = useMemo(() => {
     const d = new Map<string, number>();
     for (const e of edges) {
@@ -331,7 +344,7 @@ export default function GraphCanvas({
         const key = `${(size ?? dimensions).width}x${(size ?? dimensions).height}`;
         if (fitted.current === key) return;
         fitted.current = key;
-        fgRef.current?.zoomToFit(400, 48);
+        fgRef.current?.zoomToFit(400, 48, fitIds ? (n: ForceNode) => fitIds.has(n.id) : undefined);
       } : undefined}
       linkDirectionalArrowLength={3}
       linkDirectionalArrowRelPos={0.8}
