@@ -75,14 +75,15 @@ export async function GET(request: NextRequest) {
       // the columns the response sends are read for the kept rows alone.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const idsP = readAll("nodes", (q: any) => (scoped ? q.overlaps("industries", industries) : q), "id");
+      // slim reads each edge's type here, so its edges need no second read (4,000 nodes keep ~11,000 edges: 110 requests)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const linksP = readAll("edges", (q: any) => (types.length ? q.in("relationship_type", types) : q), "id, source_id, target_id");
+      const linksP = readAll("edges", (q: any) => (types.length ? q.in("relationship_type", types) : q), slim ? "id, source_id, target_id, relationship_type" : "id, source_id, target_id");
       const [ids, links] = await Promise.all([idsP, linksP]);
       const kept = scopeGraph(ids as Array<{ id: string } & Row>, links as Array<{ source_id: string; target_id: string } & Row>, max);
       // only what the map shows: the edge's description is an Instagram caption on many art-scene links, cut to 200 below
       const [nodes, read] = await Promise.all([
         readIds("nodes", kept.nodes.map((n) => n.id), slim ? SLIM_NODE_COLS : NODE_COLS),
-        readIds("edges", kept.edges.map((e) => e.id), slim ? "id, source_id, target_id, relationship_type" : "id, source_id, target_id, relationship_type, description, confidence, source"),
+        slim ? kept.edges : readIds("edges", kept.edges.map((e) => e.id), "id, source_id, target_id, relationship_type, description, confidence, source"),
       ]);
       const drawn = new Set(nodes.map((n) => n.id));   // a node the sync deleted between the two reads takes its edges along
       const edges = read.filter((e) => drawn.has(e.source_id) && drawn.has(e.target_id));
