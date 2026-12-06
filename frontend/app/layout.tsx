@@ -8,9 +8,11 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+// only the landing's figures use it: preloaded, it was a 23 KB high-priority download on every page, the art pages included
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 const playfair = Playfair_Display({
