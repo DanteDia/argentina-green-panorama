@@ -17,7 +17,7 @@ export async function fetchGraph(industries?: string[], max?: number, types?: st
   const res = await fetch(`${API_URL}/api/graph${qs}`);
   if (!res.ok) throw new Error("Failed to fetch graph");
   const data = await res.json();
-  if (!slim) return data;
+  if (!slim || !data.links) return data;   // the seed data a failed read falls back to is not slim
   // slim edges come as [source index, target index, type]
   const links = data.links as [number, number, string][];
   return {

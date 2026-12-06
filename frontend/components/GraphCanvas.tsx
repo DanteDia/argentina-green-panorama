@@ -55,14 +55,19 @@ interface ForceLink {
   description: string;
 }
 
+// Defaults shared across renders: a fresh {} or [] each render rebuilt graphData on every hover, which restarted the layout
+// and re-ran the search focus
+const NO_STATES: Record<string, NodeVerificationState> = {};
+const NO_NAMES: string[] = [];
+
 export default function GraphCanvas({
   nodes,
   edges,
   selectedCluster,
   searchQuery,
   onNodeClick,
-  verificationStates = {},
-  highlightedNodes = [],
+  verificationStates = NO_STATES,
+  highlightedNodes = NO_NAMES,
   activeEdgeTypes,
   clusterColors,
   edgeColors,
@@ -283,13 +288,16 @@ export default function GraphCanvas({
   const placed = nodes.length > 0 && nodes.every((n) => n.x != null && n.y != null);
   const linkColor = useCallback((link: Record<string, unknown>) => `${(edgeColors ?? EDGE_COLORS)[String(link.type)] || "#4b5563"}4d`, [edgeColors]);
 
+  // only when the pick changes: re-centring on later renders would pull the camera back after the visitor pans away
+  const graphRef = useRef(graphData);
+  useEffect(() => { graphRef.current = graphData; }, [graphData]);
   useEffect(() => {
     if (!focusId) return;
-    const n = graphData.nodes.find((x) => x.id === focusId);
+    const n = graphRef.current.nodes.find((x) => x.id === focusId);
     if (n?.x == null) return;
     fgRef.current?.centerAt(n.x, n.y, 600);
     fgRef.current?.zoom(4, 600);
-  }, [focusId, graphData]);
+  }, [focusId]);
 
   return (
     <ForceGraph2D
