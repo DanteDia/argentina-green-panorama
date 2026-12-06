@@ -86,7 +86,11 @@ export async function GET(request: NextRequest) {
       ]);
       const drawn = new Set(nodes.map((n) => n.id));   // a node the sync deleted between the two reads takes its edges along
       const edges = read.filter((e) => drawn.has(e.source_id) && drawn.has(e.target_id));
-      if (slim) return NextResponse.json({ nodes, edges }, { headers: CACHE });
+      if (slim) {
+        // an edge as [source, target, type], its ends given by their place in `nodes`: two UUIDs a link were most of the bytes
+        const at = new Map(nodes.map((n, i) => [n.id, i]));
+        return NextResponse.json({ nodes, links: edges.map((e) => [at.get(e.source_id), at.get(e.target_id), e.relationship_type]) }, { headers: CACHE });
+      }
       return NextResponse.json({
         nodes: nodes.map((n) => ({
           id: n.id,

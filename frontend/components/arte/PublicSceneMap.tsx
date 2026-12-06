@@ -1,6 +1,7 @@
 "use client";
-// The scene as a network: the art cluster's most connected actors (every one with two or more ties, ~3,800) and the
-// relationships that shape the scene. Clicking a node opens its public page, so the map loads only what it draws.
+// The scene as a network: the art cluster's 4,000 most connected actors (in December 2026, every one with two or more
+// ties) and the relationships that shape the scene. Clicking a node opens its public page, so the map loads only what
+// it draws.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import GraphCanvas from "@/components/GraphCanvas";

@@ -16,7 +16,14 @@ export async function fetchGraph(industries?: string[], max?: number, types?: st
   const qs = s ? `?${s}` : "";
   const res = await fetch(`${API_URL}/api/graph${qs}`);
   if (!res.ok) throw new Error("Failed to fetch graph");
-  return res.json();
+  const data = await res.json();
+  if (!slim) return data;
+  // slim edges come as [source index, target index, type]
+  const links = data.links as [number, number, string][];
+  return {
+    nodes: data.nodes,
+    edges: links.map(([s, t, type], i) => ({ id: String(i), source_id: data.nodes[s].id, target_id: data.nodes[t].id, relationship_type: type, description: "", confidence: 1, source: "manual" })),
+  } as GraphData;
 }
 
 export async function fetchStats(): Promise<GraphStats> {
