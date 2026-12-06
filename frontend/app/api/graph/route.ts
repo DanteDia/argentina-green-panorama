@@ -46,9 +46,10 @@ export async function GET(request: NextRequest) {
   if (supabase) {
     try {
       // the scoping (industries, types, the `max` most connected) runs in the database: supabase/migrations/*_graph_scope.sql
-      const { data, error } = await supabase.rpc("graph_scope", {
-        p_industries: industries?.length ? industries : null, p_types: types.length ? types : null, p_max: max, p_slim: slim,
-      });
+      const args = { p_industries: industries?.length ? industries : null, p_types: types.length ? types : null, p_max: max, p_slim: slim };
+      let { data, error } = await supabase.rpc("graph_scope", args);
+      // over the API's 8 s statement timeout when the tables were out of memory: the first try read them in, so once more
+      if (error?.code === "57014") ({ data, error } = await supabase.rpc("graph_scope", args));
       if (error) throw error;
       if (slim) {
         // nodes come slim, edges as [source index, target index, type]; the map draws them where the layout leaves them
