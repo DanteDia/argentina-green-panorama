@@ -6,7 +6,9 @@
 -- [source, target, type], the ends given by their place in `nodes`.
 -- Only the server reads the graph (service role); re-runnable.
 create or replace function graph_scope(p_industries text[] default null, p_types text[] default null, p_max integer default 1000, p_slim boolean default false)
-returns json language sql stable set search_path = public as $$
+-- 30s, not the API's 8s: on the Nano compute this runs ~4s healthy and over 8s when starved;
+-- it runs about once a day per view, after which the CDN serves the result
+returns json language sql stable set search_path = public set statement_timeout = '30s' as $$
   with n as (
     select id, row_number() over (order by created_at, id) as ord
       from nodes where p_industries is null or industries && p_industries
