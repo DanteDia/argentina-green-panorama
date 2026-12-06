@@ -125,6 +125,7 @@ export default function GraphCanvas({
       eventRole: n.event_role,
       sponsorTier: n.event_sponsor_tier,
       highlighted: highlightSet.has(n.nombre.toLowerCase()),
+      ...(n.x != null && n.y != null ? { x: n.x, y: n.y } : {}),
       __data: n,
     }));
 
@@ -279,6 +280,7 @@ export default function GraphCanvas({
 
   // Links are drawn by the library, which bundles one stroke per colour, width and dash: a custom painter stroked each of
   // the art scene's 10,000 links on its own every frame. Colours are 6-digit hex; "4d" is the 0.3 opacity they had.
+  const placed = nodes.length > 0 && nodes.every((n) => n.x != null && n.y != null);
   const linkColor = useCallback((link: Record<string, unknown>) => `${(edgeColors ?? EDGE_COLORS)[String(link.type)] || "#4b5563"}4d`, [edgeColors]);
 
   useEffect(() => {
@@ -313,8 +315,9 @@ export default function GraphCanvas({
       backgroundColor={darkMode ? "#0a0f1a" : "#f5f3eb"}
       d3AlphaDecay={0.02}
       d3VelocityDecay={0.3}
-      warmupTicks={100}
-      cooldownTicks={200}
+      // a graph the server laid out draws as it comes: no layout runs in the browser
+      warmupTicks={placed ? 0 : 100}
+      cooldownTicks={placed ? 0 : 200}
       onEngineStop={fitOnSettle ? () => {
         // the engine also stops after a drag or a hover: fit only once per size, or the artist's own zoom would snap back
         const key = `${(size ?? dimensions).width}x${(size ?? dimensions).height}`;

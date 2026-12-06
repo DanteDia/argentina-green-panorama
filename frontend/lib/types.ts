@@ -65,6 +65,9 @@ export interface GreenNode {
     social?: Record<string, boolean>;
   };
   source: "manual" | "agent";
+  // where the map draws it, when the server laid the graph out (a big map's slim graph)
+  x?: number;
+  y?: number;
   // Contact information
   contact_info?: {
     email?: string;

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import seedData from "@/lib/seed_data.json";
 import { scopeGraph } from "@/lib/graph-scope";
+// @ts-expect-error d3-force-3d ships no types; it is the layout react-force-graph-2d runs in the browser
+import { forceSimulation, forceLink, forceManyBody, forceCenter } from "d3-force-3d";
 
 // PostgREST returns at most 1,000 rows per request: read a table in pages, in parallel once its size is known.
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -42,6 +44,20 @@ async function readIds(table: string, ids: string[], columns: string): Promise<R
 }
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;   // a cache miss of the slim graph reads both tables and lays out 4,000 nodes
+
+/** Where each node sits once the layout settles: the forces, decays and 300 ticks GraphCanvas runs in the browser
+ *  (100 warm-up, 200 cool-down). In the browser, 4,000 nodes froze the page for seconds; here it runs once a cache
+ *  miss and the map draws at once. Deterministic: d3 places and jiggles nodes from a fixed seed. */
+function layout(nodes: Row[], edges: Row[]): [number, number][] {
+  const pts: { id: string; x?: number; y?: number }[] = nodes.map((n) => ({ id: n.id }));
+  const sim = forceSimulation(pts)
+    .force("link", forceLink(edges.map((e) => ({ source: e.source_id, target: e.target_id }))).id((d: { id: string }) => d.id))
+    .force("charge", forceManyBody()).force("center", forceCenter())
+    .alphaDecay(0.02).velocityDecay(0.3).stop();
+  for (let i = 0; i < 300; i++) sim.tick();
+  return pts.map((p) => [Math.round(p.x ?? 0), Math.round(p.y ?? 0)]);
+}
 
 // the maps change weekly; every miss reads both tables as ids (~4 MB of database egress)
 const CACHE = { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" };
@@ -90,7 +106,8 @@ export async function GET(request: NextRequest) {
       if (slim) {
         // an edge as [source, target, type], its ends given by their place in `nodes`: two UUIDs a link were most of the bytes
         const at = new Map(nodes.map((n, i) => [n.id, i]));
-        return NextResponse.json({ nodes, links: edges.map((e) => [at.get(e.source_id), at.get(e.target_id), e.relationship_type]) }, { headers: CACHE });
+        const xy = layout(nodes, edges);
+        return NextResponse.json({ nodes: nodes.map((n, i) => ({ ...n, x: xy[i][0], y: xy[i][1] })), links: edges.map((e) => [at.get(e.source_id), at.get(e.target_id), e.relationship_type]) }, { headers: CACHE });
       }
       return NextResponse.json({
         nodes: nodes.map((n) => ({
