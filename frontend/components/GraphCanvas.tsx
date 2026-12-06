@@ -279,10 +279,10 @@ export default function GraphCanvas({
 
       // Label: a node's name once it is drawn big enough on screen to carry one. Zoomed out over thousands of nodes,
       // every name was painted every frame at 1-2px, unreadable and the slowest part of the frame; zooming in reveals them.
-      // The font never shrinks under 9px on screen.
+      // The font keeps one size on screen (9px, 11px hovered) at any zoom: scaled with the map, it grew to 36px zoomed in.
       if (isHovered || isSearchMatch || isHighlighted || (size > 7 && size * globalScale > 6)) {
         ctx.font = `${isHovered ? "bold " : ""}${
-          Math.max(isHovered ? 11 : 9, (isHovered ? 11 : 9) / globalScale)
+          (isHovered ? 11 : 9) / globalScale
         }px Inter, Arial, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
@@ -309,7 +309,7 @@ export default function GraphCanvas({
     const n = graphRef.current.nodes.find((x) => x.id === focusId);
     if (n?.x == null) return;
     fgRef.current?.centerAt(n.x, n.y, 600);
-    fgRef.current?.zoom(4, 600);
+    fgRef.current?.zoom(2, 600);
   }, [focusId]);
 
   return (
