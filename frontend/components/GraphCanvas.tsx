@@ -26,6 +26,8 @@ interface GraphCanvasProps {
   fitOnSettle?: boolean;
   /** Canvas size when the host lays the graph out in its own box; default is the full-page map's window-based size. */
   size?: { width: number; height: number };
+  /** Centre the view on this node and mark it, as a search pick does. Changing it never re-runs the layout. */
+  focusId?: string | null;
 }
 
 interface ForceNode {
@@ -53,14 +55,19 @@ interface ForceLink {
   description: string;
 }
 
+// Defaults shared across renders: a fresh {} or [] each render rebuilt graphData on every hover, which restarted the layout
+// and re-ran the search focus
+const NO_STATES: Record<string, NodeVerificationState> = {};
+const NO_NAMES: string[] = [];
+
 export default function GraphCanvas({
   nodes,
   edges,
   selectedCluster,
   searchQuery,
   onNodeClick,
-  verificationStates = {},
-  highlightedNodes = [],
+  verificationStates = NO_STATES,
+  highlightedNodes = NO_NAMES,
   activeEdgeTypes,
   clusterColors,
   edgeColors,
@@ -69,6 +76,7 @@ export default function GraphCanvas({
   fitOnSettle = false,
   size,
   isMobile = false,
+  focusId = null,
 }: GraphCanvasProps) {
   const fgRef = useRef<any>(null); // eslint-disable-line @typescript-eslint/no-explicit-any
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
@@ -122,6 +130,7 @@ export default function GraphCanvas({
       eventRole: n.event_role,
       sponsorTier: n.event_sponsor_tier,
       highlighted: highlightSet.has(n.nombre.toLowerCase()),
+      ...(n.x != null && n.y != null ? { x: n.x, y: n.y } : {}),
       __data: n,
     }));
 
@@ -143,6 +152,19 @@ export default function GraphCanvas({
 
   // Node size based on connections + followers
   // links per node, counted once: the art scene has 3,000 links, and counting them per node on every frame stalled it
+  // The fit frames the biggest connected group when it holds most nodes: the 4,000-node art map has dozens of small
+  // groups (a prize and its winner) that the layout pushes to a far ring, and fitting them too left the core a speck
+  const fitIds = useMemo(() => {
+    const parent = new Map<string, string>();
+    const root = (x: string): string => { let r = x; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(x, r); return r; };
+    for (const n of nodes) parent.set(n.id, n.id);
+    for (const e of edges) if (parent.has(e.source_id) && parent.has(e.target_id)) parent.set(root(e.source_id), root(e.target_id));
+    const size = new Map<string, number>();
+    for (const n of nodes) size.set(root(n.id), (size.get(root(n.id)) ?? 0) + 1);
+    const [big, count] = [...size].reduce((m, x) => (x[1] > m[1] ? x : m), ["", 0]);
+    return count * 2 >= nodes.length ? new Set(nodes.filter((n) => root(n.id) === big).map((n) => n.id)) : null;
+  }, [nodes, edges]);
+
   const degree = useMemo(() => {
     const d = new Map<string, number>();
     for (const e of edges) {
@@ -169,11 +191,11 @@ export default function GraphCanvas({
   );
 
   const paintNode = useCallback(
-    (node: ForceNode, ctx: CanvasRenderingContext2D) => {
+    (node: ForceNode, ctx: CanvasRenderingContext2D, globalScale: number) => {
       const size = getNodeSize(node);
       const color = (clusterColors ?? CLUSTER_COLORS)[node.cluster] || "#6b7280";
       const isHovered = hoveredNode === node.id;
-      const isHighlighted = node.highlighted;
+      const isHighlighted = node.highlighted || node.id === focusId;
       const isSearchMatch =
         searchQuery &&
         node.nombre.toLowerCase().includes(searchQuery.toLowerCase());
@@ -255,11 +277,13 @@ export default function GraphCanvas({
         ctx.stroke();
       }
 
-      // Label
-      if (isHovered || size > 7 || isSearchMatch || isHighlighted) {
+      // Label: a node's name once it is drawn big enough on screen to carry one. Zoomed out over thousands of nodes,
+      // every name was painted every frame at 1-2px, unreadable and the slowest part of the frame; zooming in reveals them.
+      // The font keeps one size on screen (9px, 11px hovered) at any zoom: scaled with the map, it grew to 36px zoomed in.
+      if (isHovered || isSearchMatch || isHighlighted || (size > 7 && size * globalScale > 6)) {
         ctx.font = `${isHovered ? "bold " : ""}${
-          isHovered ? "11px" : "9px"
-        } Inter, Arial, sans-serif`;
+          (isHovered ? 11 : 9) / globalScale
+        }px Inter, Arial, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         ctx.fillStyle = darkMode ? "#e2e8f0" : "#1a1a1a";
@@ -269,34 +293,24 @@ export default function GraphCanvas({
         ctx.fillText(node.nombre, node.x!, node.y! + size + 3);
       }
     },
-    [hoveredNode, searchQuery, getNodeSize, clusterColors, darkMode, hideVerificationBadges]
+    [hoveredNode, searchQuery, getNodeSize, clusterColors, darkMode, hideVerificationBadges, focusId]
   );
 
-  const paintLink = useCallback(
-    (link: ForceLink, ctx: CanvasRenderingContext2D) => {
-      const source = link.source as ForceNode;
-      const target = link.target as ForceNode;
-      if (!source.x || !target.x) return;
+  // Links are drawn by the library, which bundles one stroke per colour, width and dash: a custom painter stroked each of
+  // the art scene's 10,000 links on its own every frame. Colours are 6-digit hex; "4d" is the 0.3 opacity they had.
+  const placed = nodes.length > 0 && nodes.every((n) => n.x != null && n.y != null);
+  const linkColor = useCallback((link: Record<string, unknown>) => `${(edgeColors ?? EDGE_COLORS)[String(link.type)] || "#4b5563"}4d`, [edgeColors]);
 
-      const color = (edgeColors ?? EDGE_COLORS)[link.type] || "#4b5563";
-
-      ctx.beginPath();
-      ctx.moveTo(source.x, source.y!);
-      ctx.lineTo(target.x, target.y!);
-      ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.3;
-      ctx.lineWidth = link.type === "funds" ? 1.5 : 0.8;
-
-      if (link.type === "client_of") {
-        ctx.setLineDash([4, 4]);
-      }
-
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
-    },
-    [edgeColors]
-  );
+  // only when the pick changes: re-centring on later renders would pull the camera back after the visitor pans away
+  const graphRef = useRef(graphData);
+  useEffect(() => { graphRef.current = graphData; }, [graphData]);
+  useEffect(() => {
+    if (!focusId) return;
+    const n = graphRef.current.nodes.find((x) => x.id === focusId);
+    if (n?.x == null) return;
+    fgRef.current?.centerAt(n.x, n.y, 600);
+    fgRef.current?.zoom(2, 600);
+  }, [focusId]);
 
   return (
     <ForceGraph2D
@@ -305,7 +319,9 @@ export default function GraphCanvas({
       height={(size ?? dimensions).height}
       graphData={graphData}
       nodeCanvasObject={paintNode as any}
-      linkCanvasObject={paintLink as any}
+      linkColor={linkColor}
+      linkWidth={(link: Record<string, unknown>) => (link.type === "funds" ? 1.5 : 0.8)}
+      linkLineDash={(link: Record<string, unknown>) => (link.type === "client_of" ? [4, 4] : null)}
       nodePointerAreaPaint={((node: ForceNode, color: string, ctx: CanvasRenderingContext2D) => {
         const size = getNodeSize(node);
         ctx.beginPath();
@@ -320,14 +336,15 @@ export default function GraphCanvas({
       backgroundColor={darkMode ? "#0a0f1a" : "#f5f3eb"}
       d3AlphaDecay={0.02}
       d3VelocityDecay={0.3}
-      warmupTicks={100}
-      cooldownTicks={200}
+      // a graph the server laid out draws as it comes: no layout runs in the browser
+      warmupTicks={placed ? 0 : 100}
+      cooldownTicks={placed ? 0 : 200}
       onEngineStop={fitOnSettle ? () => {
         // the engine also stops after a drag or a hover: fit only once per size, or the artist's own zoom would snap back
         const key = `${(size ?? dimensions).width}x${(size ?? dimensions).height}`;
         if (fitted.current === key) return;
         fitted.current = key;
-        fgRef.current?.zoomToFit(400, 48);
+        fgRef.current?.zoomToFit(400, 48, fitIds ? (n: ForceNode) => fitIds.has(n.id) : undefined);
       } : undefined}
       linkDirectionalArrowLength={3}
       linkDirectionalArrowRelPos={0.8}
