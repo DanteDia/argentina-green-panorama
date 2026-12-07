@@ -289,12 +289,11 @@ async function fetchEnrichedParticipants(slug: string, companyProfile: Record<st
   return { participants, existingRelationships };
 }
 
-/** contact_info without `contactos`, the contacts the arte pipeline keeps off every public response (owner, 2026-12-06):
- *  this route answers anyone and spreads contact_info into what it returns. */
-function publicContact(c: ContactInfo | null | undefined): ContactInfo {
-  const out = { ...(c || {}) } as ContactInfo & { contactos?: unknown };
-  delete out.contactos;
-  return out;
+/** Only the contact fields this route's panel uses: it answers anyone, and contact_info also holds what the arte pipeline
+ *  keeps off every public response (`contactos`, owner's decision of 2026-12-06) and whatever key it adds next. */
+const CONTACT_FIELDS = ["email", "linkedin", "twitter", "website", "contact_form", "contact_person"] as const;
+function publicContact(c: Record<string, unknown> | null | undefined): ContactInfo {
+  return Object.fromEntries(CONTACT_FIELDS.filter((k) => typeof c?.[k] === "string" && c[k]).map((k) => [k, c![k]])) as ContactInfo;
 }
 
 // =============================================================================
