@@ -282,11 +282,19 @@ async function fetchEnrichedParticipants(slug: string, companyProfile: Record<st
       sponsor_tier: meta[n.id]?.sponsor_tier || "",
       intelligence: signals,
       existing_relationship: hasExistingRelationship,
-      contact_info: n.contact_info || {},
+      contact_info: publicContact(n.contact_info),
     };
   });
 
   return { participants, existingRelationships };
+}
+
+/** contact_info without `contactos`, the contacts the arte pipeline keeps off every public response (owner, 2026-12-06):
+ *  this route answers anyone and spreads contact_info into what it returns. */
+function publicContact(c: ContactInfo | null | undefined): ContactInfo {
+  const out = { ...(c || {}) } as ContactInfo & { contactos?: unknown };
+  delete out.contactos;
+  return out;
 }
 
 // =============================================================================
