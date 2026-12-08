@@ -29,7 +29,7 @@ export default async function Formato({ params }: { params: Promise<{ id: string
             <section className="card mt-6 p-5 text-sm">
               <p className="eyebrow">{t("Reglas", "Rules")}</p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
-                {template.file_name && <li>{t("Nombre del archivo", "File name")}: {template.file_name.replace("{LAST}", t("APELLIDO", "SURNAME")).replace("{FIRST}", t("NOMBRE", "NAME"))}.pdf</li>}
+                {template.file_name && <li>{t("Nombre del archivo", "File name")}: {template.file_name.replace(/\.pdf$/i, "").replace("{LAST}", t("APELLIDO", "SURNAME")).replace("{FIRST}", t("NOMBRE", "NAME"))}.pdf</li>}
                 {template.max_mb && <li>{t("Peso máximo", "Maximum size")}: {template.max_mb} MB</li>}
                 {template.notes.map((n) => <li key={n}>{n}</li>)}
               </ul>
