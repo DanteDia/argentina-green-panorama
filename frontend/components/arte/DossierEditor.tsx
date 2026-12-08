@@ -15,7 +15,7 @@ export function DossierEditor({ applicationId, initial, works, maxWorks }: { app
   const t = useTr(), L = say(useLang());
   const dirty = JSON.stringify(d) !== saved;
 
-  const save = () => start(async () => { await saveDossier(applicationId, d); setSaved(JSON.stringify(d)); setNote(t("Guardado", "Saved")); });
+  const save = () => start(async () => { const sent = d; const fixed = await saveDossier(applicationId, sent); setD((cur) => ({ ...cur, ...Object.fromEntries((["letter", "bio", "statement"] as const).map((k) => [k, cur[k] === sent[k] ? fixed[k] : cur[k]])) })); setSaved(JSON.stringify(fixed)); setNote(t("Guardado", "Saved")); });
   const regen = () => start(async () => {
     // the action can be cut by the platform's time limit: say so instead of breaking the page
     const r = await regenerateLetter(applicationId).catch(() => null);

@@ -1,4 +1,5 @@
 "use server";
+import { fixAccents } from "@/lib/arte/accents";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { readInstructions } from "@/lib/arte/instructions";
@@ -63,18 +64,20 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
   const { data, error: readError } = await supabase.from("arte_applications").select("answers").eq("id", applicationId).single();
   if (readError) throw new Error(readError.message);
   const now = parseAnswers(data.answers);
+  const texts = Object.fromEntries(Object.entries(parseAnswers(patch).texts ?? {}).map(([k, v]) => [k, fixAccents(v)]));
   const next: Answers = {
-    texts: { ...now.texts, ...parseAnswers(patch).texts }, links: { ...now.links, ...parseAnswers(patch).links },
+    texts: { ...now.texts, ...texts }, links: { ...now.links, ...parseAnswers(patch).links },
     cv: { ...now.cv, ...parseAnswers(patch).cv }, works: parseAnswers(patch).works ?? now.works,
   };
   const { error } = await supabase.from("arte_applications").update({ answers: next, updated_at: new Date().toISOString() }).eq("id", applicationId);
   if (error) throw new Error(error.message);
+  return { texts };   // the texts as stored, accents included, for the editor to show
 }
 
 /** Add a CV entry from the template page; it lands in the artist's CV for every later application. */
 export async function addCvItem(item: { kind: CvKind; title: string; org?: string; year?: string; until?: string }) {
   const { user, supabase } = await requireUser();
-  const title = item.title.trim().slice(0, 300);
+  const title = fixAccents(item.title.trim().slice(0, 300));
   if (!title || !CV_KINDS.some(([k]) => k === item.kind)) throw new Error("Entrada inválida");
   const clip = (s?: string) => s?.trim().slice(0, 200) || null;
   const { data, error } = await supabase.from("arte_cv_items")
@@ -114,6 +117,6 @@ export async function draftText(applicationId: string, sectionIndex: number, cur
   });
   const text = await complete(prompt, { system, maxTokens: Math.min(6000, Math.max(1800, (section.max_words ?? 0) * 3)) });
   if (!text) return { ok: false, error: "ai" };
-  await saveAnswers(applicationId, { texts: { [sectionIndex]: text } });
-  return { ok: true, text };
+  const { texts } = await saveAnswers(applicationId, { texts: { [sectionIndex]: text } });
+  return { ok: true, text: texts[sectionIndex] ?? text };   // as stored, accents included
 }
