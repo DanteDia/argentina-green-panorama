@@ -69,8 +69,8 @@ export function upcomingDeadlines<P extends Pick<Program, "closes_at" | "opens_a
 
 /** Calls an artist can still send that close within `days` go first, soonest first; the rest keep their order. A call
  *  closing today matters more than fit: ranked by fit alone, one closing tonight sat below the 3 shown (2026-12-08). */
-export function lastCallsFirst<R extends { program: Pick<Program, "closes_at" | "opens_at"> }>(ranked: R[], today: string, days = 3): R[] {
-  const last = (r: R) => !!dueDate(r.program, today) && dayDiff(today, r.program.closes_at!) <= days && !(r.program.opens_at && r.program.opens_at > today);
+export function lastCallsFirst<R extends { program: Pick<Program, "closes_at" | "opens_at"> }>(ranked: R[], today: string, days = 3, promote: (r: R) => boolean = () => true): R[] {
+  const last = (r: R) => promote(r) && !!dueDate(r.program, today) && dayDiff(today, r.program.closes_at!) <= days && !(r.program.opens_at && r.program.opens_at > today);
   return [...ranked.filter(last).sort((a, b) => a.program.closes_at!.localeCompare(b.program.closes_at!)), ...ranked.filter((r) => !last(r))];
 }
 

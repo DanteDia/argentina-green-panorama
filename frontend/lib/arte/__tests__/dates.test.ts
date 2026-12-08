@@ -177,6 +177,10 @@ describe("lastCallsFirst", () => {
     const ranked = [r("fit", "2027-03-01"), r("tomorrow", "2026-12-09"), r("none", null), r("today", "2026-12-08"), r("closed", "2026-12-07"), r("in4", "2026-12-12")];
     expect(lastCallsFirst(ranked, "2026-12-08").map((x) => x.program.id)).toEqual(["today", "tomorrow", "fit", "none", "closed", "in4"]);
   });
+  it("counts the third day in and promotes only what passes the fit check", () => {
+    expect(lastCallsFirst([r("a", "2027-01-01"), r("in3", "2026-12-11")], "2026-12-08").map((x) => x.program.id)).toEqual(["in3", "a"]);
+    expect(lastCallsFirst([r("a", "2027-01-01"), r("novel", "2026-12-08")], "2026-12-08", 3, (x) => x.program.id !== "novel").map((x) => x.program.id)).toEqual(["a", "novel"]);
+  });
   it("leaves out calls that have not opened yet", () => {
     expect(lastCallsFirst([r("a", "2027-01-01"), r("later", "2026-12-09", "2026-12-20")], "2026-12-08").map((x) => x.program.id)).toEqual(["a", "later"]);
   });

@@ -25,6 +25,10 @@ export async function createApplication(programId: string) {
   const due = dueDate(prog as Program, todayAR(new Date()));
   const { data, error } = await supabase.from("arte_applications")
     .insert({ user_id: user.id, program_id: programId, status: "preparing", due_at: due }).select("id").single();
+  if (error?.code === "23505") {   // the same click from another tab got there first: open that one
+    const { data: other } = await supabase.from("arte_applications").select("id").eq("user_id", user.id).eq("program_id", programId).single();
+    if (other) redirect(`/arte/postulaciones/${other.id}`);
+  }
   if (error) throw new Error(error.message);
   const gaps = completeness(studio.profile ?? ({ name: "", mediums: [], themes: [] } as never), studio.works, studio.cv, studio.texts).missing
     .filter((m) => /statement|bio|obras|fichas/.test(m));

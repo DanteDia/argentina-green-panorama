@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { loadStudio } from "@/lib/arte/data";
 import { buildMatchContext, loadPrograms } from "@/lib/arte/context";
-import { rankPrograms, needsStatement } from "@/lib/arte/match";
+import { fitsDiscipline, rankPrograms, needsStatement } from "@/lib/arte/match";
 import { completeness } from "@/lib/arte/completeness";
 import { formatDay, lastCallsFirst, todayAR } from "@/lib/arte/dates";
 import { ProgramCard } from "@/components/arte/ProgramCard";
@@ -26,7 +26,7 @@ export default async function Hoy({ params }: { params: Promise<{ lang: string }
   ]);
   const today = todayAR(new Date());
   // a call closing within 3 days comes first, whatever its fit
-  const top = lastCallsFirst(rankPrograms(ctx, programs).filter((r) => ["abierta", "próxima", "cierra hoy"].includes(r.state.label)), today).slice(0, 3);
+  const top = lastCallsFirst(rankPrograms(ctx, programs).filter((r) => ["abierta", "próxima", "cierra hoy"].includes(r.state.label)), today, 3, fitsDiscipline).slice(0, 3);
   const c = completeness(ctx.profile, studio.works, studio.cv, studio.texts);
   const enSemana = (apps.data || []).filter((a) => a.due_at && a.due_at >= today && a.due_at <= daysFrom(8));
   const nombre = ctx.profile.name?.split(" ")[0];
