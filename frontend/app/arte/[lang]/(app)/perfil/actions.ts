@@ -42,10 +42,11 @@ export async function upsertWork(form: FormData) {
   const { user, supabase } = await requireUser();
   const id = txt(form.get("id"));
   const images = ownPaths(list(form.get("images")), user.id);
+  const link = webLink(txt(form.get("link")));
   const row = {
     user_id: user.id, title: String(form.get("title") || "Sin título").trim(), year: txt(form.get("year")), technique: txt(form.get("technique")),
-    dimensions: txt(form.get("dimensions")), series: txt(form.get("series")), description: txt(form.get("description")), concept: txt(form.get("concept")), link: webLink(txt(form.get("link"))),
-    images, public: form.get("public") === "on",
+    dimensions: txt(form.get("dimensions")), series: txt(form.get("series")), description: txt(form.get("description")), concept: txt(form.get("concept")), link,
+    experiential: !!link && form.get("experiential") === "on", images, public: form.get("public") === "on",
   };
   const q = id ? supabase.from("arte_works").update(row).eq("id", id) : supabase.from("arte_works").insert({ ...row, sort: Date.now() % 1e9 });
   const { error } = await q;

@@ -5,7 +5,7 @@ export type PdfSection = { title: string; new_page: boolean } & (
   | { kind: "fields"; rows: [string, string][] }
   | { kind: "cv"; groups: { label: string; rows: string[] }[] }
   | { kind: "text"; text: string }
-  | { kind: "works"; works: { src: Buffer | null; caption: string; link?: string | null; memo: string | null }[] }
+  | { kind: "works"; works: { src: Buffer | null; caption: string; link?: string | null; experiential?: boolean; memo: string | null }[] }
   | { kind: "links"; rows: [string, string][] }
 );
 
@@ -37,7 +37,7 @@ function Body({ s }: { s: PdfSection }) {
       <View key={i} wrap={false}>
         {w.src ? <Image src={w.src} style={{ objectFit: "contain", maxHeight: 500 }} /> : null}
         <Text style={st.caption}>{w.caption}</Text>
-        {w.link ? <Link src={w.link} style={st.memo}>{w.link}</Link> : null}
+        {w.link ? <Text style={st.memo}>{w.experiential ? "Obra digital, se experimenta en: " : ""}<Link src={w.link} style={{ color: MUTED }}>{w.link}</Link></Text> : null}
         {w.memo ? <Text style={st.memo}>{w.memo}</Text> : null}
       </View>
     ))}</View>;
