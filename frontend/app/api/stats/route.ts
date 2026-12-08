@@ -26,7 +26,7 @@ export async function GET() {
           total_edges: edgeCount || 0,
           verified_nodes: verifiedTotal ?? verifiedCount,
           cluster_counts: clusterCounts,
-        });
+        }, { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } });   // counts on every landing view were 4 full-table queries
       }
     } catch {
       // Fall through

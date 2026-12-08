@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { readR2 } from "@/lib/arte/r2";
 import seedData from "@/lib/seed_data.json";
 // @ts-expect-error d3-force-3d ships no types; it is the layout react-force-graph-2d runs in the browser
 import { forceSimulation, forceLink, forceManyBody, forceCenter } from "d3-force-3d";
@@ -43,13 +44,22 @@ export async function GET(request: NextRequest) {
     ? industriesParam.split(",").map((s) => s.trim()).filter(Boolean)
     : null;
 
-  if (supabase) {
+  // the public art map is published to R2 by the pipeline (publicar_r2.py) with the arguments that produced it; used
+  // only when they are this request's, so a drift between the two repos falls back to the database instead of lying
+  const args = { p_industries: industries?.length ? industries : null, p_types: types.length ? types : null, p_max: max, p_slim: slim };
+  const published = slim && industries?.join() === "arte"
+    ? await readR2<{ args: unknown; data: unknown }>("mapa/arte.json").catch((e) => { console.error("[api/graph] R2", e); return null; })
+    : null;
+  if (supabase || published) {
     try {
-      // the scoping (industries, types, the `max` most connected) runs in the database: supabase/migrations/*_graph_scope.sql
-      const args = { p_industries: industries?.length ? industries : null, p_types: types.length ? types : null, p_max: max, p_slim: slim };
-      let { data, error } = await supabase.rpc("graph_scope", args);
-      // over the API's 8 s statement timeout when the tables were out of memory: the first try read them in, so once more
-      if (error?.code === "57014") ({ data, error } = await supabase.rpc("graph_scope", args));
+      let data: unknown, error: { code?: string } | null = null;
+      if (published && JSON.stringify(published.args) === JSON.stringify(args)) data = published.data;
+      else if (supabase) {
+        // the scoping (industries, types, the `max` most connected) runs in the database: supabase/migrations/*_graph_scope.sql
+        ({ data, error } = await supabase.rpc("graph_scope", args));
+        // over the API's 8 s statement timeout when the tables were out of memory: the first try read them in, so once more
+        if (error?.code === "57014") ({ data, error } = await supabase.rpc("graph_scope", args));
+      }
       if (error) throw error;
       if (slim) {
         // nodes come slim, edges as [source index, target index, type]; the map draws them where the layout leaves them

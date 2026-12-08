@@ -133,5 +133,6 @@ export async function GET(request: NextRequest) {
   // Sort all entries by time descending and limit to 20
   entries.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
 
-  return NextResponse.json(entries.slice(0, 20));
+  // every open map polls this each minute: one database pass per minute per URL, not per visitor
+  return NextResponse.json(entries.slice(0, 20), { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=600" } });
 }
