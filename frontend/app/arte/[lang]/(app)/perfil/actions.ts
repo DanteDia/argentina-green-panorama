@@ -72,7 +72,7 @@ export async function upsertCvItem(form: FormData) {
   const id = txt(form.get("id"));
   const row = {
     user_id: user.id, kind: String(form.get("kind")) as CvKind, title: String(form.get("title") || "").trim(), org: txt(form.get("org")),
-    city: txt(form.get("city")), country: txt(form.get("country")), year: txt(form.get("year")), link: txt(form.get("link")), confirmed: true,
+    city: txt(form.get("city")), country: txt(form.get("country")), year: txt(form.get("year")), until: txt(form.get("until")), link: txt(form.get("link")), confirmed: true,
   };
   if (!row.title) return;
   const { error } = id ? await supabase.from("arte_cv_items").update(row).eq("id", id) : await supabase.from("arte_cv_items").insert(row);
