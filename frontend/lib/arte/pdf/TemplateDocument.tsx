@@ -1,11 +1,11 @@
-import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Image, Link, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 
 // A call's own format, plain and typographic: the call judges content, its rules are about order, naming and size.
 export type PdfSection = { title: string; new_page: boolean } & (
   | { kind: "fields"; rows: [string, string][] }
   | { kind: "cv"; groups: { label: string; rows: string[] }[] }
   | { kind: "text"; text: string }
-  | { kind: "works"; works: { src: Buffer | null; caption: string; memo: string | null }[] }
+  | { kind: "works"; works: { src: Buffer | null; caption: string; link?: string | null; memo: string | null }[] }
   | { kind: "links"; rows: [string, string][] }
 );
 
@@ -37,6 +37,7 @@ function Body({ s }: { s: PdfSection }) {
       <View key={i} wrap={false}>
         {w.src ? <Image src={w.src} style={{ objectFit: "contain", maxHeight: 500 }} /> : null}
         <Text style={st.caption}>{w.caption}</Text>
+        {w.link ? <Link src={w.link} style={st.memo}>{w.link}</Link> : null}
         {w.memo ? <Text style={st.memo}>{w.memo}</Text> : null}
       </View>
     ))}</View>;

@@ -48,3 +48,13 @@ export function cleanWorkItems(items: unknown[], userId: string): { path: string
   }
   return out;
 }
+
+/** An http(s) link for a public page, normalised; null for anything else (javascript:, data:, junk). */
+export function webLink(raw: string | null | undefined): string | null {
+  const s = raw?.trim();
+  if (!s) return null;
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`);
+    return (u.protocol === "https:" || u.protocol === "http:") && u.hostname.includes(".") ? u.href : null;
+  } catch { return null; }
+}

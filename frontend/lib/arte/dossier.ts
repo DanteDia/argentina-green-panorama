@@ -18,7 +18,7 @@ const words = (s: string) => new Set(s.normalize("NFKD").replace(/[̀-ͯ]/g, "")
 /** Works ranked by word overlap with the call text; ties keep the artist's own order. */
 function rankWorks(works: ArteWork[], p: Program): ArteWork[] {
   const call = words(`${p.name} ${p.description ?? ""} ${p.discipline ?? ""}`);
-  const fit = (w: ArteWork) => [...words(`${w.title} ${w.technique ?? ""} ${w.series ?? ""} ${w.description ?? ""}`)].filter((x) => call.has(x) || [...call].some((c) => c.startsWith(x.slice(0, 5)))).length;
+  const fit = (w: ArteWork) => [...words(`${w.title} ${w.technique ?? ""} ${w.series ?? ""} ${w.description ?? ""} ${w.concept ?? ""}`)].filter((x) => call.has(x) || [...call].some((c) => c.startsWith(x.slice(0, 5)))).length;
   return works.filter((w) => w.images.length).map((w) => ({ w, f: fit(w) })).sort((a, b) => b.f - a.f || a.w.sort - b.w.sort).map((x) => x.w);
 }
 
