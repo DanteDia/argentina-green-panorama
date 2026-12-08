@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { addCvItem, clearPrivate, draftText, moveCvItem, saveAnswers, savePrivateField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
-import { GROUP_KINDS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
+import { CV_NOTE_MAX, GROUP_KINDS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
 import { useLang, useTr } from "./LangProvider";
 import { cvKinds } from "@/lib/arte/cv";
 import type { CvKind } from "@/lib/arte/types";
@@ -295,7 +295,7 @@ function Note({ applicationId, noteKey, initial, save, toggle }: { applicationId
   const last = useRef(initial);
   if (!open) return <button type="button" className="ml-6 text-xs underline muted" onClick={() => setOpen(true)}>+ {t("descripción", "description")}</button>;
   return (
-    <textarea className={`input min-h-14 w-full text-sm ${toggle ? "ml-6 mt-1 w-[calc(100%-1.5rem)]" : ""}`} maxLength={400} value={v} onChange={(e) => setV(e.target.value)}
+    <textarea className={`input min-h-14 w-full text-sm ${toggle ? "ml-6 mt-1 w-[calc(100%-1.5rem)]" : ""}`} maxLength={toggle ? CV_NOTE_MAX : 400} value={v} onChange={(e) => setV(e.target.value)}
       placeholder={t("Descripción breve (opcional): qué es y por qué importa para esta convocatoria", "Short description (optional): what it is and why it matters for this call")}
       aria-label={t("Descripción", "Description")}
       onBlur={async () => {

@@ -16,7 +16,8 @@ const INK = "#1c1b18", MUTED = "#77746c", RULE = "#e4e1da";
 const st = StyleSheet.create({
   page: { paddingTop: 64, paddingBottom: 64, paddingHorizontal: 56, fontFamily: "Helvetica", fontSize: 9.5, lineHeight: 1.45, color: INK },
   head: { position: "absolute", top: 28, left: 56, right: 56, flexDirection: "row", justifyContent: "space-between", fontSize: 6.5, letterSpacing: 1.4, color: MUTED, textTransform: "uppercase" },
-  foot: { position: "absolute", bottom: 28, left: 56, right: 56, flexDirection: "row", justifyContent: "space-between", fontSize: 6.5, letterSpacing: 1.4, color: MUTED, textTransform: "uppercase" },
+  // top, not bottom: react-pdf 4.9 drops a `render` Text positioned by `bottom` on a page with lineHeight (A4 is 841.89pt tall)
+  foot: { position: "absolute", top: 805, left: 56, right: 56, flexDirection: "row", justifyContent: "space-between", fontSize: 6.5, letterSpacing: 1.4, color: MUTED, textTransform: "uppercase" },
   eyebrow: { fontFamily: "Helvetica-Bold", fontSize: 7, letterSpacing: 1.6, textTransform: "uppercase", marginBottom: 8 },
   name: { fontFamily: "Helvetica-Bold", fontSize: 30, lineHeight: 1.1, letterSpacing: -0.5 },
   label: { width: 168, fontSize: 7, letterSpacing: 1, textTransform: "uppercase", color: MUTED, paddingTop: 1.5 },
@@ -51,10 +52,10 @@ function Body({ s, look, index, of }: { s: PdfSection; look: PdfLook; index: num
       </View>
     );
     case "cv": return <View>{s.groups.map((g, i) => (
-      <View key={i} style={{ marginBottom: 11 }} wrap={false}>
-        <Eyebrow accent={accent}>{g.label}</Eyebrow>
+      <View key={i} style={{ marginBottom: 11 }}>
+        <Text style={[st.eyebrow, { color: accent }]} minPresenceAhead={24}>{g.label}</Text>
         {g.rows.length ? g.rows.map((r, j) => (
-          <View key={j} style={{ flexDirection: "row", marginBottom: 2.5 }}>
+          <View key={j} style={{ flexDirection: "row", marginBottom: 2.5 }} wrap={false}>
             <View style={{ flex: 1, paddingRight: 12 }}>
               <Text>{r.text}</Text>
               {r.note ? <Text style={st.small}>{r.note}</Text> : null}
@@ -122,7 +123,7 @@ export function TemplateDocument({ title, author, sections, look }: { title: str
     <Document title={title} author={author}>
       {pages.map((ss, i) => (
         <Page key={i} size="A4" style={st.page}>
-          <View style={st.head} fixed><Text>{lk.program ?? ""}</Text><Text>{lk.name ?? author}</Text></View>
+          <View style={st.head} fixed><Text style={{ flex: 1, paddingRight: 16 }}>{lk.program ?? ""}</Text><Text>{lk.name ?? author}</Text></View>
           {ss.map(({ s, index, of }, j) => (
             <View key={j} style={{ marginBottom: 22 }} wrap={s.kind !== "works" && s.kind !== "links"}>
               <Body s={s} look={{ ...lk, name: s.kind === "fields" && i === 0 ? lk.name : undefined }} index={index} of={of} />

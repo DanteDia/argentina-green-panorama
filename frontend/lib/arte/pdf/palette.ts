@@ -30,14 +30,14 @@ export function accentFromPixels(images: Uint8Array[]): string {
       const [h, s, l] = hsl(px[i], px[i + 1], px[i + 2]);
       if (s < 0.22 || l < 0.12 || l > 0.9) continue;
       colored++;
-      const b = Math.floor(h / 30) % 12;
+      const b = Math.floor(((h + 15) % 360) / 30);   // bins centered on red, so 355° and 5° count together
       bins[b] += s;
     }
   }
   // ponytail: under 4% colored pixels the hue is noise (a reflection, a cable), not the work's palette
   if (!total || colored / total < 0.04) return NEUTRAL_ACCENT;
   const best = bins.indexOf(Math.max(...bins));
-  return hex(best * 30 + 15, 0.5, 0.28);   // mid saturation, dark: legible as small text, never neon
+  return hex(best * 30, 0.5, 0.28);   // mid saturation, dark: legible as small text, never neon
 }
 
 /** Small RGB samples of the images, for `accentFromPixels`; unreadable images are skipped. */

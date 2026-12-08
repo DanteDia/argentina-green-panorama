@@ -3,7 +3,7 @@ import { fixAccents } from "@/lib/arte/accents";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { readInstructions } from "@/lib/arte/instructions";
-import { CV_GROUPS, GROUP_KINDS, fieldKey, parseAnswers, parseTemplate, type Answers, type CvGroup } from "@/lib/arte/template";
+import { CV_GROUPS, CV_NOTE_MAX, GROUP_KINDS, fieldKey, parseAnswers, parseTemplate, type Answers, type CvGroup } from "@/lib/arte/template";
 import { savePrivate } from "@/lib/arte/private-data";
 import { CV_KINDS } from "@/lib/arte/cv";
 import type { CvItem, CvKind, Program } from "@/lib/arte/types";
@@ -65,7 +65,7 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
   if (readError) throw new Error(readError.message);
   const now = parseAnswers(data.answers);
   const texts = Object.fromEntries(Object.entries(parseAnswers(patch).texts ?? {}).map(([k, v]) => [k, fixAccents(v)]));
-  const notes = Object.fromEntries(Object.entries(parseAnswers(patch).notes ?? {}).map(([k, v]) => [k, fixAccents(v.trim().slice(0, 400))]));
+  const notes = Object.fromEntries(Object.entries(parseAnswers(patch).notes ?? {}).map(([k, v]) => [k, fixAccents(v.trim().slice(0, k.startsWith("cv:") ? CV_NOTE_MAX : 400))]));
   const next: Answers = {
     texts: { ...now.texts, ...texts }, links: { ...now.links, ...parseAnswers(patch).links },
     cv: { ...now.cv, ...parseAnswers(patch).cv }, works: parseAnswers(patch).works ?? now.works, notes: { ...now.notes, ...notes },

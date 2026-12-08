@@ -164,6 +164,8 @@ export function pickWorks(works: ArteWork[], sec: { max_images?: number; since_y
 }
 
 /** What the artist chose and wrote for one application's template. `texts` is keyed by section index. */
+/** A CV line's description stays short: the CV has to fit the call's one page. */
+export const CV_NOTE_MAX = 140;
 /** `notes` holds short descriptions printed under a link ("link:<label>") or a CV line ("cv:<item id>"). */
 export interface Answers { texts?: Record<string, string>; cv?: Partial<Record<CvGroup, string[]>>; works?: string[]; links?: Record<string, string>; notes?: Record<string, string> }
 const strings = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : undefined);
