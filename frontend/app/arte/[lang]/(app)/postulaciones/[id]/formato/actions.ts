@@ -117,6 +117,6 @@ export async function draftText(applicationId: string, sectionIndex: number, cur
   });
   const text = await complete(prompt, { system, maxTokens: Math.min(6000, Math.max(1800, (section.max_words ?? 0) * 3)) });
   if (!text) return { ok: false, error: "ai" };
-  await saveAnswers(applicationId, { texts: { [sectionIndex]: text } });
-  return { ok: true, text };
+  const { texts } = await saveAnswers(applicationId, { texts: { [sectionIndex]: text } });
+  return { ok: true, text: texts[sectionIndex] ?? text };   // as stored, accents included
 }

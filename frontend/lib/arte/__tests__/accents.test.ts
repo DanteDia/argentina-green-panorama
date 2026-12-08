@@ -11,7 +11,7 @@ describe("fixAccents", () => {
   });
 
   it("fixes unambiguous words from the list", () => {
-    expect(fixAccents("Lic. en Economia, tambien fotografia y ceramica")).toBe("Lic. en Economía, también fotografía y cerámica");
+    expect(fixAccents("Estudie economia, tambien fotografia y ceramica")).toBe("Estudie economía, también fotografía y cerámica");
   });
 
   it("never touches words that are right both ways", () => {
@@ -47,6 +47,12 @@ describe("fixAccents", () => {
   it("skips any domain, hashtags and mixed case", () => {
     const s = "fundacion.es #ArteYCreacion McCion";
     expect(fixAccents(s)).toBe(s);
+  });
+
+  it("leaves capitalized names inside a sentence: Portuguese and Italian spell them unaccented", () => {
+    const s = "Expuse en Galeria Vermelho y en la Fondazione per la Fotografia. Os pais";
+    expect(fixAccents(s)).toBe(s);
+    expect(fixAccents("Fotografia y ceramica. Tambien en Japon")).toBe("Fotografía y cerámica. También en Japón");
   });
 
   it("passes null and empty through", () => {

@@ -60,7 +60,7 @@ export function TextEditor({ kind, initial }: { kind: Kind; initial: Partial<Rec
       <div className="mt-2 flex items-center justify-between text-xs muted">
         <span>{words} {t("palabras", "words")}</span>
         <button type="button" disabled={!dirty || pending} className="btn btn-primary !py-1.5 disabled:opacity-40"
-          onClick={() => start(async () => { const fixed = await saveText(kind, lang, val[lang]); setVal((v) => ({ ...v, [lang]: fixed })); setSaved({ ...saved, [lang]: fixed }); setUndo(null); setNote(""); })}>
+          onClick={() => start(async () => { const sent = val[lang]; const fixed = await saveText(kind, lang, sent); setVal((v) => (v[lang] === sent ? { ...v, [lang]: fixed } : v)); setSaved((s) => ({ ...s, [lang]: fixed })); setUndo(null); setNote(""); })}>
           {pending ? t("Guardando…", "Saving…") : dirty ? t("Guardar", "Save") : t("Guardado", "Saved")}
         </button>
       </div>
