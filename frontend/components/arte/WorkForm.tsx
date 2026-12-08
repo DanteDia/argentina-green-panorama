@@ -13,6 +13,8 @@ export function WorkForm({ userId, work, previews, onDone }: { userId: string; w
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
   const t = useTr();
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [delFailed, setDelFailed] = useState(false);
 
   async function subir(files: FileList | null) {
     if (!files?.length) return;
@@ -50,13 +52,25 @@ export function WorkForm({ userId, work, previews, onDone }: { userId: string; w
         <input className="input md:col-span-2" name="series" placeholder={t("Serie (opcional)", "Series (optional)")} defaultValue={work?.series ?? ""} aria-label={t("Serie", "Series")} />
       </div>
       <textarea className="input min-h-24" name="description" placeholder={t("Texto de la obra: qué es, cómo se hizo, qué pregunta.", "About the work: what it is, how it was made, what it asks.")} defaultValue={work?.description ?? ""} aria-label={t("Descripción", "Description")} />
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="public" defaultChecked={work?.public} /> {t("Mostrar en mi portfolio público", "Show on my public portfolio")}</label>
         <div className="flex gap-2">
-          {work && <button type="button" className="btn btn-ghost" onClick={() => start(async () => { await deleteWork(work.id); onDone?.(); })}>{t("Borrar", "Delete")}</button>}
+          {onDone && <button type="button" className="btn btn-ghost" disabled={pending} onClick={onDone}>{work ? t("Cerrar sin guardar", "Close without saving") : t("Cancelar", "Cancel")}</button>}
           <button className="btn btn-primary" disabled={pending || subiendo}>{pending ? t("Guardando…", "Saving…") : t("Guardar obra", "Save work")}</button>
         </div>
       </div>
+      {/* deleting is small, apart, and asks first: one stray tap used to remove a work for good */}
+      {work && (
+        <p className="border-t border-[var(--line)] pt-3 text-right text-xs muted" aria-live="polite">
+          {confirmDel
+            ? <>{t("¿Borrar esta obra? No se puede deshacer.", "Delete this work? This can't be undone.")}{" "}
+                <button type="button" className="underline text-[var(--warn)]" disabled={pending} onClick={() => start(async () => {
+                  try { await deleteWork(work.id); onDone?.(); } catch { setDelFailed(true); }
+                })}>{pending ? t("Borrando…", "Deleting…") : delFailed ? t("No se pudo, reintentar", "Failed, retry") : t("Sí, borrar", "Yes, delete")}</button>{" · "}
+                <button type="button" className="underline" autoFocus onClick={() => setConfirmDel(false)}>{t("No", "No")}</button></>
+            : <button type="button" className="underline hover:text-[var(--warn)]" onClick={() => setConfirmDel(true)}>{t("Borrar obra", "Delete work")}</button>}
+        </p>
+      )}
     </form>
   );
 }
