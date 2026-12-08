@@ -1,6 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type AuthError, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -34,9 +34,14 @@ export function createAdminSupabase(): SupabaseClient {
 
 /** Signed-in user + their profile; redirects to the login page when there is no session. */
 // cache(): the layout and the page both ask in the same request; one check against Supabase Auth instead of two
+/** Auth could not answer (network, 5xx): the session may be fine. Missing or invalid sessions are 4xx. */
+export const authOutage = (e: AuthError | null) => !!e && (isAuthRetryableFetchError(e) || (e.status ?? 0) >= 500);
+
 export const requireUser = cache(async (): Promise<{ user: User; profile: ArteProfile | null; supabase: SupabaseClient }> => {
   const supabase = await createServerSupabase();
-  const { data } = await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getUser();
+  // Auth (or the database behind it) failing is not a logout: throw to the error page instead of the login form.
+  if (authOutage(error)) throw error;
   if (!data.user) redirect("/arte/login");
   const { data: profile } = await supabase.from("arte_profiles").select("*").eq("user_id", data.user.id).maybeSingle();
   return { user: data.user, profile: (profile as ArteProfile) ?? null, supabase };
