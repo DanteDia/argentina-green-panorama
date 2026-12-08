@@ -33,3 +33,14 @@ export function checklistHref(key: string, applicationId: string, programUrl: st
   if (["letter", "works", "portfolio", "export", "statement", "bio"].includes(key)) return `/arte/postulaciones/${applicationId}/dossier`;
   return null;
 }
+
+const gapBase = (s: string) => s.split(" (")[0].trim();
+/** Profile-gap steps read live: done once the gap is gone from the profile, relabeled with today's count while it isn't.
+ *  Their text was written when the application was created, and the profile moves on. */
+export function liveGaps<T extends { key: string; label: string; done: boolean }>(items: T[], missing: string[]): T[] {
+  return items.map((i) => {
+    if (!i.key.startsWith("gap:")) return i;
+    const now = missing.find((m) => gapBase(m) === gapBase(i.key.slice(4)));
+    return now ? { ...i, label: `Completar perfil: ${now}` } : { ...i, done: true };
+  });
+}

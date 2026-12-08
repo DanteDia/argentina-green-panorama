@@ -1,4 +1,6 @@
-import { checklistHref } from "@/lib/arte/checklist";
+import { checklistHref, liveGaps } from "@/lib/arte/checklist";
+import { loadStudio } from "@/lib/arte/data";
+import { completeness } from "@/lib/arte/completeness";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/arte/supabase-server";
@@ -15,14 +17,16 @@ export default async function Postulacion({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const lang = asLang((await params).lang);
   const t = tr(lang), L = say(lang);
-  const { profile, supabase } = await requireUser();
+  const { user, profile, supabase } = await requireUser();
   const { data: app } = await supabase.from("arte_applications").select("*, arte_programs(*)").eq("id", id).maybeSingle();
   if (!app) notFound();
   const p = app.arte_programs as Program;
-  const [{ data: items }, history] = await Promise.all([
+  const [{ data: stored }, history, studio] = await Promise.all([
     supabase.from("arte_application_items").select("id, key, label, done, due_at").eq("application_id", id).order("sort"),
     loadHistory(p.id, profile),
+    loadStudio(supabase, user.id),
   ]);
+  const items = liveGaps(stored || [], completeness(studio.profile ?? ({ name: "", mediums: [], themes: [] } as never), studio.works, studio.cv, studio.texts).missing);
   const st = programState(p, new Date());
   const hechos = (items || []).filter((i) => i.done).length;
 

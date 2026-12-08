@@ -87,6 +87,11 @@ const country = (iso: string | null) => {
   if (!iso) return undefined;
   try { return new Intl.DisplayNames(["es"], { type: "region" }).of(iso.toUpperCase()); } catch { return iso; }
 };
+/** "Rosario, Santa Fe, Argentina" → "Santa Fe"; "Buenos Aires, Argentina" or "Buenos Aires" → "Buenos Aires". */
+const provinceOf = (place: string | null | undefined) => {
+  const parts = (place || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return parts.length >= 3 ? parts[parts.length - 2] : parts[0];
+};
 const dmy = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join("/") : iso);
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 function ageAt(birth: string | undefined, at: string): string | undefined {
@@ -104,6 +109,9 @@ export function resolveFields(fields: TemplateField[], src: FieldSources): Resol
     email: p.email_public || src.authEmail, website: p.website, nationality: country(p.nationality),
     instagram: contactOf({ instagram: p.instagram }).instagram ? `@${contactOf({ instagram: p.instagram }).instagram}` : undefined,
     birth_city: p.birth_place, city: p.base_city,
+    // the obvious identity fields: the artist corrects them once and the private value wins from then on
+    legal_name: p.name, id_type: p.nationality?.toUpperCase() === "AR" ? "DNI" : undefined, birth_country: country(p.nationality),
+    birth_province: provinceOf(p.birth_place), province: provinceOf(p.base_city),
   };
   return fields.map(({ key, label, optional }) => {
     const out = (value: string | null | undefined, source: FieldSource): ResolvedField => ({ key, label, optional: !!optional, value: value || "", source: value ? source : "missing" });

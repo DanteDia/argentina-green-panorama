@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
-import { addCvItem, clearPrivate, draftText, saveAnswers, savePrivateField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
+import { addCvItem, clearPrivate, draftText, moveCvItem, saveAnswers, savePrivateField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
 import { GROUP_KINDS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
 import { useLang, useTr } from "./LangProvider";
 import { cvKinds } from "@/lib/arte/cv";
@@ -50,7 +50,8 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
     <div className="space-y-4">
       <p className="sticky top-2 z-10 text-right text-xs muted" aria-live="polite">{
         failed.size ? <span className="text-[var(--warn)]">{t("Algo no se guardó: revisá lo marcado y probá de nuevo.", "Something didn't save: check what's marked and try again.")}</span>
-          : pending ? t("Guardando…", "Saving…") : saved ? t("Guardado", "Saved") : ""
+          : pending ? t("Guardando…", "Saving…") : saved ? t("Guardado: podés cerrar y seguir después", "Saved: you can close and continue later")
+            : t("Se guarda solo mientras completás: podés dejarla a medias y seguir después", "It saves as you go: you can leave it half done and come back")
       }</p>
       {sections.map((s, i) => (
         <section key={s.kind === "fields" ? `${i}-${version}` : i} className="card p-5">
@@ -130,18 +131,38 @@ function Cv({ applicationId, groups, save }: { applicationId: string; groups: { 
     persist(g, (rows) => [{ id: c.id, title: c.title, org: c.org, year: c.year, until: c.until ?? null, checked: true }, ...rows]);
     setAdding(null);
   };
+  // a line that landed in the wrong group (a course read as a degree) is dragged, or moved with the selector, to the right one
+  const [over, setOver] = useState<CvGroup | null>(null);
+  const move = (id: string, from: CvGroup, to: CvGroup) => {
+    const row = current.current[from].find((r) => r.id === id);
+    if (!row || from === to) return;
+    persist(from, (rows) => rows.filter((r) => r.id !== id));
+    persist(to, (rows) => [{ ...row, checked: true }, ...rows]);
+    void save(moveCvItem(id, to), `cv-move-${id}`);
+  };
   return (
     <div className="space-y-4">
+      <p className="text-xs muted">{t("Si algo quedó en el grupo equivocado, arrastralo al que corresponde (o usá «Mover a»): se corrige también en tu CV.", "If something landed in the wrong group, drag it to the right one (or use “Move to”): your CV is fixed too.")}</p>
       {groups.map((g) => (
-        <div key={g.key}>
+        <div key={g.key} className={`-mx-2 rounded-lg px-2 py-1 ${over === g.key ? "bg-[var(--paper-2)] outline-dashed outline-1 outline-[var(--line)]" : ""}`}
+          onDragOver={(e) => { e.preventDefault(); setOver(g.key); }} onDragLeave={() => setOver((o) => (o === g.key ? null : o))}
+          onDrop={(e) => { e.preventDefault(); setOver(null); try { const d = JSON.parse(e.dataTransfer.getData("text/plain")); move(d.id, d.from, g.key); } catch {} }}>
           <p className="text-sm font-medium">{g.label}{g.columns.length > 0 && <span className="font-normal muted"> · {g.columns.join(" / ")}</span>}</p>
           {rows[g.key].length === 0 && <p className="text-sm muted">{t("Nada cargado todavía.", "Nothing yet.")}</p>}
           <ul className="mt-1 space-y-1">
             {rows[g.key].map((r) => (
-              <li key={r.id}><label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-1" checked={r.checked} onChange={(e) => { const on = e.target.checked; persist(g.key, (rows) => rows.map((x) => (x.id === r.id ? { ...x, checked: on } : x))); }} />
-                <span>{[r.title, r.org, [r.year, r.until].filter(Boolean).join("–")].filter(Boolean).join(" · ")}</span>
-              </label></li>
+              <li key={r.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", JSON.stringify({ id: r.id, from: g.key }))} className="flex cursor-grab items-start justify-between gap-3">
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={r.checked} onChange={(e) => { const on = e.target.checked; persist(g.key, (rows) => rows.map((x) => (x.id === r.id ? { ...x, checked: on } : x))); }} />
+                  <span>{[r.title, r.org, [r.year, r.until].filter(Boolean).join("–")].filter(Boolean).join(" · ")}</span>
+                </label>
+                {groups.length > 1 && (
+                  <select className="shrink-0 bg-transparent text-xs muted" value="" aria-label={t(`Mover «${r.title}» a otro grupo`, `Move “${r.title}” to another group`)} onChange={(e) => move(r.id, g.key, e.target.value as CvGroup)}>
+                    <option value="">{t("Mover a…", "Move to…")}</option>
+                    {groups.filter((o) => o.key !== g.key).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+                  </select>
+                )}
+              </li>
             ))}
           </ul>
           {adding === g.key ? (

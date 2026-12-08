@@ -77,6 +77,21 @@ describe("resolveFields", () => {
   it("never guesses the chosen name from the artistic name", () => {
     expect(resolveFields([f("chosen_name")], { ...src, priv: { legal_name: "Arola, Dante" } })[0]).toMatchObject({ source: "missing" });
   });
+  it("fills the obvious identity fields from the public profile, and private data still wins", () => {
+    const keys = ["legal_name", "id_type", "birth_country", "birth_province", "province"];
+    const r = by(resolveFields(keys.map((k) => f(k)), { ...src, priv: {}, profile: { ...profile, name: "Dante Arola", nationality: "AR", birth_place: "Buenos Aires, Argentina", base_city: "Buenos Aires" } }));
+    expect(r.legal_name).toMatchObject({ value: "Dante Arola", source: "profile" });
+    expect(r.id_type).toMatchObject({ value: "DNI", source: "profile" });
+    expect(r.birth_country).toMatchObject({ value: "Argentina", source: "profile" });
+    expect(r.birth_province).toMatchObject({ value: "Buenos Aires", source: "profile" });
+    expect(r.province).toMatchObject({ value: "Buenos Aires", source: "profile" });
+    expect(resolveFields([f("legal_name")], { ...src, priv: { legal_name: "Arola, Dante Ezequiel" } })[0]).toMatchObject({ value: "Arola, Dante Ezequiel", source: "private" });
+  });
+  it("reads the province from a three-part birth place, and guesses no ID type abroad", () => {
+    const r = by(resolveFields(["birth_province", "id_type"].map((k) => f(k)), { ...src, priv: {}, profile: { ...profile, nationality: "UY", birth_place: "Rosario, Santa Fe, Argentina" } }));
+    expect(r.birth_province).toMatchObject({ value: "Santa Fe" });
+    expect(r.id_type).toMatchObject({ source: "missing" });
+  });
   it("reads custom fields from the private store", () => {
     expect(resolveFields([f("custom:cuit", "CUIT")], { ...src, priv: { "custom:cuit": "20-1" } })[0]).toMatchObject({ value: "20-1", source: "private" });
   });
