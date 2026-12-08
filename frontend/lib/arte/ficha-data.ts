@@ -42,7 +42,7 @@ async function desdeSupabase(id: string): Promise<Ficha | null> {
 /** One public profile: the published file when R2 is configured, else the database (previews, local). One read per request. */
 export const loadFicha = cache(async (id: string): Promise<Ficha | null> => {
   if (!UUID.test(id)) return null;
-  const f = await readR2<Published>(`ficha/${id}.json`);
+  const f = await readR2<Published>(`ficha/${id.toLowerCase()}.json`)   // keys are Postgres id::text, lowercase;
   if (f === undefined) return desdeSupabase(id);
   return f && desdeR2(f);
 });
