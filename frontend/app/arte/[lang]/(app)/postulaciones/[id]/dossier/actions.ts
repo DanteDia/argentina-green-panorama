@@ -10,8 +10,11 @@ export interface DossierDraft { letter: string; bio: string; statement: string; 
 
 export async function saveDossier(applicationId: string, d: DossierDraft) {
   const { supabase } = await requireUser();
-  const { error } = await supabase.from("arte_applications").update({ dossier: { ...d, letter: fixAccents(d.letter), bio: fixAccents(d.bio), statement: fixAccents(d.statement) }, updated_at: new Date().toISOString() }).eq("id", applicationId);
+  const fix = (x: unknown) => (typeof x === "string" ? fixAccents(x) : "");
+  const fixed: DossierDraft = { ...d, letter: fix(d.letter), bio: fix(d.bio), statement: fix(d.statement) };
+  const { error } = await supabase.from("arte_applications").update({ dossier: fixed, updated_at: new Date().toISOString() }).eq("id", applicationId);
   if (error) throw new Error(error.message);
+  return fixed;
 }
 
 export async function regenerateLetter(applicationId: string): Promise<{ text: string; usedAI: boolean; capped: boolean }> {

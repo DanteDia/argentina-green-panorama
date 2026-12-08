@@ -36,9 +36,11 @@ export async function saveText(kind: Exclude<TextKind, "letter">, lang: Lang, bo
   const { user, supabase } = await requireUser();
   const { data: prev } = await supabase.from("arte_texts").select("version").eq("user_id", user.id).eq("kind", kind).eq("lang", lang)
     .is("application_id", null).order("version", { ascending: false }).limit(1).maybeSingle();
-  const { error } = await supabase.from("arte_texts").insert({ user_id: user.id, kind, lang, body: fixAccents(body.trim(), lang), version: (prev?.version || 0) + 1 });
+  const fixed = fixAccents(body.trim(), lang);
+  const { error } = await supabase.from("arte_texts").insert({ user_id: user.id, kind, lang, body: fixed, version: (prev?.version || 0) + 1 });
   if (error) throw new Error(error.message);
   revalidatePath("/arte/[lang]/(app)/perfil", "page");
+  return fixed;   // the editor shows the text as stored, accents included
 }
 
 export async function upsertWork(form: FormData) {
@@ -47,8 +49,8 @@ export async function upsertWork(form: FormData) {
   const images = ownPaths(list(form.get("images")), user.id);
   const link = webLink(txt(form.get("link")));
   const row = {
-    user_id: user.id, title: fixAccents(String(form.get("title") || "Sin título").trim()), year: txt(form.get("year")), technique: prose(form.get("technique")),
-    dimensions: prose(form.get("dimensions")), series: prose(form.get("series")), description: prose(form.get("description")), concept: prose(form.get("concept")), link,
+    user_id: user.id, title: String(form.get("title") || "Sin título").trim(), year: txt(form.get("year")), technique: prose(form.get("technique")),
+    dimensions: prose(form.get("dimensions")), series: txt(form.get("series")), description: prose(form.get("description")), concept: prose(form.get("concept")), link,
     experiential: !!link && form.get("experiential") === "on", images, public: form.get("public") === "on",
   };
   const q = id ? supabase.from("arte_works").update(row).eq("id", id) : supabase.from("arte_works").insert({ ...row, sort: Date.now() % 1e9 });
@@ -74,7 +76,7 @@ export async function upsertCvItem(form: FormData) {
   const { user, supabase } = await requireUser();
   const id = txt(form.get("id"));
   const row = {
-    user_id: user.id, kind: String(form.get("kind")) as CvKind, title: fixAccents(String(form.get("title") || "").trim()), org: prose(form.get("org")),
+    user_id: user.id, kind: String(form.get("kind")) as CvKind, title: fixAccents(String(form.get("title") || "").trim()), org: txt(form.get("org")),
     city: prose(form.get("city")), country: prose(form.get("country")), year: txt(form.get("year")), until: txt(form.get("until")), link: txt(form.get("link")), confirmed: true,
   };
   if (!row.title) return;

@@ -33,6 +33,22 @@ describe("fixAccents", () => {
     expect(fixAccents(s)).toBe(s);
   });
 
+  it("never reads object built-ins as words", () => {
+    expect(fixAccents("El constructor de la obra")).toBe("El constructor de la obra");
+    expect(fixAccents("Constructor")).toBe("Constructor");
+  });
+
+  it("leaves words that are also verbs or English", () => {
+    const s = "Catalogo y grafico, linea el papel, musica el poema. Suspicion and Coercion, the Scion";
+    expect(fixAccents(s)).toBe(s);
+    expect(fixAccents("mission statement", "es")).toBe("mission statement");
+  });
+
+  it("skips any domain, hashtags and mixed case", () => {
+    const s = "fundacion.es #ArteYCreacion McCion";
+    expect(fixAccents(s)).toBe(s);
+  });
+
   it("passes null and empty through", () => {
     expect(fixAccents(null)).toBe(null);
     expect(fixAccents("")).toBe("");

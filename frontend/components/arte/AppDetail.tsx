@@ -53,6 +53,6 @@ export function Notes({ id, initial }: { id: string; initial: string }) {
   const t = useTr();
   return (
     <textarea className="input min-h-28" value={v} placeholder={t("Notas: contactos, dudas, lo que te dijeron…", "Notes: contacts, questions, what they told you…")} aria-label={t("Notas", "Notes")}
-      onChange={(e) => setV(e.target.value)} onBlur={() => { if (v !== saved) start(async () => { await saveNotes(id, v); setSaved(v); }); }} />
+      onChange={(e) => setV(e.target.value)} onBlur={() => { if (v !== saved) start(async () => { const fixed = await saveNotes(id, v); setV((now) => (now === v ? fixed : now)); setSaved(fixed); }); }} />
   );
 }

@@ -11,7 +11,7 @@ export async function saveShow(form: FormData) {
   const { user, supabase } = await requireUser();
   const id = txt(form.get("id"));
   const row = {
-    user_id: user.id, title: fixAccents(txt(form.get("title"))) ?? "Mi muestra", venue: fixAccents(txt(form.get("venue"))), address: txt(form.get("address")),
+    user_id: user.id, title: txt(form.get("title")) ?? "Mi muestra", venue: txt(form.get("venue")), address: txt(form.get("address")),
     when_text: txt(form.get("when_text")), link: txt(form.get("link"), 500), note: fixAccents(txt(form.get("note"), 1000)),
   };
   const q = id ? supabase.from("arte_shows").update(row).eq("id", id).select("id").single() : supabase.from("arte_shows").insert(row).select("id").single();

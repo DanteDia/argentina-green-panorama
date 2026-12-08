@@ -1,41 +1,44 @@
 /**
  * Puts back the Spanish accents an artist skipped while typing, only where the fix is certain.
- * Words that are right both ways (esta/está, como/cómo, publico/público) are never touched:
- * guessing there would add mistakes instead of fixing them.
+ * Words that are right both ways (esta/está, como/cómo, publico/público, catalogo/catálogo) are never touched:
+ * guessing there would add mistakes instead of fixing them. Names (venues, institutions, work titles) are not passed here.
  */
 
-// Spanish-only spellings with no unaccented twin, in Spanish or in English
-const WORDS: Record<string, string> = Object.fromEntries(
+// Spanish spellings whose unaccented form is not a word of its own in Spanish (no verb twin) or English
+const WORDS = new Map(
   ("también además después según través quizás país países economía tecnología fotografía cerámica cerámicas galería galerías " +
-    "filosofía poesía teoría energía metodología antropología sociología psicología biología ecología arqueología música " +
+    "filosofía poesía teoría energía metodología antropología sociología psicología biología ecología arqueología " +
     "artística artísticas artístico artísticos técnica técnicas técnico técnicos estética estético plástica plásticas plástico " +
-    "gráfica gráficas gráfico política políticas político catálogo cámara línea líneas imágenes volúmenes académico académica " +
-    "histórico histórica único única básico básica dinámica curaduría escenografía coreografía videografía " +
-    "investigación japón bélgica")
-    .split(" ").map((w) => [w.normalize("NFD").replace(/[́]/g, "").normalize("NFC"), w]),
+    "política políticas político cámara imágenes volúmenes académico académica histórico histórica único única básico básica " +
+    "dinámica curaduría escenografía coreografía videografía japón bélgica")
+    .split(" ").map((w) => [w.normalize("NFD").replace(/́/g, "").normalize("NFC"), w] as const),
 );
-// -sión words are also English words (vision, version, session): only fixed in text known to be Spanish
-const SION = /sion$/;
+// English words that also end in -cion
+const ENGLISH_CION = new Set(["scion", "suspicion", "coercion"]);
 
 function withCase(src: string, fixed: string) {
+  if (src === src.toLowerCase()) return fixed;
   if (src === src.toUpperCase()) return fixed.toUpperCase();
-  if (src[0] === src[0].toUpperCase()) return fixed[0].toUpperCase() + fixed.slice(1);
-  return fixed;
+  return fixed[0].toUpperCase() + fixed.slice(1);
 }
 
 function fixWord(w: string, spanish: boolean) {
   const low = w.toLowerCase();
-  if (WORDS[low]) return withCase(w, WORDS[low]);
-  if (low.length > 4 && low.endsWith("cion")) return withCase(w, low.slice(0, -4) + "ción");
-  if (spanish && low.length > 4 && SION.test(low)) return withCase(w, low.slice(0, -4) + "sión");
+  // mixed case (McCion, iPhone) is deliberate: left as typed
+  if (w !== low && w !== w.toUpperCase() && w.slice(1) !== low.slice(1)) return w;
+  const listed = WORDS.get(low);
+  if (listed) return withCase(w, listed);
+  if (low.length > 4 && low.endsWith("cion") && !ENGLISH_CION.has(low)) return withCase(w, low.slice(0, -4) + "ción");
+  // -sión words are also English (vision, version, session): only in text known to be Spanish, and never -ssion
+  if (spanish && low.length > 4 && low.endsWith("sion") && !low.endsWith("ssion")) return withCase(w, low.slice(0, -4) + "sión");
   return w;
 }
 
 export function fixAccents<T extends string | null | undefined>(text: T, lang?: "es" | "en"): T {
   if (!text || lang === "en") return text;
   const spanish = lang === "es";
-  // links, emails and handles are names, not prose: a chunk holding any of these is left exactly as typed
+  // links, emails, handles, hashtags and domains are names, not prose: a chunk holding any of them is left exactly as typed
   return text.split(/(\s+)/).map((chunk) =>
-    /[/@_]|www\.|\.(com|org|net|ar|io)\b/i.test(chunk) ? chunk : chunk.replace(/[a-záéíóúüñ]+/gi, (w) => fixWord(w, spanish)),
+    /[/@_#]|www\.|[a-z0-9]\.[a-z]{2,}/i.test(chunk) ? chunk : chunk.replace(/[a-záéíóúüñ]+/gi, (w) => fixWord(w, spanish)),
   ).join("") as T;
 }

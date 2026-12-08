@@ -50,7 +50,9 @@ export async function toggleItem(id: string, done: boolean) {
 
 export async function saveNotes(id: string, notes: string) {
   const { supabase } = await requireUser();
-  await supabase.from("arte_applications").update({ notes: fixAccents(notes), updated_at: new Date().toISOString() }).eq("id", id);
+  const fixed = fixAccents(notes);
+  await supabase.from("arte_applications").update({ notes: fixed, updated_at: new Date().toISOString() }).eq("id", id);
+  return fixed;
 }
 
 /** Status change; being selected adds the program to the CV automatically. */

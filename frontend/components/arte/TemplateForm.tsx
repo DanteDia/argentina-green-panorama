@@ -199,7 +199,11 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);   // saves a pause after typing too, so closing the tab mid-text loses at most two seconds
   const store = async (v: string) => {
     if (v === last.current) return;
-    if (await save(saveAnswers(applicationId, { texts: { [s.index]: v } }), `text-${s.index}`)) last.current = v;
+    let fixed = v;   // the text as stored, accents included: shown unless the artist kept typing
+    if (await save(saveAnswers(applicationId, { texts: { [s.index]: v } }).then((r) => { fixed = r.texts[s.index] ?? v; }), `text-${s.index}`)) {
+      last.current = fixed;
+      setText((now) => (now === v ? fixed : now));
+    }
   };
   const n = words(text);
   const draft = () => start(async () => {

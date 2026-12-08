@@ -64,12 +64,14 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
   const { data, error: readError } = await supabase.from("arte_applications").select("answers").eq("id", applicationId).single();
   if (readError) throw new Error(readError.message);
   const now = parseAnswers(data.answers);
+  const texts = Object.fromEntries(Object.entries(parseAnswers(patch).texts ?? {}).map(([k, v]) => [k, fixAccents(v)]));
   const next: Answers = {
-    texts: { ...now.texts, ...Object.fromEntries(Object.entries(parseAnswers(patch).texts ?? {}).map(([k, v]) => [k, fixAccents(v)])) }, links: { ...now.links, ...parseAnswers(patch).links },
+    texts: { ...now.texts, ...texts }, links: { ...now.links, ...parseAnswers(patch).links },
     cv: { ...now.cv, ...parseAnswers(patch).cv }, works: parseAnswers(patch).works ?? now.works,
   };
   const { error } = await supabase.from("arte_applications").update({ answers: next, updated_at: new Date().toISOString() }).eq("id", applicationId);
   if (error) throw new Error(error.message);
+  return { texts };   // the texts as stored, accents included, for the editor to show
 }
 
 /** Add a CV entry from the template page; it lands in the artist's CV for every later application. */
@@ -79,7 +81,7 @@ export async function addCvItem(item: { kind: CvKind; title: string; org?: strin
   if (!title || !CV_KINDS.some(([k]) => k === item.kind)) throw new Error("Entrada inválida");
   const clip = (s?: string) => s?.trim().slice(0, 200) || null;
   const { data, error } = await supabase.from("arte_cv_items")
-    .insert({ user_id: user.id, kind: item.kind, title, org: fixAccents(clip(item.org)), year: clip(item.year), until: clip(item.until), source: "application", confirmed: true })
+    .insert({ user_id: user.id, kind: item.kind, title, org: clip(item.org), year: clip(item.year), until: clip(item.until), source: "application", confirmed: true })
     .select("*").single();
   if (error) throw new Error(error.message);
   return data as CvItem;
