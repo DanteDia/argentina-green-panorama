@@ -4,7 +4,7 @@ import { TemplateDocument, type PdfSection } from "../pdf/TemplateDocument";
 
 const sections: PdfSection[] = [
   { kind: "fields", title: "Carátula", new_page: true, rows: [["Nombre/s y apellido/s", "Arola, Dante"], ["Edad", "34"]] },
-  { kind: "cv", title: "1.ª página", new_page: true, groups: [{ label: "Exposiciones individuales", rows: ["Interferencias · Galería X · 2025"] }, { label: "Estudios de posgrado", rows: [] }] },
+  { kind: "cv", title: "1.ª página", new_page: true, groups: [{ label: "Exposiciones individuales", rows: [{ text: "Interferencias · Galería X", when: "2025", note: "Una nota." }] }, { label: "Estudios de posgrado", rows: [] }] },
   { kind: "text", title: "2.ª página", new_page: true, text: "Primer párrafo.\n\nSegundo párrafo." },
   { kind: "works", title: "3.ª página en adelante", new_page: true, works: [{ src: null, caption: "SOS VOS, 2026", memo: "Una estación que escucha." }, { src: null, caption: "Otra, 2025", memo: null }] },
   { kind: "links", title: "Material optativo", new_page: false, rows: [["Video para el jurado", "https://v"]] },
