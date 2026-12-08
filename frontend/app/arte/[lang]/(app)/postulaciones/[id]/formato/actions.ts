@@ -65,13 +65,14 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
   if (readError) throw new Error(readError.message);
   const now = parseAnswers(data.answers);
   const texts = Object.fromEntries(Object.entries(parseAnswers(patch).texts ?? {}).map(([k, v]) => [k, fixAccents(v)]));
+  const notes = Object.fromEntries(Object.entries(parseAnswers(patch).notes ?? {}).map(([k, v]) => [k, fixAccents(v.trim().slice(0, 400))]));
   const next: Answers = {
     texts: { ...now.texts, ...texts }, links: { ...now.links, ...parseAnswers(patch).links },
-    cv: { ...now.cv, ...parseAnswers(patch).cv }, works: parseAnswers(patch).works ?? now.works,
+    cv: { ...now.cv, ...parseAnswers(patch).cv }, works: parseAnswers(patch).works ?? now.works, notes: { ...now.notes, ...notes },
   };
   const { error } = await supabase.from("arte_applications").update({ answers: next, updated_at: new Date().toISOString() }).eq("id", applicationId);
   if (error) throw new Error(error.message);
-  return { texts };   // the texts as stored, accents included, for the editor to show
+  return { texts, notes };   // as stored, accents included, for the editor to show
 }
 
 /** Add a CV entry from the template page; it lands in the artist's CV for every later application. */

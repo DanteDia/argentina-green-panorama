@@ -7,14 +7,14 @@ import { useLang, useTr } from "./LangProvider";
 import { cvKinds } from "@/lib/arte/cv";
 import type { CvKind } from "@/lib/arte/types";
 
-export interface CvRow { id: string; title: string; org: string | null; year: string | null; until: string | null; checked: boolean }
+export interface CvRow { id: string; title: string; org: string | null; year: string | null; until: string | null; checked: boolean; note?: string }
 export interface WorkCard { id: string; title: string; year: string | null; technique: string | null; dimensions: string | null; description: string | null; thumb: string | null }
 export type FormSection = { title: string } & (
   | { kind: "fields"; fields: ResolvedField[] }
   | { kind: "cv"; groups: { key: CvGroup; label: string; columns: string[]; rows: CvRow[] }[] }
   | { kind: "text"; index: number; prompts: string[]; max_words?: number; text: string }
   | { kind: "works"; max: number; since?: string; outsideWindow: boolean; chosen: WorkCard[]; others: WorkCard[] }
-  | { kind: "links"; items: (LinkItem & { value: string })[] }
+  | { kind: "links"; items: (LinkItem & { value: string; note?: string })[] }
 );
 
 /** Run a save; resolves true when it stuck. `id` names what is saved, so a failure stays shown until that same thing saves. */
@@ -156,10 +156,13 @@ function Cv({ applicationId, groups, save }: { applicationId: string; groups: { 
           <ul className="mt-1 space-y-1">
             {rows[g.key].map((r) => (
               <li key={r.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", JSON.stringify({ id: r.id, from: g.key }))} className="flex cursor-grab items-start justify-between gap-3">
-                <label className="flex items-start gap-2 text-sm">
-                  <input type="checkbox" className="mt-1" checked={r.checked} onChange={(e) => { const on = e.target.checked; persist(g.key, (rows) => rows.map((x) => (x.id === r.id ? { ...x, checked: on } : x))); }} />
-                  <span>{[r.title, r.org, [r.year, r.until].filter(Boolean).join("–")].filter(Boolean).join(" · ")}</span>
-                </label>
+                <div className="min-w-0 flex-1">
+                  <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" className="mt-1" checked={r.checked} onChange={(e) => { const on = e.target.checked; persist(g.key, (rows) => rows.map((x) => (x.id === r.id ? { ...x, checked: on } : x))); }} />
+                    <span>{[r.title, r.org, [r.year, r.until].filter(Boolean).join("–")].filter(Boolean).join(" · ")}</span>
+                  </label>
+                  {r.checked && <Note applicationId={applicationId} noteKey={`cv:${r.id}`} initial={r.note ?? ""} save={save} toggle />}
+                </div>
                 {groups.length > 1 && (
                   <select className="shrink-0 bg-transparent text-xs muted" value="" aria-label={t(`Mover «${r.title}» a otro grupo`, `Move “${r.title}” to another group`)} onChange={(e) => move(r.id, g.key, e.target.value as CvGroup)}>
                     <option value="">{t("Mover a…", "Move to…")}</option>
@@ -267,11 +270,11 @@ function Works({ applicationId, s, save }: { applicationId: string; s: Extract<F
   );
 }
 
-function Links({ applicationId, items, save, failed }: { applicationId: string; items: (LinkItem & { value: string })[]; save: Save; failed: Set<string> }) {
+function Links({ applicationId, items, save, failed }: { applicationId: string; items: (LinkItem & { value: string; note?: string })[]; save: Save; failed: Set<string> }) {
   return <div className="grid gap-2">{items.map((x) => <LinkInput key={x.label} applicationId={applicationId} x={x} save={save} failed={failed.has(`link-${x.label}`)} />)}</div>;
 }
 
-function LinkInput({ applicationId, x, save, failed }: { applicationId: string; x: LinkItem & { value: string }; save: Save; failed: boolean }) {
+function LinkInput({ applicationId, x, save, failed }: { applicationId: string; x: LinkItem & { value: string; note?: string }; save: Save; failed: boolean }) {
   const t = useTr();
   const last = useRef(x.value);
   return (
@@ -279,7 +282,31 @@ function LinkInput({ applicationId, x, save, failed }: { applicationId: string; 
       <span>{x.label}{x.max_minutes ? ` (${t("hasta", "up to")} ${x.max_minutes} min)` : ""}{x.optional ? <span className="muted"> · {t("opcional", "optional")}</span> : null}{failed ? <span className="text-[var(--warn)]"> · {t("no se guardó", "not saved")}</span> : null}</span>
       <input className="input" type="url" placeholder="https://" defaultValue={x.value} aria-invalid={failed || undefined}
         onBlur={async (e) => { const v = e.target.value.trim(); if (v !== last.current && await save(saveAnswers(applicationId, { links: { [x.label]: v } }), `link-${x.label}`)) last.current = v; }} />
+      <Note applicationId={applicationId} noteKey={`link:${x.label}`} initial={x.note ?? ""} save={save} />
     </label>
+  );
+}
+
+/** A short description printed under a link or a CV line in the PDF: what it is and why it matters to this call. */
+function Note({ applicationId, noteKey, initial, save, toggle }: { applicationId: string; noteKey: string; initial: string; save: Save; toggle?: boolean }) {
+  const t = useTr();
+  const [open, setOpen] = useState(!toggle || !!initial);
+  const [v, setV] = useState(initial);
+  const last = useRef(initial);
+  if (!open) return <button type="button" className="ml-6 text-xs underline muted" onClick={() => setOpen(true)}>+ {t("descripción", "description")}</button>;
+  return (
+    <textarea className={`input min-h-14 w-full text-sm ${toggle ? "ml-6 mt-1 w-[calc(100%-1.5rem)]" : ""}`} maxLength={400} value={v} onChange={(e) => setV(e.target.value)}
+      placeholder={t("Descripción breve (opcional): qué es y por qué importa para esta convocatoria", "Short description (optional): what it is and why it matters for this call")}
+      aria-label={t("Descripción", "Description")}
+      onBlur={async () => {
+        const sent = v.trim();
+        if (sent === last.current) return;
+        let fixed = sent;
+        if (await save(saveAnswers(applicationId, { notes: { [noteKey]: sent } }).then((r) => { fixed = r.notes[noteKey] ?? sent; }), `note-${noteKey}`)) {
+          last.current = fixed;
+          setV((now) => (now.trim() === sent ? fixed : now));
+        }
+      }} />
   );
 }
 

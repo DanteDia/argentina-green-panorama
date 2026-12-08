@@ -164,7 +164,8 @@ export function pickWorks(works: ArteWork[], sec: { max_images?: number; since_y
 }
 
 /** What the artist chose and wrote for one application's template. `texts` is keyed by section index. */
-export interface Answers { texts?: Record<string, string>; cv?: Partial<Record<CvGroup, string[]>>; works?: string[]; links?: Record<string, string> }
+/** `notes` holds short descriptions printed under a link ("link:<label>") or a CV line ("cv:<item id>"). */
+export interface Answers { texts?: Record<string, string>; cv?: Partial<Record<CvGroup, string[]>>; works?: string[]; links?: Record<string, string>; notes?: Record<string, string> }
 const strings = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : undefined);
 const stringMap = (x: unknown) => {
   const o = obj(x);
@@ -175,7 +176,7 @@ export function parseAnswers(raw: unknown): Answers {
   const a = obj(raw) || {};
   const cv = obj(a.cv);
   return {
-    texts: stringMap(a.texts), links: stringMap(a.links), works: strings(a.works),
+    texts: stringMap(a.texts), links: stringMap(a.links), works: strings(a.works), notes: stringMap(a.notes),
     cv: cv ? Object.fromEntries(Object.entries(cv).filter(([k]) => (CV_GROUPS as readonly string[]).includes(k)).map(([k, v]) => [k, strings(v) ?? []])) : undefined,
   };
 }
