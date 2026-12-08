@@ -5,7 +5,7 @@ import { loadStudio } from "@/lib/arte/data";
 import { buildMatchContext, loadPrograms } from "@/lib/arte/context";
 import { rankPrograms, needsStatement } from "@/lib/arte/match";
 import { completeness } from "@/lib/arte/completeness";
-import { formatDay, todayAR } from "@/lib/arte/dates";
+import { formatDay, lastCallsFirst, todayAR } from "@/lib/arte/dates";
 import { ProgramCard } from "@/components/arte/ProgramCard";
 import { Meter } from "@/components/arte/ProfileTabs";
 import type { ArteEvent } from "@/lib/arte/types";
@@ -24,9 +24,10 @@ export default async function Hoy({ params }: { params: Promise<{ lang: string }
     supabase.from("arte_applications").select("id, status, due_at, program_id, arte_programs(name)").eq("user_id", user.id).in("status", ["idea", "preparing"]).order("due_at"),
     supabase.from("arte_events").select("*").gte("starts_on", daysFrom(-21)).order("starts_on", { ascending: false }).limit(18),
   ]);
-  const top = rankPrograms(ctx, programs).filter((r) => ["abierta", "próxima", "cierra hoy"].includes(r.state.label)).slice(0, 3);
-  const c = completeness(ctx.profile, studio.works, studio.cv, studio.texts);
   const today = todayAR(new Date());
+  // a call closing within 3 days comes first, whatever its fit
+  const top = lastCallsFirst(rankPrograms(ctx, programs).filter((r) => ["abierta", "próxima", "cierra hoy"].includes(r.state.label)), today).slice(0, 3);
+  const c = completeness(ctx.profile, studio.works, studio.cv, studio.texts);
   const enSemana = (apps.data || []).filter((a) => a.due_at && a.due_at >= today && a.due_at <= daysFrom(8));
   const nombre = ctx.profile.name?.split(" ")[0];
   // a caption that is only a tag like "[REGISTROS/@cuenta]" says nothing: skip it
@@ -53,7 +54,7 @@ export default async function Hoy({ params }: { params: Promise<{ lang: string }
                 {(apps.data || []).slice(0, 5).map((a) => (
                   <li key={a.id}><Link href={`/arte/postulaciones/${a.id}`} className="flex justify-between gap-3 hover:underline">
                     <span className="truncate">{(a.arte_programs as unknown as { name: string } | null)?.name}</span>
-                    <span className="shrink-0 muted">{a.due_at ? formatDay(a.due_at, lang) : "—"}</span></Link></li>
+                    {a.due_at === today ? <span className="shrink-0 font-medium text-[var(--warn)]">{t("Hoy", "Today")}</span> : <span className="shrink-0 muted">{a.due_at ? formatDay(a.due_at, lang) : "—"}</span>}</Link></li>
                 ))}
               </ul>
             )}

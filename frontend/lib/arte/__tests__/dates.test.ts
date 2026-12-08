@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueDate, nextWindow, programState, todayAR, upcomingDeadlines } from "../dates";
+import { dueDate, lastCallsFirst, nextWindow, programState, todayAR, upcomingDeadlines } from "../dates";
 import { programa } from "./fixtures";
 
 // 2026-11-15 10:00 in Buenos Aires (UTC-3) = 13:00 UTC
@@ -168,5 +168,16 @@ describe("dueDate", () => {
     expect(dueDate({ closes_at: "2026-12-06" }, "2026-11-15")).toBe("2026-12-06");
     expect(dueDate({ closes_at: "2026-03-09" }, "2026-11-15")).toBeNull();
     expect(dueDate({ closes_at: null }, "2026-11-15")).toBeNull();
+  });
+});
+
+describe("lastCallsFirst", () => {
+  const r = (id: string, closes_at: string | null, opens_at: string | null = null) => ({ program: { id, closes_at, opens_at } });
+  it("moves the calls closing within 3 days ahead of fit, soonest first, and keeps the rest in rank order", () => {
+    const ranked = [r("fit", "2027-03-01"), r("tomorrow", "2026-12-09"), r("none", null), r("today", "2026-12-08"), r("closed", "2026-12-07"), r("in4", "2026-12-12")];
+    expect(lastCallsFirst(ranked, "2026-12-08").map((x) => x.program.id)).toEqual(["today", "tomorrow", "fit", "none", "closed", "in4"]);
+  });
+  it("leaves out calls that have not opened yet", () => {
+    expect(lastCallsFirst([r("a", "2027-01-01"), r("later", "2026-12-09", "2026-12-20")], "2026-12-08").map((x) => x.program.id)).toEqual(["a", "later"]);
   });
 });

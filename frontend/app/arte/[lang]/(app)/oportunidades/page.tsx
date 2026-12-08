@@ -5,7 +5,7 @@ import { loadStudio } from "@/lib/arte/data";
 import { buildMatchContext, loadPrograms } from "@/lib/arte/context";
 import { matchesSearch, needsStatement, rankPrograms } from "@/lib/arte/match";
 import { ProgramCard } from "@/components/arte/ProgramCard";
-import { formatDay, todayAR, upcomingDeadlines } from "@/lib/arte/dates";
+import { formatDay, lastCallsFirst, todayAR, upcomingDeadlines } from "@/lib/arte/dates";
 import { asLang, tr } from "@/lib/arte/i18n";
 
 const ESTADOS = [["", "Todas", "All"], ["abierta", "Abiertas", "Open"], ["próxima", "Próximas", "Upcoming"], ["recurrente", "Para agendar", "To schedule"]] as const;
@@ -27,7 +27,8 @@ export default async function Oportunidades({ params, searchParams }: { params: 
   const total = ranked.length;
   // what closes next among the 40 calls that fit this artist best, whatever filter is on (the soonest of all 400
   // included a graphic-novel prize for a visual artist)
-  const cierres = upcomingDeadlines(ranked.slice(0, 40).map((r) => r.program), todayAR(ctx.now), 6);
+  // plus any closing within 3 days, whatever its fit: a call closing tonight must not hide behind better matches
+  const cierres = upcomingDeadlines(lastCallsFirst(ranked, todayAR(ctx.now)).slice(0, 40).map((r) => r.program), todayAR(ctx.now), 6);
   if (sp.estado) ranked = ranked.filter((r) => (sp.estado === "abierta" ? ["abierta", "cierra hoy"].includes(r.state.label) : r.state.label === sp.estado));
   if (sp.tipo) ranked = ranked.filter((r) => (r.program.type || "").toLowerCase().startsWith(sp.tipo!.toLowerCase().slice(0, 5)));
   if (sp.digital) ranked = ranked.filter((r) => r.program.digital_focus);
