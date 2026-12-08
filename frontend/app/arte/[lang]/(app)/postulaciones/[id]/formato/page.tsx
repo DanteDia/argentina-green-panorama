@@ -47,7 +47,7 @@ export default async function Formato({ params }: { params: Promise<{ id: string
             </section>
           )}
           <div className="mt-6">{sections
-            ? <TemplateForm applicationId={id} sections={sections} />
+            ? <TemplateForm applicationId={id} sections={sections} maxMb={template.max_mb} />
             : <p className="card p-5 text-sm">{t("Completá tu perfil primero.", "Complete your profile first.")} <Link href="/arte/perfil" className="underline">{t("Ir al perfil →", "Go to profile →")}</Link></p>}</div>
           <details className="mt-6"><summary className="cursor-pointer text-sm muted">{t("Releer instructivo", "Read the instructions again")}</summary><div className="mt-3"><InstructionsUpload applicationId={id} again /></div></details>
         </>

@@ -19,7 +19,7 @@ type Save = (p: Promise<unknown>) => void;
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
 /** The call's format, section by section, filled from the artist's data; whatever they change saves as they go. */
-export function TemplateForm({ applicationId, sections }: { applicationId: string; sections: FormSection[] }) {
+export function TemplateForm({ applicationId, sections, maxMb }: { applicationId: string; sections: FormSection[]; maxMb?: number }) {
   const t = useTr();
   const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
   const [, start] = useTransition();
@@ -41,6 +41,7 @@ export function TemplateForm({ applicationId, sections }: { applicationId: strin
           </div>
         </section>
       ))}
+      <DownloadPdf applicationId={applicationId} maxMb={maxMb} missing={sections.flatMap((s) => (s.kind === "fields" ? s.fields : [])).filter((f) => f.source === "missing" && !f.optional).length} />
       <button type="button" className="text-sm muted hover:text-[var(--warn)]" onClick={() => save(clearPrivate())}>{t("Borrar mis datos privados (DNI, dirección, teléfonos…)", "Delete my private data (ID, address, phones…)")}</button>
     </div>
   );
@@ -193,5 +194,36 @@ function Links({ applicationId, items, save }: { applicationId: string; items: (
         </label>
       ))}
     </div>
+  );
+}
+
+/** Builds the PDF on the server, downloads it with the call's file name, and says its size against the call's limit. */
+function DownloadPdf({ applicationId, maxMb, missing }: { applicationId: string; maxMb?: number; missing: number }) {
+  const t = useTr();
+  const [busy, start] = useTransition();
+  const [info, setInfo] = useState<{ name: string; mb: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const get = () => start(async () => {
+    setFailed(false);
+    try {
+      const r = await fetch(`/api/arte/formato/${applicationId}`);
+      if (!r.ok) throw new Error(String(r.status));
+      const blob = await r.blob();
+      const name = decodeURIComponent(r.headers.get("x-formato-file-name") || "postulacion.pdf");
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      setInfo({ name, mb: blob.size / 1024 / 1024 });
+    } catch { setFailed(true); }
+  });
+  return (
+    <section className="card p-5">
+      {missing > 0 && <p className="mb-2 text-sm text-[var(--warn)]">{t(`Faltan ${missing} datos obligatorios: el PDF sale con esos campos vacíos.`, `${missing} required fields are missing: the PDF will have them blank.`)}</p>}
+      <button type="button" className="btn btn-primary" disabled={busy} aria-busy={busy} onClick={get}>{busy ? t("Armando el PDF…", "Building the PDF…") : t("Descargar PDF", "Download PDF")}</button>
+      {info && <p role="status" className={`mt-2 text-sm ${maxMb && info.mb > maxMb ? "text-[var(--warn)]" : "muted"}`}>
+        {info.name} · {info.mb.toFixed(1)} MB{maxMb ? (info.mb > maxMb ? t(` · supera el máximo de ${maxMb} MB: sacá alguna imagen`, ` · over the ${maxMb} MB limit: remove an image`) : t(` · dentro del máximo de ${maxMb} MB`, ` · within the ${maxMb} MB limit`)) : ""}
+      </p>}
+      {failed && <p role="status" className="mt-2 text-sm text-[var(--warn)]">{t("No pudimos armar el PDF. Probá de nuevo.", "We couldn't build the PDF. Try again.")}</p>}
+    </section>
   );
 }
