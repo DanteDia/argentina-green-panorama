@@ -55,7 +55,7 @@ export async function readInstructions(input: { pdf?: Buffer; text?: string }): 
       return null;
     }
     const text = r.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-    return JSON.parse(text);
+    try { return JSON.parse(text); } catch { console.error("[arte/instructions] answer was not valid JSON"); return null; }   // never log the text
   } catch (e) {
     console.error(e instanceof Anthropic.APIError ? `[arte/instructions] Claude ${e.status ?? "no response"}: ${e.message}` : `[arte/instructions] failed: ${e instanceof Error ? e.message : e}`);
     return null;
