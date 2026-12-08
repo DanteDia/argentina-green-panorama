@@ -37,14 +37,14 @@ export default async function Cv({ params }: { params: Promise<{ lang: string }>
               <ul className="mt-2 divide-y divide-[var(--line)] card has-[details[open]]:relative has-[details[open]]:z-20">
                 {items.map((c) => (
                   <li key={c.id} className="relative flex items-center justify-between gap-4 px-4 py-3 text-sm">
-                    <span><span className="muted mr-3 tabular-nums">{c.year || "—"}{c.until && c.until !== c.year ? `–${c.until}` : ""}</span><span className="font-medium">{c.title}</span>{c.org && c.org !== c.title && <span className="muted">, {c.org}</span>}{c.city && <span className="muted">, {c.city}</span>}
+                    <span><span className="muted mr-3 tabular-nums">{[c.year, c.until !== c.year && c.until].filter(Boolean).join("–") || "—"}</span><span className="font-medium">{c.title}</span>{c.org && c.org !== c.title && <span className="muted">, {c.org}</span>}{c.city && <span className="muted">, {c.city}</span>}
                       {c.source !== "manual" && <span className="pill ml-2">{c.source === "graph" ? t("de la escena", "from the scene") : c.source === "application" ? t("de una postulación", "from an application") : t("importado", "imported")}</span>}</span>
                     <span className="flex shrink-0 items-center gap-3">
                       {/* native details: no client state; keyed on the line's content so a save remounts it closed.
                           The open list is lifted above the next section, whose blurred card would otherwise cover the form. */}
                       <details key={JSON.stringify(c)}>
-                        <summary className="cursor-pointer list-none muted hover:text-[var(--ink)]">{t("Editar", "Edit")}</summary>
-                        <form action={upsertCvItem} className="card absolute left-0 right-0 z-10 mt-2 grid gap-3 p-5 md:grid-cols-6">
+                        <summary className="cursor-pointer list-none muted hover:text-[var(--ink)] [&::-webkit-details-marker]:hidden" aria-label={`${t("Editar", "Edit")}: ${c.title}`}>{t("Editar", "Edit")}</summary>
+                        <form action={upsertCvItem} className="card absolute left-0 right-0 z-10 mt-2 grid gap-3 bg-[#fafcfa] p-5 backdrop-blur-none md:grid-cols-6">
                           <input type="hidden" name="id" value={c.id} />
                           <input type="hidden" name="link" value={c.link ?? ""} />
                           <CvFields t={t} kinds={KINDS} item={c} />
