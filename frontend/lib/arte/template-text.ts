@@ -38,7 +38,7 @@ export function buildTextPrompt(ctx: TextCtx): { system: string; prompt: string 
     `Artista: ${ctx.profile.name}${ctx.profile.base_city ? `, ${ctx.profile.base_city}` : ""}. Medios: ${ctx.profile.mediums.join(", ") || "—"}. Temas: ${ctx.profile.themes.join(", ") || "—"}.`,
     `Statement:\n${t.statement?.es || t.statement?.en || "—"}`,
     `Bio:\n${t.bio_long?.es || t.bio_short?.es || t.bio_long?.en || "—"}`,
-    `Obras:\n${ctx.works.slice(0, 15).map((w) => `- ${w.title} (${[w.year, w.technique, w.series].filter(Boolean).join(", ") || "s/d"})${w.description ? `: ${clip(w.description, 300)}` : ""}`).join("\n") || "—"}`,
+    `Obras:\n${ctx.works.slice(0, 15).map((w) => `- ${w.title} (${[w.year, w.technique, w.series].filter(Boolean).join(", ") || "s/d"})${w.concept || w.description ? `: ${clip([w.concept, w.description].filter(Boolean).join(" "), 400)}` : ""}`).join("\n") || "—"}`,
     `Trayectoria:\n${ctx.cv.filter((c) => c.confirmed).slice(0, 20).map((c) => `- ${[c.title, c.org, c.year].filter(Boolean).join(", ")}`).join("\n") || "—"}`,
     ctx.jury.length ? `Jurado de esta edición y qué hace en otros lados (para saber qué mira; no lo nombres):\n${ctx.jury.map((j) => `- ${j.name}: ${j.context.join("; ") || "sin datos"}`).join("\n")}` : "",
     ctx.current ? `Versión actual del texto:\n${ctx.current}` : "",

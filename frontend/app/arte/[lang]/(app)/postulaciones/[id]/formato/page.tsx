@@ -68,7 +68,7 @@ async function formSections(template: AppTemplate, answers: Answers, studio: Stu
   const picked = worksSec?.kind === "works" ? pickWorks(studio.works, worksSec, closesAt, answers.works) : null;
   const usable = studio.works.filter((w) => w.images.length);
   const thumbs = await signedUrls(supabase, usable.map((w) => w.images[0]));
-  const card = (w: ArteWork): WorkCard => ({ id: w.id, title: w.title, year: w.year, technique: w.technique, dimensions: w.dimensions, description: w.description, thumb: thumbs[w.images[0]] ?? null });
+  const card = (w: ArteWork): WorkCard => ({ id: w.id, title: w.title, year: w.year, technique: w.technique, dimensions: w.dimensions, description: w.description || w.concept || null, thumb: thumbs[w.images[0]] ?? null });
   return template.sections.map((s, index): FormSection => {
     switch (s.kind) {
       case "fields": return { kind: "fields", title: s.title, fields: resolveFields(s.fields, { profile: studio.profile, priv, authEmail, closesAt }) };

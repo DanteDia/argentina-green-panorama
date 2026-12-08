@@ -27,7 +27,7 @@ export function facts(s: WriterStudio): string {
     p.birth_year && `Nació en: ${p.birth_year}${p.birth_place ? `, ${p.birth_place}` : ""}`,
     p.mediums.length > 0 && `Disciplinas: ${p.mediums.join(", ")}`,
     p.themes.length > 0 && `Temas: ${p.themes.join(", ")}`,
-    s.works.length > 0 && `Obras:\n${s.works.slice(0, 12).map((w) => `- ${w.title} (${[w.year, w.technique].filter(Boolean).join(", ") || "s/f"})${w.description ? `: ${w.description}` : ""}`).join("\n")}`,
+    s.works.length > 0 && `Obras:\n${s.works.slice(0, 12).map((w) => `- ${w.title} (${[w.year, w.technique].filter(Boolean).join(", ") || "s/f"})${w.concept || w.description ? `: ${[w.concept, w.description].filter(Boolean).join(" ").slice(0, 400)}` : ""}`).join("\n")}`,
     cv.length > 0 && `Trayectoria:\n${cv.map((c) => `- ${kind(c.kind)}: ${c.title}${c.org ? ` — ${c.org}` : ""}${c.year ? ` (${c.year})` : ""}`).join("\n")}`,
     s.texts.statement?.es && `Statement actual: ${s.texts.statement.es}`,
     s.texts.bio_short?.es && `Bio corta actual: ${s.texts.bio_short.es}`,

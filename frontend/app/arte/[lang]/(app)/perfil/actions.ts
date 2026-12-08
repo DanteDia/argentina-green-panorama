@@ -7,7 +7,7 @@ import { loadStudio, slugify, upsertProfile } from "@/lib/arte/data";
 import { complete } from "@/lib/arte/llm";
 import { newCvItems, parseCv, readCvItems, type CvDraftItem } from "@/lib/arte/cv-parse";
 import { draftText, suggestTags, translateText, type WriterKind } from "@/lib/arte/writer";
-import { cleanWorkItems, ownPaths } from "@/lib/arte/guards";
+import { cleanWorkItems, ownPaths, webLink } from "@/lib/arte/guards";
 import type { CvKind, Lang, TextKind } from "@/lib/arte/types";
 
 const list = (v: FormDataEntryValue | null) => String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -44,7 +44,7 @@ export async function upsertWork(form: FormData) {
   const images = ownPaths(list(form.get("images")), user.id);
   const row = {
     user_id: user.id, title: String(form.get("title") || "Sin título").trim(), year: txt(form.get("year")), technique: txt(form.get("technique")),
-    dimensions: txt(form.get("dimensions")), series: txt(form.get("series")), description: txt(form.get("description")),
+    dimensions: txt(form.get("dimensions")), series: txt(form.get("series")), description: txt(form.get("description")), concept: txt(form.get("concept")), link: webLink(txt(form.get("link"))),
     images, public: form.get("public") === "on",
   };
   const q = id ? supabase.from("arte_works").update(row).eq("id", id) : supabase.from("arte_works").insert({ ...row, sort: Date.now() % 1e9 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublicAddress, mergeProfile, ownPaths, escapeLike } from "../guards";
+import { isPublicAddress, mergeProfile, ownPaths, escapeLike , webLink } from "../guards";
 import { perfil } from "./fixtures";
 
 describe("isPublicAddress (SSRF guard)", () => {
@@ -45,5 +45,13 @@ describe("escapeLike", () => {
   it("escapes LIKE wildcards so a handle matches literally", () => {
     expect(escapeLike("%")).toBe("\\%");
     expect(escapeLike("a_b")).toBe("a\\_b");
+  });
+});
+
+describe("webLink", () => {
+  it("keeps http(s), adds the scheme to a bare domain, drops the rest", () => {
+    expect(webLink("sketchfab.com/3d/x")).toBe("https://sketchfab.com/3d/x");
+    expect(webLink("https://dantearola.com/artme/sos-vos")).toBe("https://dantearola.com/artme/sos-vos");
+    for (const bad of ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,x", "mailto:a@b.c", "", "  ", "http://", "nada"]) expect(webLink(bad)).toBeNull();
   });
 });
