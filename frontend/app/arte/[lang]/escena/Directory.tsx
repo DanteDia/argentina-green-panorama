@@ -1,28 +1,12 @@
 // The scene directory: one list of the map's public nodes, by type or by name.
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
-import { escapeLike } from "@/lib/arte/guards";
-import { decodeEntities, PUBLIC_CATEGORIES } from "@/lib/arte/escena";
+import { decodeEntities } from "@/lib/arte/escena";
+import type { Row } from "@/lib/arte/directorio";
 import { clusterName, tr, type Lang } from "@/lib/arte/i18n";
 export { DEFAULT_TIPO, isTipo } from "@/lib/arte/escena";
+export { loadRows } from "@/lib/arte/directorio";
 
 export const TIPOS = [["", "Espacios", "Spaces"], ["galeria", "Galerías", "Galleries"], ["museo", "Museos", "Museums"], ["espacio", "Espacios independientes", "Independent spaces"], ["artista", "Artistas", "Artists"], ["curador", "Curaduría", "Curators"], ["coleccionista", "Coleccionistas", "Collectors"], ["convocatoria", "Convocatorias", "Open calls"]] as const;
-const SPACES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion"];
-
-export type Row = { id: string; nombre: string; cluster: string | null; categoria: string | null };
-
-
-
-export async function loadRows(tipo: string | null, q: string): Promise<Row[]> {
-  if (!supabase) return [];
-  let query = supabase.from("nodes").select("id, nombre, cluster, categoria").overlaps("industries", ["arte"]);
-  query = tipo ? query.eq("categoria", tipo) : query.in("categoria", q ? PUBLIC_CATEGORIES : SPACES);
-  if (q) query = query.ilike("nombre", `%${escapeLike(q)}%`);
-  const { data, error } = await query.order("scene_degree", { ascending: false }).order("followers", { ascending: false, nullsFirst: false }).limit(q ? 60 : 48);
-  if (error) throw new Error(`scene directory: ${error.message}`);   // never cache an empty list for a day
-  return (data as Row[]) || [];
-}
-
 export function Directory({ tipo, q, rows, lang }: { tipo: string; q: string; rows: Row[]; lang: Lang }) {
   const t = tr(lang);
   const href = (tipo: string) => `/arte/escena?${new URLSearchParams({ ...(q ? { q } : {}), ...(tipo ? { tipo } : {}) })}`;

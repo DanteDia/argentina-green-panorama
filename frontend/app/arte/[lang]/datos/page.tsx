@@ -1,8 +1,8 @@
 // Public: where the scene map's data comes from, and how to ask for a correction or a removal (Ley 25.326).
 import type { Metadata } from "next";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
-import { decodeEntities, PUBLIC_CATEGORIES, UUID } from "@/lib/arte/escena";
+import { loadFicha } from "@/lib/arte/ficha-data";
+import { decodeEntities, UUID } from "@/lib/arte/escena";
 import { requestCorrection } from "../escena/actions";
 import { asLang, tr } from "@/lib/arte/i18n";
 
@@ -18,7 +18,7 @@ export default async function Datos({ params, searchParams }: { params: Promise<
   const sp = await searchParams;
   const t = tr(asLang((await params).lang));
   const ficha = sp.ficha && UUID.test(sp.ficha) ? sp.ficha : null;
-  const { data: node } = ficha && supabase ? await supabase.from("nodes").select("nombre").eq("id", ficha).overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES).maybeSingle() : { data: null };
+  const node = ficha ? (await loadFicha(ficha).catch(() => null))?.node : null;   // only the name above the form: an outage must not hide the removal form
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-10 md:py-16">
