@@ -1,0 +1,232 @@
+"use client";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { addCvItem, clearPrivate, saveAnswers, savePrivateField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
+import { GROUP_KINDS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
+import { useLang, useTr } from "./LangProvider";
+import { cvKinds } from "@/lib/arte/cv";
+import type { CvKind } from "@/lib/arte/types";
+
+export interface CvRow { id: string; title: string; org: string | null; year: string | null; until: string | null; checked: boolean }
+export interface WorkCard { id: string; title: string; year: string | null; technique: string | null; dimensions: string | null; description: string | null; thumb: string | null }
+export type FormSection = { title: string } & (
+  | { kind: "fields"; fields: ResolvedField[] }
+  | { kind: "cv"; groups: { key: CvGroup; label: string; columns: string[]; rows: CvRow[] }[] }
+  | { kind: "text"; index: number; prompts: string[]; max_words?: number; text: string }
+  | { kind: "works"; max: number; since?: string; outsideWindow: boolean; chosen: WorkCard[]; others: WorkCard[] }
+  | { kind: "links"; items: (LinkItem & { value: string })[] }
+);
+
+/** Run a save; resolves true when it stuck. `id` names what is saved, so a failure stays shown until that same thing saves. */
+type Save = (p: Promise<unknown>, id: string) => Promise<boolean>;
+const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+
+/** The call's format, section by section, filled from the artist's data; whatever they change saves as they go. */
+export function TemplateForm({ applicationId, sections }: { applicationId: string; sections: FormSection[] }) {
+  const t = useTr();
+  const [pending, setPending] = useState(0);
+  const [failed, setFailed] = useState<Set<string>>(new Set());
+  const [saved, setSaved] = useState(false);
+  const [version, setVersion] = useState(0);   // bumped after deleting private data: the fields remount with what is left
+  const save: Save = async (p, id) => {
+    setPending((n) => n + 1);
+    try {
+      await p;
+      setFailed((f) => { const n = new Set(f); n.delete(id); return n; });
+      setSaved(true);
+      return true;
+    } catch {
+      setFailed((f) => new Set(f).add(id));
+      return false;
+    } finally { setPending((n) => n - 1); }
+  };
+  const clear = async () => {
+    if (!window.confirm(t("¿Borrar tus datos privados (DNI, dirección, teléfonos, fecha de nacimiento…)? No se puede deshacer.", "Delete your private data (ID, address, phones, birth date…)? This can't be undone."))) return;
+    if (await save(clearPrivate(), "clear")) setVersion((v) => v + 1);
+  };
+  return (
+    <div className="space-y-4">
+      <p className="sticky top-2 z-10 text-right text-xs muted" aria-live="polite">{
+        failed.size ? <span className="text-[var(--warn)]">{t("Algo no se guardó: revisá lo marcado y probá de nuevo.", "Something didn't save: check what's marked and try again.")}</span>
+          : pending ? t("Guardando…", "Saving…") : saved ? t("Guardado", "Saved") : ""
+      }</p>
+      {sections.map((s, i) => (
+        <section key={s.kind === "fields" ? `${i}-${version}` : i} className="card p-5">
+          <h2 className="eyebrow">{s.title}</h2>
+          <div className="mt-3">
+            {s.kind === "fields" && <Fields fields={s.fields} save={save} failed={failed} />}
+            {s.kind === "cv" && <Cv applicationId={applicationId} groups={s.groups} save={save} />}
+            {s.kind === "text" && <TextPart applicationId={applicationId} s={s} save={save} />}
+            {s.kind === "works" && <Works applicationId={applicationId} s={s} save={save} />}
+            {s.kind === "links" && <Links applicationId={applicationId} items={s.items} save={save} failed={failed} />}
+          </div>
+        </section>
+      ))}
+      <button type="button" className="text-sm muted hover:text-[var(--warn)]" onClick={clear}>{t("Borrar mis datos privados (DNI, dirección, teléfonos…)", "Delete my private data (ID, address, phones…)")}</button>
+    </div>
+  );
+}
+
+function Fields({ fields, save, failed }: { fields: ResolvedField[]; save: Save; failed: Set<string> }) {
+  const t = useTr();
+  const [sources, setSources] = useState(Object.fromEntries(fields.map((f) => [f.key, f.source])));
+  const missing = fields.filter((f) => sources[f.key] === "missing" && !f.optional).length;
+  return (
+    <>
+      <p className="mb-2 text-xs muted">{missing ? t(`Faltan ${missing}. Lo que cargues acá queda guardado en privado para las próximas postulaciones: nunca se muestra ni se le pasa a la IA.`, `${missing} missing. What you enter here is kept private for later applications: never shown, never sent to the AI.`) : t("Completo. Podés corregir cualquier dato: queda guardado en privado.", "Complete. You can correct anything: it is kept private.")}</p>
+      <div className="grid gap-2">
+        {fields.map((f) => <FieldInput key={f.key} f={f} source={sources[f.key]} failed={failed.has(f.key)} save={save}
+          onSaved={(v) => setSources((x) => ({ ...x, [f.key]: v ? "private" : "missing" }))} />)}
+      </div>
+    </>
+  );
+}
+
+function FieldInput({ f, source, failed, save, onSaved }: { f: ResolvedField; source: string; failed: boolean; save: Save; onSaved: (v: string) => void }) {
+  const t = useTr();
+  const initial = f.key === "birth_date" ? f.value.split("/").reverse().join("-") : f.value;
+  const last = useRef(initial);   // the value last stored, so clearing or reverting a field saves too
+  const chip = failed ? t("no se guardó", "not saved") : source === "missing" ? (f.optional ? t("opcional", "optional") : t("falta", "missing"))
+    : source === "private" ? t("privado", "private") : source === "derived" ? t("calculado", "computed") : t("de tu perfil", "from your profile");
+  return (
+    <label className="grid items-center gap-1 text-sm sm:grid-cols-[1fr_1.2fr_auto] sm:gap-3">
+      <span>{f.label}</span>
+      {f.key === "age"
+        ? <span className="tabular-nums">{f.value || <span className="muted">{t("se calcula de tu fecha de nacimiento", "computed from your birth date")}</span>}</span>
+        : <input className="input" type={f.key === "birth_date" ? "date" : f.key === "email" ? "email" : f.key.includes("phone") || f.key === "mobile" ? "tel" : "text"}
+            defaultValue={initial} aria-invalid={failed || undefined}
+            onBlur={async (e) => {
+              const v = e.target.value.trim();
+              if (v === last.current) return;
+              if (await save(savePrivateField(f.key, v), f.key)) { last.current = v; onSaved(v); }
+            }} />}
+      <span className={`text-xs ${failed || (source === "missing" && !f.optional) ? "text-[var(--warn)]" : "muted"}`}>{chip}</span>
+    </label>
+  );
+}
+
+function Cv({ applicationId, groups, save }: { applicationId: string; groups: { key: CvGroup; label: string; columns: string[]; rows: CvRow[] }[]; save: Save }) {
+  const t = useTr(), lang = useLang();
+  const [rows, setRows] = useState(Object.fromEntries(groups.map((g) => [g.key, g.rows])));
+  const [adding, setAdding] = useState<CvGroup | null>(null);
+  const KIND_LABEL = Object.fromEntries(cvKinds(lang));
+  const current = useRef(rows);   // the latest rows, so a box ticked while an entry is being added isn't reverted
+  const persist = (g: CvGroup, change: (rows: CvRow[]) => CvRow[]) => {
+    const next = change(current.current[g]);
+    current.current = { ...current.current, [g]: next };
+    setRows(current.current);
+    void save(saveAnswers(applicationId, { cv: { [g]: next.filter((r) => r.checked).map((r) => r.id) } }), `cv-${g}`);
+  };
+  const add = async (g: CvGroup, form: HTMLFormElement) => {
+    const fd = new FormData(form), v = (k: string) => String(fd.get(k) || "").trim();
+    if (!v("title")) return;
+    let item: Awaited<ReturnType<typeof addCvItem>> | null = null;
+    const ok = await save(addCvItem({ kind: (v("kind") || GROUP_KINDS[g][0]) as CvKind, title: v("title"), org: v("org"), year: v("year"), until: v("until") }).then((c) => { item = c; }), `cv-add-${g}`);
+    if (!ok || !item) return;   // the form keeps what was typed
+    const c = item as Awaited<ReturnType<typeof addCvItem>>;
+    persist(g, (rows) => [{ id: c.id, title: c.title, org: c.org, year: c.year, until: c.until ?? null, checked: true }, ...rows]);
+    setAdding(null);
+  };
+  return (
+    <div className="space-y-4">
+      {groups.map((g) => (
+        <div key={g.key}>
+          <p className="text-sm font-medium">{g.label}{g.columns.length > 0 && <span className="font-normal muted"> · {g.columns.join(" / ")}</span>}</p>
+          {rows[g.key].length === 0 && <p className="text-sm muted">{t("Nada cargado todavía.", "Nothing yet.")}</p>}
+          <ul className="mt-1 space-y-1">
+            {rows[g.key].map((r) => (
+              <li key={r.id}><label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={r.checked} onChange={(e) => { const on = e.target.checked; persist(g.key, (rows) => rows.map((x) => (x.id === r.id ? { ...x, checked: on } : x))); }} />
+                <span>{[r.title, r.org, [r.year, r.until].filter(Boolean).join("–")].filter(Boolean).join(" · ")}</span>
+              </label></li>
+            ))}
+          </ul>
+          {adding === g.key ? (
+            <form onSubmit={(e) => { e.preventDefault(); void add(g.key, e.currentTarget); }} className="mt-2 grid gap-2 sm:grid-cols-[2fr_2fr_1fr_1fr_auto]">
+              {GROUP_KINDS[g.key].length > 1 && (
+                <select name="kind" className="input sm:col-span-5" aria-label={t("Tipo", "Kind")}>
+                  {GROUP_KINDS[g.key].map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+                </select>
+              )}
+              <input name="title" className="input" placeholder={t("Nombre / título", "Name / title")} required />
+              <input name="org" className="input" placeholder={t("Institución / espacio", "Institution / venue")} />
+              <input name="year" className="input" placeholder={t("Desde / año", "From / year")} />
+              <input name="until" className="input" placeholder={t("Hasta", "Until")} />
+              <button className="btn btn-ghost">{t("Agregar", "Add")}</button>
+            </form>
+          ) : <button type="button" className="mt-1 text-xs underline" onClick={() => setAdding(g.key)}>+ {t("agregar", "add")}</button>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TextPart({ applicationId, s, save }: { applicationId: string; s: Extract<FormSection, { kind: "text" }>; save: Save }) {
+  const t = useTr();
+  const [text, setText] = useState(s.text);
+  const last = useRef(s.text);
+  const n = words(text);
+  return (
+    <>
+      {s.prompts.length > 0 && <ul className="mb-2 list-disc pl-5 text-sm muted">{s.prompts.map((p) => <li key={p}>{p}</li>)}</ul>}
+      <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} onChange={(e) => setText(e.target.value)}
+        onBlur={async () => { const v = text; if (v !== last.current && await save(saveAnswers(applicationId, { texts: { [s.index]: v } }), `text-${s.index}`)) last.current = v; }} />
+      <p className={`mt-1 text-right text-xs tabular-nums ${s.max_words && n > s.max_words ? "text-[var(--warn)]" : "muted"}`}>{n}{s.max_words ? ` / ${s.max_words}` : ""} {t("palabras", "words")}</p>
+    </>
+  );
+}
+
+function Works({ applicationId, s, save }: { applicationId: string; s: Extract<FormSection, { kind: "works" }>; save: Save }) {
+  const t = useTr();
+  const [chosen, setChosen] = useState(s.chosen);
+  const persist = (next: WorkCard[]) => { setChosen(next); void save(saveAnswers(applicationId, { works: next.map((w) => w.id) }), "works"); };
+  const move = (i: number, d: number) => { const next = [...chosen]; [next[i], next[i + d]] = [next[i + d], next[i]]; persist(next); };
+  const others = [...s.chosen, ...s.others].filter((w, i, all) => !chosen.some((c) => c.id === w.id) && all.findIndex((x) => x.id === w.id) === i);
+  return (
+    <>
+      <p className="mb-2 text-xs muted">{chosen.length}/{s.max} {t("imágenes", "images")}{s.since ? ` · ${t("desde", "since")} ${s.since}` : ""}</p>
+      {s.outsideWindow && <p className="mb-2 text-sm text-[var(--warn)]">{t("No tenés obras cargadas dentro del período que pide la convocatoria: mostramos las más recientes.", "You have no works inside the period the call asks for: showing your most recent ones.")}</p>}
+      <ol className="space-y-2">
+        {chosen.map((w, i) => {
+          const gaps = [!w.year && t("año", "year"), !w.technique && t("técnica", "technique"), !w.dimensions && t("medidas", "dimensions")].filter(Boolean);
+          return (
+            <li key={w.id} className="flex items-start gap-3">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded bg-[var(--line)]">{w.thumb && <img src={w.thumb} alt={w.title} className="h-full w-full object-cover" />}</div>
+              <div className="min-w-0 flex-1 text-sm">
+                <p>{[w.title, w.year, w.technique, w.dimensions].filter(Boolean).join(" · ")}</p>
+                {gaps.length > 0 && <p className="text-xs text-[var(--warn)]">⚠ {t("faltan", "missing")}: {gaps.join(", ")} · <Link href="/arte/perfil/obras" className="underline">{t("completar en tus obras", "complete in your works")}</Link></p>}
+              </div>
+              <span className="flex shrink-0 gap-1 text-xs">
+                <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("Subir", "Move up")}>↑</button>
+                <button type="button" disabled={i === chosen.length - 1} onClick={() => move(i, 1)} aria-label={t("Bajar", "Move down")}>↓</button>
+                <button type="button" onClick={() => persist(chosen.filter((x) => x.id !== w.id))} aria-label={t("Quitar", "Remove")}>✕</button>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {chosen.length < s.max && others.length > 0 && (
+        <select className="input mt-3" value="" onChange={(e) => { const w = others.find((x) => x.id === e.target.value); if (w) persist([...chosen, w]); }}>
+          <option value="">+ {t("agregar una obra", "add a work")}</option>
+          {others.map((w) => <option key={w.id} value={w.id}>{[w.title, w.year].filter(Boolean).join(" · ")}</option>)}
+        </select>
+      )}
+    </>
+  );
+}
+
+function Links({ applicationId, items, save, failed }: { applicationId: string; items: (LinkItem & { value: string })[]; save: Save; failed: Set<string> }) {
+  return <div className="grid gap-2">{items.map((x) => <LinkInput key={x.label} applicationId={applicationId} x={x} save={save} failed={failed.has(`link-${x.label}`)} />)}</div>;
+}
+
+function LinkInput({ applicationId, x, save, failed }: { applicationId: string; x: LinkItem & { value: string }; save: Save; failed: boolean }) {
+  const t = useTr();
+  const last = useRef(x.value);
+  return (
+    <label className="grid gap-1 text-sm">
+      <span>{x.label}{x.max_minutes ? ` (${t("hasta", "up to")} ${x.max_minutes} min)` : ""}{x.optional ? <span className="muted"> · {t("opcional", "optional")}</span> : null}{failed ? <span className="text-[var(--warn)]"> · {t("no se guardó", "not saved")}</span> : null}</span>
+      <input className="input" type="url" placeholder="https://" defaultValue={x.value} aria-invalid={failed || undefined}
+        onBlur={async (e) => { const v = e.target.value.trim(); if (v !== last.current && await save(saveAnswers(applicationId, { links: { [x.label]: v } }), `link-${x.label}`)) last.current = v; }} />
+    </label>
+  );
+}
