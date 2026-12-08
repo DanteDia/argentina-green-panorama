@@ -55,7 +55,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
         rows: cvRows(studio.cv, g.key, answers.cv?.[g.key], groups).filter((r) => r.checked).map(({ item: c }) => [c.title, c.org !== c.title ? c.org : null, c.city, [c.year, c.until].filter(Boolean).join("–")].filter(Boolean).join(" · ")),
       })) };
       case "text": return { ...base, kind: "text", text: answers.texts?.[i] ?? "" };
-      case "works": return { ...base, kind: "works", works: works.map((w, j) => ({ src: images[j], caption: [w.title, w.year, w.technique, w.dimensions].filter(Boolean).join(", "), memo: clipMemo(w.description) })) };
+      case "works": return { ...base, kind: "works", works: works.map((w, j) => ({ src: images[j], caption: [w.title, w.year, w.technique, w.dimensions].filter(Boolean).join(", ") + (w.link ? `\n${w.link}` : ""), memo: clipMemo(w.description || w.concept || null) })) };
       case "links": return { ...base, kind: "links", rows: s.items.map((x) => [x.label, answers.links?.[x.label] ?? ""] as [string, string]).filter(([, v]) => v) };
     }
   });

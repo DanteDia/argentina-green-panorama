@@ -12,6 +12,8 @@ import type { CvKind, Lang, TextKind } from "@/lib/arte/types";
 
 const list = (v: FormDataEntryValue | null) => String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
 const txt = (v: FormDataEntryValue | null) => (String(v ?? "").trim() || null);
+// only http(s): the link is shown on the public portfolio
+const webLink = (v: FormDataEntryValue | null) => { const s = txt(v); if (!s) return null; const u = /^https?:\/\//i.test(s) ? s : `https://${s}`; try { return new URL(u).protocol.startsWith("http") ? u : null; } catch { return null; } };
 
 export async function saveProfile(form: FormData) {
   const { user, supabase } = await requireUser();
@@ -44,7 +46,7 @@ export async function upsertWork(form: FormData) {
   const images = ownPaths(list(form.get("images")), user.id);
   const row = {
     user_id: user.id, title: String(form.get("title") || "Sin título").trim(), year: txt(form.get("year")), technique: txt(form.get("technique")),
-    dimensions: txt(form.get("dimensions")), series: txt(form.get("series")), description: txt(form.get("description")),
+    dimensions: txt(form.get("dimensions")), series: txt(form.get("series")), description: txt(form.get("description")), concept: txt(form.get("concept")), link: webLink(form.get("link")),
     images, public: form.get("public") === "on",
   };
   const q = id ? supabase.from("arte_works").update(row).eq("id", id) : supabase.from("arte_works").insert({ ...row, sort: Date.now() % 1e9 });

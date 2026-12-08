@@ -51,7 +51,9 @@ export function WorkForm({ userId, work, previews, onDone }: { userId: string; w
         <input className="input" name="dimensions" placeholder={t("Medidas (ej. 100 x 80 cm)", "Size (e.g. 100 x 80 cm)")} defaultValue={work?.dimensions ?? ""} aria-label={t("Medidas", "Size")} />
         <input className="input md:col-span-2" name="series" placeholder={t("Serie (opcional)", "Series (optional)")} defaultValue={work?.series ?? ""} aria-label={t("Serie", "Series")} />
       </div>
-      <textarea className="input min-h-24" name="description" placeholder={t("Texto de la obra: qué es, cómo se hizo, qué pregunta.", "About the work: what it is, how it was made, what it asks.")} defaultValue={work?.description ?? ""} aria-label={t("Descripción", "Description")} />
+      <input className="input" type="url" name="link" placeholder={t("Link para experimentarla (3D, web, video) — opcional", "Link to experience it (3D, web, video) — optional")} defaultValue={work?.link ?? ""} aria-label={t("Link", "Link")} />
+      <textarea className="input min-h-24" name="concept" placeholder={t("Descripción conceptual: qué pregunta, de qué trata — opcional", "Conceptual description: what it asks, what it is about — optional")} defaultValue={work?.concept ?? ""} aria-label={t("Descripción conceptual", "Conceptual description")} />
+      <textarea className="input min-h-24" name="description" placeholder={t("Descripción técnica: qué es, cómo se hizo — opcional", "Technical description: what it is, how it was made — optional")} defaultValue={work?.description ?? ""} aria-label={t("Descripción", "Description")} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="public" defaultChecked={work?.public} /> {t("Mostrar en mi portfolio público", "Show on my public portfolio")}</label>
         <div className="flex gap-2">

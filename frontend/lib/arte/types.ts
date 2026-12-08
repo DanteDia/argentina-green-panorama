@@ -35,7 +35,9 @@ export interface ArteWork {
   technique: string | null;
   dimensions: string | null;
   series: string | null;
-  description: string | null;
+  description: string | null;   // technical: what it is and how it was made
+  concept?: string | null;       // conceptual: what it asks
+  link?: string | null;          // where it is experienced (3D, web, video)
   images: string[];
   sort: number;
   public: boolean;

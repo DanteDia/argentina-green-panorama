@@ -60,7 +60,9 @@ export default async function Portfolio({ params }: { params: Promise<{ slug: st
             <figure key={w.id}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {w.src && <img src={w.src} alt={w.title} className="w-full rounded-lg bg-[var(--paper-2)] object-cover" loading="lazy" />}
-              <figcaption className="mt-2 text-sm"><span className="display">{w.title}</span><span className="muted">{[w.year, w.technique, w.dimensions].filter(Boolean).map((x) => `, ${x}`).join("")}</span></figcaption>
+              <figcaption className="mt-2 text-sm"><span className="display">{w.title}</span><span className="muted">{[w.year, w.technique, w.dimensions].filter(Boolean).map((x) => `, ${x}`).join("")}</span>
+                {w.concept && <span className="mt-1 block text-[var(--ink-2)]">{w.concept}</span>}
+                {w.link && <a href={w.link} target="_blank" rel="noreferrer" className="mt-1 inline-block underline">{t("Experimentar la obra ↗", "Experience the work ↗")}</a>}</figcaption>
             </figure>
           ))}
         </section>
