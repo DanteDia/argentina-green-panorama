@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { cvRows, parseAnswers, parseTemplate, pickWorks, resolveFields, type AppTemplate, type Answers, type CvGroup } from "@/lib/arte/template";
@@ -47,7 +48,7 @@ export default async function Formato({ params }: { params: Promise<{ id: string
             </section>
           )}
           <div className="mt-6">{sections
-            ? <TemplateForm applicationId={id} sections={sections} />
+            ? <TemplateForm key={createHash("sha1").update(JSON.stringify(template)).digest("hex")} applicationId={id} sections={sections} />
             : <p className="card p-5 text-sm">{t("Completá tu perfil primero.", "Complete your profile first.")} <Link href="/arte/perfil" className="underline">{t("Ir al perfil →", "Go to profile →")}</Link></p>}</div>
           <details className="mt-6"><summary className="cursor-pointer text-sm muted">{t("Releer instructivo", "Read the instructions again")}</summary><div className="mt-3"><InstructionsUpload applicationId={id} again /></div></details>
         </>

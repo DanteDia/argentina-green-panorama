@@ -141,7 +141,7 @@ export function cvRows(cv: CvItem[], group: CvGroup, chosen?: string[], groups: 
 export function pickWorks(works: ArteWork[], sec: { max_images?: number; since_years?: number }, closesAt: string | null, chosen?: string[]): { works: ArteWork[]; outsideWindow: boolean } {
   const usable = works.filter((w) => w.images.length);
   const max = sec.max_images ?? 10;
-  if (chosen?.length) {
+  if (chosen) {   // [] is a choice too: the artist removed every work to pick from scratch
     const byId = new Map(usable.map((w) => [w.id, w]));
     return { works: chosen.map((id) => byId.get(id)).filter((w): w is ArteWork => !!w).slice(0, max), outsideWindow: false };
   }
