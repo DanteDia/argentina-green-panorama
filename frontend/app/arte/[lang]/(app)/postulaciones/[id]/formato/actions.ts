@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { readInstructions } from "@/lib/arte/instructions";
-import { fieldKey, parseAnswers, parseTemplate, type Answers } from "@/lib/arte/template";
+import { CV_GROUPS, GROUP_KINDS, fieldKey, parseAnswers, parseTemplate, type Answers, type CvGroup } from "@/lib/arte/template";
 import { savePrivate } from "@/lib/arte/private-data";
 import { CV_KINDS } from "@/lib/arte/cv";
 import type { CvItem, CvKind, Program } from "@/lib/arte/types";
@@ -82,6 +82,14 @@ export async function addCvItem(item: { kind: CvKind; title: string; org?: strin
     .select("*").single();
   if (error) throw new Error(error.message);
   return data as CvItem;
+}
+
+/** Move a CV entry to the group it belongs in: its kind changes in the artist's CV, so every later application reads it right. */
+export async function moveCvItem(id: string, group: CvGroup) {
+  if (!(CV_GROUPS as readonly string[]).includes(group)) throw new Error("Grupo inválido");
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("arte_cv_items").update({ kind: GROUP_KINDS[group][0] }).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 export type DraftResult = { ok: true; text: string } | { ok: false; error: "limit" | "ai" | "profile" };
