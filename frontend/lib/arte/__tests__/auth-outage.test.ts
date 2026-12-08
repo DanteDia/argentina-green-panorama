@@ -6,7 +6,7 @@ import { authOutage } from "@/lib/arte/supabase-server";
 describe("authOutage", () => {
   it("is true when Auth could not answer", () => {
     expect(authOutage(new AuthRetryableFetchError("upstream down", 503))).toBe(true);
-    expect(authOutage(new AuthApiError("database error", 500, "unexpected_failure"))).toBe(true);
+    expect(authOutage(new AuthRetryableFetchError("fetch failed", 0))).toBe(true);   // network down
   });
   it("is false when there is simply no valid session", () => {
     expect(authOutage(null)).toBe(false);

@@ -32,11 +32,11 @@ export function createAdminSupabase(): SupabaseClient {
   return createClient(URL, key, { auth: { persistSession: false } });
 }
 
-/** Signed-in user + their profile; redirects to the login page when there is no session. */
-// cache(): the layout and the page both ask in the same request; one check against Supabase Auth instead of two
 /** Auth could not answer (network, 5xx): the session may be fine. Missing or invalid sessions are 4xx. */
 export const authOutage = (e: AuthError | null) => !!e && (isAuthRetryableFetchError(e) || (e.status ?? 0) >= 500);
 
+/** Signed-in user + their profile; redirects to the login page when there is no session. */
+// cache(): the layout and the page both ask in the same request; one check against Supabase Auth instead of two
 export const requireUser = cache(async (): Promise<{ user: User; profile: ArteProfile | null; supabase: SupabaseClient }> => {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.auth.getUser();
