@@ -32,10 +32,14 @@ export function WorkForm({ userId, work, previews, onDone }: { userId: string; w
     <form action={(fd) => start(async () => { fd.set("images", images.join(",")); await upsertWork(fd); onDone?.(); })} className="card space-y-3 p-5">
       {work && <input type="hidden" name="id" value={work.id} />}
       <div className="flex flex-wrap gap-2">
-        {images.map((p) => (
+        {images.map((p, i) => (
           <div key={p} className="relative h-24 w-24 overflow-hidden rounded-lg bg-[var(--paper-2)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {(local[p] || previews?.[p]) && <img src={local[p] || previews?.[p]} alt="" className="h-full w-full object-cover" />}
+            {/* the first image is the cover everywhere (portfolio, cards, dossier) */}
+            {i === 0
+              ? images.length > 1 && <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[11px] text-white">{t("Portada", "Cover")}</span>
+              : <button type="button" onClick={() => setImages([p, ...images.filter((x) => x !== p)])} className="absolute inset-x-0 bottom-0 bg-black/40 py-0.5 text-center text-[11px] text-white hover:bg-black/70">{t("Usar de portada", "Make cover")}</button>}
             <button type="button" onClick={() => setImages(images.filter((x) => x !== p))} className="absolute right-1 top-1 rounded-full bg-black/60 px-1.5 text-xs text-white" aria-label={t("Quitar imagen", "Remove image")}>×</button>
           </div>
         ))}
