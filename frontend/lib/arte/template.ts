@@ -2,7 +2,7 @@
 // See docs/superpowers/specs/2026-12-08-application-templates-design.md
 import { todayAR } from "./dates";
 import { contactOf } from "./invite";
-import type { ArteProfile, CvKind } from "./types";
+import type { ArteProfile, ArteWork, CvItem, CvKind } from "./types";
 
 export const FIELD_KEYS = ["legal_name", "chosen_name", "age", "id_type", "id_number", "birth_date", "birth_country", "birth_province", "birth_city", "address", "city", "province", "postal_code", "phone", "mobile", "email", "nationality", "website", "instagram"] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
@@ -122,4 +122,48 @@ export function fileNameFor(pattern: string | undefined, legalName: string | und
   const up = (s: string) => s.toLocaleUpperCase("es");
   // a one-word name leaves a dangling separator ("PA - DANTE, "): trimmed
   return `${clean(pattern.replace("{LAST}", up(last || "")).replace("{FIRST}", up(first || "")).replace(/\.pdf$/i, "")).replace(/^[\s,;-]+|[\s,;-]+$/g, "")}.pdf`;
+}
+
+/** The first four-digit year in a free date ("c. 2025", "2023-2024"); null when there is none. */
+const yearOf = (s: string | null | undefined) => Number(s?.match(/(19|20)\d\d/)?.[0]) || null;
+const newestFirst = <T>(get: (x: T) => string | null | undefined, tie: (x: T) => number = () => 0) => (a: T, b: T) => (yearOf(get(b)) ?? 0) - (yearOf(get(a)) ?? 0) || tie(a) - tie(b);
+
+/** The CV items that answer a group, newest first; ticked are the artist's choice, or every confirmed one before they chose. */
+export function cvRows(cv: CvItem[], group: CvGroup, chosen?: string[], groups: CvGroup[] = [group]): { item: CvItem; checked: boolean }[] {
+  // a call that lists residencies with courses ("Cursos / Talleres / Clínicas / Residencias") gets them there
+  const kinds = group === "course" && !groups.includes("residency") ? [...GROUP_KINDS.course, "residency"] : GROUP_KINDS[group];
+  return cv.filter((c) => kinds.includes(c.kind)).sort(newestFirst((c) => c.year))
+    .map((item) => ({ item, checked: chosen ? chosen.includes(item.id) : item.confirmed }));
+}
+
+/** Works for a call's documentation: the artist's choice in their order, or the newest inside the call's window. With
+ *  nothing inside the window, the newest works anyway and `outsideWindow`, so the page can say so. */
+export function pickWorks(works: ArteWork[], sec: { max_images?: number; since_years?: number }, closesAt: string | null, chosen?: string[]): { works: ArteWork[]; outsideWindow: boolean } {
+  const usable = works.filter((w) => w.images.length);
+  const max = sec.max_images ?? 10;
+  if (chosen?.length) {
+    const byId = new Map(usable.map((w) => [w.id, w]));
+    return { works: chosen.map((id) => byId.get(id)).filter((w): w is ArteWork => !!w).slice(0, max), outsideWindow: false };
+  }
+  const sorted = [...usable].sort(newestFirst((w) => w.year, (w) => w.sort));
+  const from = sec.since_years ? Number((closesAt || new Date().toISOString()).slice(0, 4)) - sec.since_years : null;
+  const inside = from == null ? sorted : sorted.filter((w) => (yearOf(w.year) ?? 0) >= from);
+  return inside.length ? { works: inside.slice(0, max), outsideWindow: false } : { works: sorted.slice(0, max), outsideWindow: sorted.length > 0 };
+}
+
+/** What the artist chose and wrote for one application's template. `texts` is keyed by section index. */
+export interface Answers { texts?: Record<string, string>; cv?: Partial<Record<CvGroup, string[]>>; works?: string[]; links?: Record<string, string> }
+const strings = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : undefined);
+const stringMap = (x: unknown) => {
+  const o = obj(x);
+  return o ? Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => typeof e[1] === "string")) : undefined;
+};
+/** Stored answers read defensively: anything of the wrong shape is left out. */
+export function parseAnswers(raw: unknown): Answers {
+  const a = obj(raw) || {};
+  const cv = obj(a.cv);
+  return {
+    texts: stringMap(a.texts), links: stringMap(a.links), works: strings(a.works),
+    cv: cv ? Object.fromEntries(Object.entries(cv).filter(([k]) => (CV_GROUPS as readonly string[]).includes(k)).map(([k, v]) => [k, strings(v) ?? []])) : undefined,
+  };
 }

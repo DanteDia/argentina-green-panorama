@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/arte/supabase-server";
-import { parseTemplate } from "@/lib/arte/template";
+import { cvRows, parseAnswers, parseTemplate, pickWorks, resolveFields, type AppTemplate, type Answers, type CvGroup } from "@/lib/arte/template";
+import { loadStudio, signedUrls } from "@/lib/arte/data";
+import { loadPrivate } from "@/lib/arte/private-data";
+import { TemplateForm, type FormSection, type WorkCard } from "@/components/arte/TemplateForm";
+import type { ArteWork } from "@/lib/arte/types";
 import { InstructionsUpload } from "@/components/arte/InstructionsUpload";
 import { asLang, tr } from "@/lib/arte/i18n";
 
@@ -11,11 +15,18 @@ export const maxDuration = 60;
 export default async function Formato({ params }: { params: Promise<{ id: string; lang: string }> }) {
   const { id, lang: l } = await params;
   const t = tr(asLang(l));
-  const { supabase } = await requireUser();
-  const { data: app } = await supabase.from("arte_applications").select("id, template, arte_programs(name)").eq("id", id).maybeSingle();
+  const { user, supabase } = await requireUser();
+  const [{ data: app }, studio, priv] = await Promise.all([
+    supabase.from("arte_applications").select("id, template, answers, arte_programs(name, closes_at)").eq("id", id).maybeSingle(),
+    loadStudio(supabase, user.id),
+    loadPrivate(supabase, user.id),
+  ]);
   if (!app) notFound();
-  const program = app.arte_programs as unknown as { name: string };
+  const program = app.arte_programs as unknown as { name: string; closes_at: string | null };
   const template = parseTemplate(app.template);
+  const sections = template && studio.profile
+    ? await formSections(template, parseAnswers(app.answers), { ...studio, profile: studio.profile }, priv, user.email ?? null, program.closes_at, supabase)
+    : null;
 
   return (
     <div className="max-w-3xl">
@@ -35,23 +46,38 @@ export default async function Formato({ params }: { params: Promise<{ id: string
               </ul>
             </section>
           )}
-          <ol className="mt-6 space-y-3">
-            {template.sections.map((s, i) => (
-              <li key={i} className="card p-5">
-                <p className="eyebrow">{s.title}</p>
-                <p className="mt-1 text-sm muted">{
-                  s.kind === "fields" ? s.fields.map((f) => f.label).join(" · ")
-                  : s.kind === "cv" ? s.groups.map((g) => g.label).join(" · ")
-                  : s.kind === "text" ? s.prompts.join(" · ") + (s.max_words ? ` (${s.max_words} ${t("palabras", "words")})` : "")
-                  : s.kind === "works" ? [s.max_images && `${t("hasta", "up to")} ${s.max_images} ${t("imágenes", "images")}`, s.since_years && `${t("últimos", "last")} ${s.since_years} ${t("años", "years")}`, s.sheet && t("con ficha técnica", "with technical sheet"), s.note].filter(Boolean).join(" · ")
-                  : s.items.map((x) => x.label).join(" · ")
-                }</p>
-              </li>
-            ))}
-          </ol>
+          <div className="mt-6">{sections
+            ? <TemplateForm applicationId={id} sections={sections} />
+            : <p className="card p-5 text-sm">{t("Completá tu perfil primero.", "Complete your profile first.")} <Link href="/arte/perfil" className="underline">{t("Ir al perfil →", "Go to profile →")}</Link></p>}</div>
           <details className="mt-6"><summary className="cursor-pointer text-sm muted">{t("Releer instructivo", "Read the instructions again")}</summary><div className="mt-3"><InstructionsUpload applicationId={id} again /></div></details>
         </>
       )}
     </div>
   );
+}
+
+type Studio = Awaited<ReturnType<typeof loadStudio>>;
+
+/** Each template section with the artist's data already in it, as the form shows it. */
+async function formSections(template: AppTemplate, answers: Answers, studio: Studio & { profile: NonNullable<Studio["profile"]> }, priv: Record<string, string>,
+  authEmail: string | null, closesAt: string | null, supabase: Parameters<typeof signedUrls>[0]): Promise<FormSection[]> {
+  const groups = template.sections.flatMap((s) => (s.kind === "cv" ? s.groups.map((g) => g.key) : [])) as CvGroup[];
+  const worksSec = template.sections.find((s) => s.kind === "works");
+  const picked = worksSec?.kind === "works" ? pickWorks(studio.works, worksSec, closesAt, answers.works) : null;
+  const usable = studio.works.filter((w) => w.images.length);
+  const thumbs = await signedUrls(supabase, usable.map((w) => w.images[0]));
+  const card = (w: ArteWork): WorkCard => ({ id: w.id, title: w.title, year: w.year, technique: w.technique, dimensions: w.dimensions, description: w.description, thumb: thumbs[w.images[0]] ?? null });
+  return template.sections.map((s, index): FormSection => {
+    switch (s.kind) {
+      case "fields": return { kind: "fields", title: s.title, fields: resolveFields(s.fields, { profile: studio.profile, priv, authEmail, closesAt }) };
+      case "cv": return { kind: "cv", title: s.title, groups: s.groups.map((g) => ({ ...g, rows: cvRows(studio.cv, g.key, answers.cv?.[g.key], groups).map(({ item, checked }) => ({ id: item.id, title: item.title, org: item.org, year: item.year, until: item.until ?? null, checked })) })) };
+      case "text": return { kind: "text", title: s.title, index, prompts: s.prompts, max_words: s.max_words, text: answers.texts?.[index] ?? "" };
+      case "works": return {
+        kind: "works", title: s.title, max: s.max_images ?? 10, outsideWindow: picked!.outsideWindow,
+        since: s.since_years && closesAt ? String(Number(closesAt.slice(0, 4)) - s.since_years) : undefined,
+        chosen: picked!.works.map(card), others: usable.filter((w) => !picked!.works.includes(w)).map(card),
+      };
+      case "links": return { kind: "links", title: s.title, items: s.items.map((x) => ({ ...x, value: answers.links?.[x.label] ?? "" })) };
+    }
+  });
 }

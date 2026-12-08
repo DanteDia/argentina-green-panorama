@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fileNameFor, parseTemplate, resolveFields } from "../template";
-import type { ArteProfile } from "../types";
+import { cvRows, fileNameFor, parseAnswers, parseTemplate, pickWorks, resolveFields } from "../template";
+import type { ArteProfile, ArteWork, CvItem } from "../types";
 
 const f = (key: string, label = key) => ({ key, label });
 const UTDT = {
@@ -93,5 +93,47 @@ describe("fileNameFor", () => {
     expect(fileNameFor(p, undefined, "Dante Arola")).toBe("PA - AROLA, DANTE.pdf");
     expect(fileNameFor(undefined, "Arola, Dante", "Dante Arola")).toBe("Dante Arola.pdf");
     expect(fileNameFor(p, "Dante", "x")).toBe("PA - DANTE.pdf");
+  });
+});
+
+describe("cvRows", () => {
+  const item = (id: string, kind: string, year: string | null, confirmed = true) => ({ id, kind, year, confirmed, title: id }) as unknown as CvItem;
+  const cv = [item("p1", "prize", "2021"), item("g1", "grant", "2024"), item("s1", "solo", "2025"), item("p0", "prize", null, false)];
+  it("answers a group with every kind it covers, newest first, confirmed ones ticked", () => {
+    expect(cvRows(cv, "award").map((r) => [r.item.id, r.checked])).toEqual([["g1", true], ["p1", true], ["p0", false]]);
+  });
+  it("puts residencies with courses when the call has no residency group of its own", () => {
+    const withRes = [...cv, item("c1", "course", "2022"), item("r1", "residency", "2023")];
+    expect(cvRows(withRes, "course", undefined, ["course", "solo"]).map((r) => r.item.id)).toEqual(["r1", "c1"]);
+    expect(cvRows(withRes, "course", undefined, ["course", "residency"]).map((r) => r.item.id)).toEqual(["c1"]);
+  });
+  it("ticks only the chosen ones once the artist chose", () => {
+    expect(cvRows(cv, "award", ["p1"]).map((r) => [r.item.id, r.checked])).toEqual([["g1", false], ["p1", true], ["p0", false]]);
+  });
+});
+
+describe("pickWorks", () => {
+  const w = (id: string, year: string | null, images = ["a.jpg"], sort = 0) => ({ id, year, images, sort, title: id }) as unknown as ArteWork;
+  const works = [w("w2026", "2026"), w("w2023", "2023"), w("w2019", "2019"), w("noimg", "2025", []), w("w2024", "2024"), w("w2025", "c. 2025")];
+  it("keeps the works inside the window, newest first, up to the limit", () => {
+    const r = pickWorks(works, { max_images: 3, since_years: 3 }, "2026-12-08");
+    expect(r.works.map((x) => x.id)).toEqual(["w2026", "w2025", "w2024"]);
+    expect(r.outsideWindow).toBe(false);
+  });
+  it("follows the artist's choice and order", () => {
+    expect(pickWorks(works, { max_images: 10, since_years: 3 }, "2026-12-08", ["w2019", "w2026", "gone"]).works.map((x) => x.id)).toEqual(["w2019", "w2026"]);
+  });
+  it("falls back to the most recent works when none is inside the window", () => {
+    const r = pickWorks([w("old", "2010"), w("older", "2005"), w("undated", null)], { max_images: 10, since_years: 3 }, "2026-12-08");
+    expect(r.works.map((x) => x.id)).toEqual(["old", "older", "undated"]);
+    expect(r.outsideWindow).toBe(true);
+  });
+});
+
+describe("parseAnswers", () => {
+  it("keeps what has the right shape and drops the rest", () => {
+    expect(parseAnswers({ texts: { 2: "hola", 3: 5 }, cv: { solo: ["a", 1], hobbies: ["x"] }, works: ["w1", null], links: { Video: "https://v" } }))
+      .toEqual({ texts: { 2: "hola" }, cv: { solo: ["a"] }, works: ["w1"], links: { Video: "https://v" } });
+    expect(parseAnswers(null)).toEqual({ texts: undefined, cv: undefined, works: undefined, links: undefined });
   });
 });
