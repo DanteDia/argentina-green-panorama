@@ -39,8 +39,8 @@ export function WorkForm({ userId, work, previews, onDone }: { userId: string; w
             {/* the first image is the cover everywhere (portfolio, cards, dossier) */}
             {i === 0
               ? images.length > 1 && <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[11px] text-white">{t("Portada", "Cover")}</span>
-              : <button type="button" onClick={() => setImages([p, ...images.filter((x) => x !== p)])} className="absolute inset-x-0 bottom-0 bg-black/40 py-0.5 text-center text-[11px] text-white hover:bg-black/70">{t("Usar de portada", "Make cover")}</button>}
-            <button type="button" onClick={() => setImages(images.filter((x) => x !== p))} className="absolute right-1 top-1 rounded-full bg-black/60 px-1.5 text-xs text-white" aria-label={t("Quitar imagen", "Remove image")}>×</button>
+              : <button type="button" onClick={() => setImages((xs) => [p, ...xs.filter((x) => x !== p)])} aria-label={t(`Usar imagen ${i + 1} de portada`, `Make image ${i + 1} the cover`)} className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[11px] text-white hover:bg-black/80 focus-visible:bg-black/80 focus-visible:underline">{t("Usar de portada", "Make cover")}</button>}
+            <button type="button" onClick={() => setImages((xs) => xs.filter((x) => x !== p))} className="absolute right-1 top-1 rounded-full bg-black/60 px-1.5 text-xs text-white" aria-label={t("Quitar imagen", "Remove image")}>×</button>
           </div>
         ))}
         <button type="button" onClick={() => fileRef.current?.click()} className="flex h-24 w-24 items-center justify-center rounded-lg border border-dashed border-[var(--line)] text-sm muted">
