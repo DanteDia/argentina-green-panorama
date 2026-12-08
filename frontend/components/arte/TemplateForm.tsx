@@ -22,13 +22,15 @@ type Save = (p: Promise<unknown>, id: string) => Promise<boolean>;
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
 /** The call's format, section by section, filled from the artist's data; whatever they change saves as they go. */
-export function TemplateForm({ applicationId, sections }: { applicationId: string; sections: FormSection[] }) {
+export function TemplateForm({ applicationId, sections, maxMb, fileName }: { applicationId: string; sections: FormSection[]; maxMb?: number; fileName: string }) {
   const t = useTr();
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState(false);
   const [version, setVersion] = useState(0);   // bumped after deleting private data: the fields remount with what is left
+  const inFlight = useRef(new Set<Promise<unknown>>());   // the download waits for these: clicking it blurs the field being edited
   const save: Save = async (p, id) => {
+    inFlight.current.add(p);
     setPending((n) => n + 1);
     try {
       await p;
@@ -38,7 +40,7 @@ export function TemplateForm({ applicationId, sections }: { applicationId: strin
     } catch {
       setFailed((f) => new Set(f).add(id));
       return false;
-    } finally { setPending((n) => n - 1); }
+    } finally { inFlight.current.delete(p); setPending((n) => n - 1); }
   };
   const clear = async () => {
     if (!window.confirm(t("¿Borrar tus datos privados (DNI, dirección, teléfonos, fecha de nacimiento…)? No se puede deshacer.", "Delete your private data (ID, address, phones, birth date…)? This can't be undone."))) return;
@@ -62,6 +64,7 @@ export function TemplateForm({ applicationId, sections }: { applicationId: strin
           </div>
         </section>
       ))}
+      <DownloadPdf applicationId={applicationId} maxMb={maxMb} fileName={fileName} settle={async () => { while (inFlight.current.size) await Promise.allSettled([...inFlight.current]); }} unsaved={failed.size > 0} />
       <button type="button" className="text-sm muted hover:text-[var(--warn)]" onClick={clear}>{t("Borrar mis datos privados (DNI, dirección, teléfonos…)", "Delete my private data (ID, address, phones…)")}</button>
     </div>
   );
@@ -243,5 +246,46 @@ function LinkInput({ applicationId, x, save, failed }: { applicationId: string; 
       <input className="input" type="url" placeholder="https://" defaultValue={x.value} aria-invalid={failed || undefined}
         onBlur={async (e) => { const v = e.target.value.trim(); if (v !== last.current && await save(saveAnswers(applicationId, { links: { [x.label]: v } }), `link-${x.label}`)) last.current = v; }} />
     </label>
+  );
+}
+
+/** Builds the PDF on the server once pending saves land, downloads it with the call's file name, and says what may be off. */
+function DownloadPdf({ applicationId, maxMb, fileName, settle, unsaved }: { applicationId: string; maxMb?: number; fileName: string; settle: () => Promise<unknown>; unsaved: boolean }) {
+  const t = useTr();
+  const [busy, start] = useTransition();
+  const [info, setInfo] = useState<{ name: string; mb: number; fields: number; texts: number; images: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const get = () => start(async () => {
+    setFailed(false);
+    try {
+      await settle();
+      const r = await fetch(`/api/arte/formato/${applicationId}`, { cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      const blob = await r.blob();
+      const n = (h: string) => Number(r.headers.get(h) || 0);
+      const name = decodeURIComponent(r.headers.get("x-formato-file-name") || fileName);
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      setInfo({ name, mb: blob.size / 1e6, fields: n("x-formato-missing-fields"), texts: n("x-formato-empty-texts"), images: n("x-formato-missing-images") });
+    } catch { setFailed(true); }
+  });
+  // calls count MB in decimal bytes and some check strictly: stay a little under
+  const over = info && maxMb ? info.mb > maxMb * 0.98 : false;
+  const gaps = info ? [
+    info.fields ? t(`${info.fields} datos obligatorios vacíos`, `${info.fields} required fields blank`) : "",
+    info.texts ? t(`${info.texts} texto(s) sin escribir`, `${info.texts} text(s) not written`) : "",
+    info.images ? t(`${info.images} obra(s) sin imagen: el archivo no se pudo leer o no entra en el peso; probá con menos obras o revisá la imagen`, `${info.images} work(s) without image: the file couldn't be read or doesn't fit the size; try fewer works or check the image`) : "",
+    unsaved ? t("algo de lo que cambiaste no se guardó y no está en el PDF", "something you changed didn't save and isn't in the PDF") : "",
+  ].filter(Boolean) : [];
+  return (
+    <section className="card p-5">
+      <button type="button" className="btn btn-primary" disabled={busy} aria-busy={busy} onClick={get}>{busy ? t("Armando el PDF…", "Building the PDF…") : `${t("Descargar PDF", "Download PDF")} · ${fileName}`}</button>
+      {info && <div role="status" className="mt-2 space-y-1 text-sm">
+        <p className={over ? "text-[var(--warn)]" : "muted"}>{info.name} · {info.mb.toFixed(1)} MB{maxMb ? (over ? t(` · supera o roza el máximo de ${maxMb} MB: sacá alguna imagen`, ` · at or over the ${maxMb} MB limit: remove an image`) : t(` · dentro del máximo de ${maxMb} MB`, ` · within the ${maxMb} MB limit`)) : ""}</p>
+        {gaps.length > 0 && <p className="text-[var(--warn)]">{t("Ojo: ", "Note: ")}{gaps.join(" · ")}.</p>}
+      </div>}
+      {failed && <p role="status" className="mt-2 text-sm text-[var(--warn)]">{t("No pudimos armar el PDF. Probá de nuevo.", "We couldn't build the PDF. Try again.")}</p>}
+    </section>
   );
 }

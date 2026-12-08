@@ -104,7 +104,7 @@ export async function draftText(applicationId: string, sectionIndex: number, cur
     profile: studio.profile, works: studio.works, cv: studio.cv, texts: studio.texts, program, section,
     jury: jury.map((p) => ({ name: p.name, context: p.context })), current: current?.slice(0, 10_000), note: note?.slice(0, 500),
   });
-  const text = await complete(prompt, { system, maxTokens: 1800 });
+  const text = await complete(prompt, { system, maxTokens: Math.min(6000, Math.max(1800, (section.max_words ?? 0) * 3)) });
   if (!text) return { ok: false, error: "ai" };
   await saveAnswers(applicationId, { texts: { [sectionIndex]: text } });
   return { ok: true, text };

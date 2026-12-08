@@ -27,7 +27,7 @@ export function buildTextPrompt(ctx: TextCtx): { system: string; prompt: string 
     "Usá solo los datos provistos: no inventes obras, muestras, premios, lecturas ni intenciones.",
     "No nombres al jurado ni le hables. Lo que cada jurado hace en otros lados solo te dice qué mira: usalo para elegir qué destacar de lo que el artista ya hace, nunca para adaptar su práctica.",
     limit,
-    "Devolvé solo el texto.",
+    "Devolvé solo el texto, en texto plano: sin markdown, sin títulos, sin asteriscos.",
   ].join("\n");
   const t = ctx.texts;
   const prompt = [
@@ -36,8 +36,8 @@ export function buildTextPrompt(ctx: TextCtx): { system: string; prompt: string 
     ctx.program.benefit ? `Qué ofrece: ${ctx.program.benefit}` : "",
     `Consignas del texto:\n${ctx.section.prompts.map((p) => `- ${p}`).join("\n")}`,
     `Artista: ${ctx.profile.name}${ctx.profile.base_city ? `, ${ctx.profile.base_city}` : ""}. Medios: ${ctx.profile.mediums.join(", ") || "—"}. Temas: ${ctx.profile.themes.join(", ") || "—"}.`,
-    `Statement:\n${t.statement?.es ?? t.statement?.en ?? "—"}`,
-    `Bio:\n${t.bio_long?.es ?? t.bio_short?.es ?? t.bio_long?.en ?? "—"}`,
+    `Statement:\n${t.statement?.es || t.statement?.en || "—"}`,
+    `Bio:\n${t.bio_long?.es || t.bio_short?.es || t.bio_long?.en || "—"}`,
     `Obras:\n${ctx.works.slice(0, 15).map((w) => `- ${w.title} (${[w.year, w.technique, w.series].filter(Boolean).join(", ") || "s/d"})${w.description ? `: ${clip(w.description, 300)}` : ""}`).join("\n") || "—"}`,
     `Trayectoria:\n${ctx.cv.filter((c) => c.confirmed).slice(0, 20).map((c) => `- ${[c.title, c.org, c.year].filter(Boolean).join(", ")}`).join("\n") || "—"}`,
     ctx.jury.length ? `Jurado de esta edición y qué hace en otros lados (para saber qué mira; no lo nombres):\n${ctx.jury.map((j) => `- ${j.name}: ${j.context.join("; ") || "sin datos"}`).join("\n")}` : "",

@@ -1,6 +1,6 @@
 import { contactOf } from "@/lib/arte/invite";
 import { NextResponse, type NextRequest } from "next/server";
-import sharp from "sharp";
+import { fitImage as fit } from "@/lib/arte/pdf/fit-image";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { createServerSupabase } from "@/lib/arte/supabase-server";
 import { loadStudio, signedUrls } from "@/lib/arte/data";
@@ -11,15 +11,6 @@ import { asLang, LANG_COOKIE } from "@/lib/arte/i18n";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-
-/** Fit one image under `budget` bytes: shrink side and quality until it fits (JPEG). */
-async function fit(buf: ArrayBuffer, budget: number): Promise<Buffer | null> {
-  for (const [side, q] of [[2000, 85], [1600, 80], [1300, 75], [1000, 70], [800, 62], [600, 55]] as const) {
-    const out = await sharp(Buffer.from(buf)).rotate().resize(side, side, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: q, mozjpeg: true }).toBuffer();
-    if (out.length <= budget) return out;
-  }
-  return null;
-}
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ applicationId: string }> }) {
   const { applicationId } = await params;
