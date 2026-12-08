@@ -1,4 +1,5 @@
 "use server";
+import { fixAccents } from "@/lib/arte/accents";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { loadStudio } from "@/lib/arte/data";
 import { draftLetter } from "@/lib/arte/dossier";
@@ -9,7 +10,7 @@ export interface DossierDraft { letter: string; bio: string; statement: string; 
 
 export async function saveDossier(applicationId: string, d: DossierDraft) {
   const { supabase } = await requireUser();
-  const { error } = await supabase.from("arte_applications").update({ dossier: d, updated_at: new Date().toISOString() }).eq("id", applicationId);
+  const { error } = await supabase.from("arte_applications").update({ dossier: { ...d, letter: fixAccents(d.letter), bio: fixAccents(d.bio), statement: fixAccents(d.statement) }, updated_at: new Date().toISOString() }).eq("id", applicationId);
   if (error) throw new Error(error.message);
 }
 

@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { fixAccents } from "../accents";
+
+describe("fixAccents", () => {
+  it("accents every word ending in -cion, keeping its case", () => {
+    expect(fixAccents("exposicion de Instalacion, ACCION")).toBe("exposición de Instalación, ACCIÓN");
+  });
+
+  it("leaves plurals alone, they carry no accent", () => {
+    expect(fixAccents("exposiciones colectivas")).toBe("exposiciones colectivas");
+  });
+
+  it("fixes unambiguous words from the list", () => {
+    expect(fixAccents("Lic. en Economia, tambien fotografia y ceramica")).toBe("Lic. en Economía, también fotografía y cerámica");
+  });
+
+  it("never touches words that are right both ways", () => {
+    const s = "esta obra, como el publico la practica";
+    expect(fixAccents(s)).toBe(s);
+  });
+
+  it("accents -sion only when the text is known to be Spanish", () => {
+    expect(fixAccents("vision y pasion")).toBe("vision y pasion");
+    expect(fixAccents("vision y pasion", "es")).toBe("visión y pasión");
+  });
+
+  it("leaves English text untouched", () => {
+    expect(fixAccents("a vision of the exposicion", "en")).toBe("a vision of the exposicion");
+  });
+
+  it("skips links, emails and handles", () => {
+    const s = "ver https://dantearola.com/exposicion o mail@exposicion.com o @mi_exposicion";
+    expect(fixAccents(s)).toBe(s);
+  });
+
+  it("passes null and empty through", () => {
+    expect(fixAccents(null)).toBe(null);
+    expect(fixAccents("")).toBe("");
+  });
+});

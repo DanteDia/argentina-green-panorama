@@ -1,4 +1,5 @@
 "use server";
+import { fixAccents } from "@/lib/arte/accents";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { underCap, type AiAnswer } from "@/lib/arte/ai-answer";
 import { revalidatePath } from "next/cache";
@@ -12,16 +13,18 @@ import type { CvKind, Lang, TextKind } from "@/lib/arte/types";
 
 const list = (v: FormDataEntryValue | null) => String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
 const txt = (v: FormDataEntryValue | null) => (String(v ?? "").trim() || null);
+/** Typed prose: trimmed, with the accents the artist skipped put back (lib/arte/accents.ts). Never for links, emails or handles. */
+const prose = (v: FormDataEntryValue | null) => fixAccents(txt(v));
 
 export async function saveProfile(form: FormData) {
   const { user, supabase } = await requireUser();
   const name = String(form.get("name") || "").trim();
   const row = {
     user_id: user.id, name, slug: slugify(name) || null,
-    birth_year: Number(form.get("birth_year")) || null, birth_place: txt(form.get("birth_place")), base_city: txt(form.get("base_city")),
+    birth_year: Number(form.get("birth_year")) || null, birth_place: prose(form.get("birth_place")), base_city: prose(form.get("base_city")),
     nationality: txt(form.get("nationality")) || "AR", residence: txt(form.get("residence")) || "AR",
     website: txt(form.get("website")), instagram: txt(form.get("instagram"))?.replace(/^@/, "") ?? null, email_public: txt(form.get("email_public")),
-    mediums: list(form.get("mediums")), themes: list(form.get("themes")),
+    mediums: list(form.get("mediums")).map((m) => fixAccents(m)), themes: list(form.get("themes")).map((m) => fixAccents(m)),
     career_stage: String(form.get("career_stage") || "emerging"), monthly_budget: Number(form.get("monthly_budget")) || 2,
     portfolio_public: form.get("portfolio_public") === "on", updated_at: new Date().toISOString(),
   };
@@ -33,7 +36,7 @@ export async function saveText(kind: Exclude<TextKind, "letter">, lang: Lang, bo
   const { user, supabase } = await requireUser();
   const { data: prev } = await supabase.from("arte_texts").select("version").eq("user_id", user.id).eq("kind", kind).eq("lang", lang)
     .is("application_id", null).order("version", { ascending: false }).limit(1).maybeSingle();
-  const { error } = await supabase.from("arte_texts").insert({ user_id: user.id, kind, lang, body: body.trim(), version: (prev?.version || 0) + 1 });
+  const { error } = await supabase.from("arte_texts").insert({ user_id: user.id, kind, lang, body: fixAccents(body.trim(), lang), version: (prev?.version || 0) + 1 });
   if (error) throw new Error(error.message);
   revalidatePath("/arte/[lang]/(app)/perfil", "page");
 }
@@ -44,8 +47,8 @@ export async function upsertWork(form: FormData) {
   const images = ownPaths(list(form.get("images")), user.id);
   const link = webLink(txt(form.get("link")));
   const row = {
-    user_id: user.id, title: String(form.get("title") || "Sin título").trim(), year: txt(form.get("year")), technique: txt(form.get("technique")),
-    dimensions: txt(form.get("dimensions")), series: txt(form.get("series")), description: txt(form.get("description")), concept: txt(form.get("concept")), link,
+    user_id: user.id, title: fixAccents(String(form.get("title") || "Sin título").trim()), year: txt(form.get("year")), technique: prose(form.get("technique")),
+    dimensions: prose(form.get("dimensions")), series: prose(form.get("series")), description: prose(form.get("description")), concept: prose(form.get("concept")), link,
     experiential: !!link && form.get("experiential") === "on", images, public: form.get("public") === "on",
   };
   const q = id ? supabase.from("arte_works").update(row).eq("id", id) : supabase.from("arte_works").insert({ ...row, sort: Date.now() % 1e9 });
@@ -71,8 +74,8 @@ export async function upsertCvItem(form: FormData) {
   const { user, supabase } = await requireUser();
   const id = txt(form.get("id"));
   const row = {
-    user_id: user.id, kind: String(form.get("kind")) as CvKind, title: String(form.get("title") || "").trim(), org: txt(form.get("org")),
-    city: txt(form.get("city")), country: txt(form.get("country")), year: txt(form.get("year")), until: txt(form.get("until")), link: txt(form.get("link")), confirmed: true,
+    user_id: user.id, kind: String(form.get("kind")) as CvKind, title: fixAccents(String(form.get("title") || "").trim()), org: prose(form.get("org")),
+    city: prose(form.get("city")), country: prose(form.get("country")), year: txt(form.get("year")), until: txt(form.get("until")), link: txt(form.get("link")), confirmed: true,
   };
   if (!row.title) return;
   const { error } = id ? await supabase.from("arte_cv_items").update(row).eq("id", id) : await supabase.from("arte_cv_items").insert(row);

@@ -1,4 +1,5 @@
 "use server";
+import { fixAccents } from "@/lib/arte/accents";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { readInstructions } from "@/lib/arte/instructions";
@@ -64,7 +65,7 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
   if (readError) throw new Error(readError.message);
   const now = parseAnswers(data.answers);
   const next: Answers = {
-    texts: { ...now.texts, ...parseAnswers(patch).texts }, links: { ...now.links, ...parseAnswers(patch).links },
+    texts: { ...now.texts, ...Object.fromEntries(Object.entries(parseAnswers(patch).texts ?? {}).map(([k, v]) => [k, fixAccents(v)])) }, links: { ...now.links, ...parseAnswers(patch).links },
     cv: { ...now.cv, ...parseAnswers(patch).cv }, works: parseAnswers(patch).works ?? now.works,
   };
   const { error } = await supabase.from("arte_applications").update({ answers: next, updated_at: new Date().toISOString() }).eq("id", applicationId);
@@ -74,11 +75,11 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
 /** Add a CV entry from the template page; it lands in the artist's CV for every later application. */
 export async function addCvItem(item: { kind: CvKind; title: string; org?: string; year?: string; until?: string }) {
   const { user, supabase } = await requireUser();
-  const title = item.title.trim().slice(0, 300);
+  const title = fixAccents(item.title.trim().slice(0, 300));
   if (!title || !CV_KINDS.some(([k]) => k === item.kind)) throw new Error("Entrada inválida");
   const clip = (s?: string) => s?.trim().slice(0, 200) || null;
   const { data, error } = await supabase.from("arte_cv_items")
-    .insert({ user_id: user.id, kind: item.kind, title, org: clip(item.org), year: clip(item.year), until: clip(item.until), source: "application", confirmed: true })
+    .insert({ user_id: user.id, kind: item.kind, title, org: fixAccents(clip(item.org)), year: clip(item.year), until: clip(item.until), source: "application", confirmed: true })
     .select("*").single();
   if (error) throw new Error(error.message);
   return data as CvItem;
