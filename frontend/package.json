@@ -16,6 +16,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.99.3",
     "@vercel/analytics": "^2.0.1",
+    "aws4fetch": "^1.0.20",
     "cobe": "^2.0.1",
     "d3-force-3d": "^3.0.6",
     "genlayer-js": "^0.23.0",
