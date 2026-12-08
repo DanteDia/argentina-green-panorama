@@ -4,10 +4,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { asLang, clusterName, tr } from "@/lib/arte/i18n";
 import { notFound } from "next/navigation";
-import { supabase } from "@/lib/supabase";
-import { contactLines, decodeEntities, PRIVATE_PEOPLE, PUBLIC_CATEGORIES, publicLink, linkNames, redactContacts, relationSections, shownEdges, SHOWN_TYPES, UUID } from "@/lib/arte/escena";
+import { loadFicha } from "@/lib/arte/ficha-data";
+import { contactLines, decodeEntities, PRIVATE_PEOPLE, publicLink, linkNames, redactContacts, relationSections, shownEdges, SHOWN_TYPES } from "@/lib/arte/escena";
 import { formatDay } from "@/lib/arte/dates";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { ClaimForm, ClaimFormView } from "./ClaimForm";
 
 type Diderot = { url: string; trayectoria?: string | null; visto?: string; obras?: { url: string; titulo: string; precio?: string | null; disponible?: boolean; fuente: string; credito?: string }[] };
@@ -23,17 +23,9 @@ const CITED = new Set(["perfil-investigado", "lectura-manual"]);
 export const revalidate = 86400;
 export const generateStaticParams = () => [];
 
-// one query per request even though metadata and the page both ask
-const load = cache(async (id: string) => {
-  if (!supabase || !UUID.test(id)) return null;
-  const { data } = await supabase.from("nodes").select("id, nombre, cluster, categoria, link, descripcion, contact_info, extra")
-    .eq("id", id).overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES).maybeSingle();
-  return data as Node | null;
-});
-
 export async function generateMetadata({ params }: { params: Promise<{ id: string; lang: string }> }): Promise<Metadata> {
   const { id, lang } = await params;
-  const n = await load(id);
+  const n = (await loadFicha(id))?.node as Node | undefined;
   const t = tr(asLang(lang));
   return n ? { title: t(`${decodeEntities(n.nombre)} en la escena del arte argentino · Escena`, `${decodeEntities(n.nombre)} in the Argentine art scene · Escena`), description: t(`${n.cluster ?? ""}: con quién trabaja, muestras y vínculos en el mapa de la escena.`, `${clusterName(n.cluster ?? "", asLang(lang))}: who they work with, shows and ties on the scene map.`) } : {};
 }
@@ -42,18 +34,12 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   const { id } = await params;
   const lang = asLang((await params).lang);
   const t = tr(lang);
-  const n = await load(id);
-  if (!n || !supabase) notFound();
-  const [{ data: edges }, { data: events }] = await Promise.all([
-    supabase.from("edges").select("source_id, target_id, relationship_type, confidence, description, source, discovery_method").or(`source_id.eq.${id},target_id.eq.${id}`).in("relationship_type", [...SHOWN_TYPES, "mencionado_con"]).limit(2000),
-    supabase.from("arte_events").select("id, title, starts_on, url").eq("venue_node_id", id).order("starts_on", { ascending: false }).limit(8),
-  ]);
-  const ids = [...new Set((edges || []).flatMap((e) => [e.source_id, e.target_id]))].filter((x) => x !== id);
+  const f = await loadFicha(id);
+  if (!f) notFound();
+  const n = f.node as Node, { edges, events } = f;
   const names = new Map<string, string>();
   const relEn = new Map<string, Record<string, string>>([[id, n.extra?.en?.rel ?? {}]]);
-  const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));   // a long id list overflows the URL
-  const pages = await Promise.all(chunks.map((c) => supabase!.from("nodes").select("id, nombre, rel:extra->en->rel").in("id", c).overlaps("industries", ["arte"]).in("categoria", PUBLIC_CATEGORIES)));
-  for (const { data } of pages) for (const r of data || []) { names.set(r.id, decodeEntities(r.nombre)); if (r.rel) relEn.set(r.id, r.rel as Record<string, string>); }
+  for (const v of f.vecinos) { names.set(v.id, decodeEntities(v.nombre)); if (v.rel) relEn.set(v.id, v.rel); }
   const sections = relationSections(id, shownEdges(edges || []), names, lang);
   // what each tie is ("Directora artística (2015)", the show's name) and the page it was read from
   const detail = new Map<string, { desc: string | null; src: string | null }>();
