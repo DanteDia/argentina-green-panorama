@@ -32,8 +32,9 @@ export function createAdminSupabase(): SupabaseClient {
   return createClient(URL, key, { auth: { persistSession: false } });
 }
 
-/** Auth could not answer (network, 5xx): the session may be fine. Missing or invalid sessions are 4xx. */
-export const authOutage = (e: AuthError | null) => !!e && (isAuthRetryableFetchError(e) || (e.status ?? 0) >= 500);
+/** Auth could not answer (network, 5xx, rate limit, non-JSON error page): the session may be fine. Missing or invalid sessions are other 4xx. */
+export const authOutage = (e: AuthError | null) =>
+  !!e && (isAuthRetryableFetchError(e) || e.name === "AuthUnknownError" || e.status === 429 || (e.status ?? 0) >= 500);
 
 /** Signed-in user + their profile; redirects to the login page when there is no session. */
 // cache(): the layout and the page both ask in the same request; one check against Supabase Auth instead of two
