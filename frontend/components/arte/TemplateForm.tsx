@@ -91,7 +91,8 @@ function FieldInput({ f, source, failed, save, onSaved }: { f: ResolvedField; so
   const initial = f.key === "birth_date" ? f.value.split("/").reverse().join("-") : f.value;
   const last = useRef(initial);   // the value last stored, so clearing or reverting a field saves too
   const chip = failed ? t("no se guardó", "not saved") : source === "missing" ? (f.optional ? t("opcional", "optional") : t("falta", "missing"))
-    : source === "private" ? t("privado", "private") : source === "derived" ? t("calculado", "computed") : t("de tu perfil", "from your profile");
+    : source === "private" ? t("privado", "private") : source === "derived" ? t("calculado", "computed")
+    : source === "guess" ? t("de tu perfil, confirmalo", "from your profile, confirm it") : t("de tu perfil", "from your profile");
   return (
     <label className="grid items-center gap-1 text-sm sm:grid-cols-[1fr_1.2fr_auto] sm:gap-3">
       <span>{f.label}</span>
@@ -101,10 +102,10 @@ function FieldInput({ f, source, failed, save, onSaved }: { f: ResolvedField; so
             defaultValue={initial} aria-invalid={failed || undefined}
             onBlur={async (e) => {
               const v = e.target.value.trim();
-              if (v === last.current) return;
+              if (v === last.current && source !== "guess") return;   // leaving a guessed value as is confirms it
               if (await save(savePrivateField(f.key, v), f.key)) { last.current = v; onSaved(v); }
             }} />}
-      <span className={`text-xs ${failed || (source === "missing" && !f.optional) ? "text-[var(--warn)]" : "muted"}`}>{chip}</span>
+      <span className={`text-xs ${failed || source === "guess" || (source === "missing" && !f.optional) ? "text-[var(--warn)]" : "muted"}`}>{chip}</span>
     </label>
   );
 }
@@ -136,9 +137,12 @@ function Cv({ applicationId, groups, save }: { applicationId: string; groups: { 
   const move = (id: string, from: CvGroup, to: CvGroup) => {
     const row = current.current[from].find((r) => r.id === id);
     if (!row || from === to) return;
-    persist(from, (rows) => rows.filter((r) => r.id !== id));
-    persist(to, (rows) => [{ ...row, checked: true }, ...rows]);
-    void save(moveCvItem(id, to), `cv-move-${id}`);
+    // the kind changes first: if that fails, the answers stay as they were and the line stays where it is
+    void save(moveCvItem(id, to), `cv-move-${id}`).then((ok) => {
+      if (!ok) return;
+      persist(from, (rows) => rows.filter((r) => r.id !== id));
+      persist(to, (rows) => [row, ...rows]);
+    });
   };
   return (
     <div className="space-y-4">
@@ -192,6 +196,11 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
   const [msg, setMsg] = useState("");
   const [writing, start] = useTransition();
   const last = useRef(s.text);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);   // saves a pause after typing too, so closing the tab mid-text loses at most two seconds
+  const store = async (v: string) => {
+    if (v === last.current) return;
+    if (await save(saveAnswers(applicationId, { texts: { [s.index]: v } }), `text-${s.index}`)) last.current = v;
+  };
   const n = words(text);
   const draft = () => start(async () => {
     setMsg("");
@@ -208,8 +217,8 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
       </div>
       {msg && <p className="mb-2 text-sm text-[var(--warn)]">{msg}</p>}
       <p className="mb-2 text-xs muted">{t("La IA parte de tu statement, tus obras, tu CV, el programa y lo que hace el jurado en otros lados. Es un borrador: el texto final es tuyo.", "The AI starts from your statement, works, CV, the program and what the jury does elsewhere. It's a draft: the final text is yours.")}</p>
-      <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} readOnly={writing} onChange={(e) => setText(e.target.value)}
-        onBlur={async () => { const v = text; if (v !== last.current && await save(saveAnswers(applicationId, { texts: { [s.index]: v } }), `text-${s.index}`)) last.current = v; }} />
+      <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} readOnly={writing} onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => void store(v), 2000); }}
+        onBlur={() => { clearTimeout(timer.current); void store(text); }} />
       <p className={`mt-1 text-right text-xs tabular-nums ${s.max_words && n > s.max_words ? "text-[var(--warn)]" : "muted"}`}>{n}{s.max_words ? ` / ${s.max_words}` : ""} {t("palabras", "words")}</p>
     </>
   );

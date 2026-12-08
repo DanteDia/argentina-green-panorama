@@ -79,7 +79,8 @@ export function parseTemplate(raw: unknown): AppTemplate | null {
   };
 }
 
-export type FieldSource = "profile" | "private" | "derived" | "missing";
+/** "guess": read from the public profile for an identity field (legal name, ID type, birth country): shown for the artist to confirm. */
+export type FieldSource = "profile" | "guess" | "private" | "derived" | "missing";
 export interface ResolvedField { key: string; label: string; value: string; source: FieldSource; optional: boolean }
 export interface FieldSources { profile: ArteProfile; priv: Record<string, string>; authEmail: string | null; closesAt: string | null }
 
@@ -87,10 +88,10 @@ const country = (iso: string | null) => {
   if (!iso) return undefined;
   try { return new Intl.DisplayNames(["es"], { type: "region" }).of(iso.toUpperCase()); } catch { return iso; }
 };
-/** "Rosario, Santa Fe, Argentina" → "Santa Fe"; "Buenos Aires, Argentina" or "Buenos Aires" → "Buenos Aires". */
+/** "Rosario, Santa Fe, Argentina" → "Santa Fe". A city alone names no province ("Buenos Aires" is CABA or the province): none. */
 const provinceOf = (place: string | null | undefined) => {
   const parts = (place || "").split(",").map((s) => s.trim()).filter(Boolean);
-  return parts.length >= 3 ? parts[parts.length - 2] : parts[0];
+  return parts.length >= 3 ? parts[parts.length - 2] : undefined;
 };
 const dmy = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join("/") : iso);
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -109,14 +110,17 @@ export function resolveFields(fields: TemplateField[], src: FieldSources): Resol
     email: p.email_public || src.authEmail, website: p.website, nationality: country(p.nationality),
     instagram: contactOf({ instagram: p.instagram }).instagram ? `@${contactOf({ instagram: p.instagram }).instagram}` : undefined,
     birth_city: p.birth_place, city: p.base_city,
-    // the obvious identity fields: the artist corrects them once and the private value wins from then on
-    legal_name: p.name, id_type: p.nationality?.toUpperCase() === "AR" ? "DNI" : undefined, birth_country: country(p.nationality),
     birth_province: provinceOf(p.birth_place), province: provinceOf(p.base_city),
+  };
+  // the obvious identity fields, read from the public profile; the artist confirms them once and the private value wins from then on
+  const guesses: Partial<Record<string, string | undefined>> = {
+    legal_name: p.name || undefined, id_type: p.nationality?.toUpperCase() === "AR" ? "DNI" : undefined, birth_country: country(p.nationality),
   };
   return fields.map(({ key, label, optional }) => {
     const out = (value: string | null | undefined, source: FieldSource): ResolvedField => ({ key, label, optional: !!optional, value: value || "", source: value ? source : "missing" });
     if (key === "age") return out(ageAt(priv.birth_date, src.closesAt || todayAR(new Date())), "derived");
     if (priv[key]) return out(key === "birth_date" ? dmy(priv[key]) : priv[key], "private");
+    if (guesses[key]) return out(guesses[key], "guess");
     return out(fromProfile[key], "profile");
   });
 }

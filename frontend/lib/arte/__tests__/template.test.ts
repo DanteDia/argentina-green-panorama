@@ -80,11 +80,12 @@ describe("resolveFields", () => {
   it("fills the obvious identity fields from the public profile, and private data still wins", () => {
     const keys = ["legal_name", "id_type", "birth_country", "birth_province", "province"];
     const r = by(resolveFields(keys.map((k) => f(k)), { ...src, priv: {}, profile: { ...profile, name: "Dante Arola", nationality: "AR", birth_place: "Buenos Aires, Argentina", base_city: "Buenos Aires" } }));
-    expect(r.legal_name).toMatchObject({ value: "Dante Arola", source: "profile" });
-    expect(r.id_type).toMatchObject({ value: "DNI", source: "profile" });
-    expect(r.birth_country).toMatchObject({ value: "Argentina", source: "profile" });
-    expect(r.birth_province).toMatchObject({ value: "Buenos Aires", source: "profile" });
-    expect(r.province).toMatchObject({ value: "Buenos Aires", source: "profile" });
+    expect(r.legal_name).toMatchObject({ value: "Dante Arola", source: "guess" });
+    expect(r.id_type).toMatchObject({ value: "DNI", source: "guess" });
+    expect(r.birth_country).toMatchObject({ value: "Argentina", source: "guess" });
+    // a city alone names no province: Buenos Aires is CABA or the province
+    expect(r.birth_province).toMatchObject({ source: "missing" });
+    expect(r.province).toMatchObject({ source: "missing" });
     expect(resolveFields([f("legal_name")], { ...src, priv: { legal_name: "Arola, Dante Ezequiel" } })[0]).toMatchObject({ value: "Arola, Dante Ezequiel", source: "private" });
   });
   it("reads the province from a three-part birth place, and guesses no ID type abroad", () => {
