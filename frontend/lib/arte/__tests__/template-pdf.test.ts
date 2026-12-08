@@ -17,4 +17,14 @@ describe("TemplateDocument", () => {
     // cover, CV, text, two works (the links share the last work's page)
     expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length).toBe(5);
   }, 20_000);
+
+  it("keeps a work with a long memo on one page, its heading with it, and skips empty sections", async () => {
+    const memo = "Una estación que escucha y responde. ".repeat(22);
+    const pdf = await renderToBuffer(TemplateDocument({ title: "x", author: "x", sections: [
+      { kind: "text", title: "2.ª página", new_page: true, text: "" },
+      { kind: "works", title: "Documentación", new_page: true, works: [{ src: null, caption: "SOS VOS, 2026", memo }] },
+      { kind: "links", title: "Material optativo", new_page: true, rows: [] },
+    ] }));
+    expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length).toBe(1);
+  }, 20_000);
 });

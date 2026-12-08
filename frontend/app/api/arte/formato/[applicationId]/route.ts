@@ -32,22 +32,27 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   // images share 90% of the call's size limit (or ~15 MB, still mailable, when it sets none); text weighs little
   const worksSec = template.sections.find((s) => s.kind === "works");
   const works = worksSec?.kind === "works" ? pickWorks(studio.works, worksSec, program.closes_at, answers.works).works : [];
-  const budget = Math.floor((template.max_mb ? template.max_mb * 0.9 : 15) * 1024 * 1024 / Math.max(1, works.length));
+  const budget = Math.floor((template.max_mb ? template.max_mb * 0.9 : 15) * 1e6 / Math.max(1, works.length));
   const urls = await signedUrls(supabase, works.map((w) => w.images[0]));
   const images = await Promise.all(works.map(async (w) => {
     try { const r = await fetch(urls[w.images[0]]); return r.ok ? await fitImage(await r.arrayBuffer(), budget) : null; } catch { return null; }   // left out, caption stays
   }));
 
+  const missingFields: Record<number, number> = {};
   const sections: PdfSection[] = template.sections.map((s, i): PdfSection => {
     const base = { title: s.title, new_page: s.new_page };
     switch (s.kind) {
-      case "fields": return { ...base, kind: "fields", rows: resolveFields(s.fields, { profile, priv, authEmail: auth.user!.email ?? null, closesAt: program.closes_at }).filter((f) => f.value || !f.optional).map((f) => [f.label, f.value]) };
+      case "fields": {
+        const fs = resolveFields(s.fields, { profile, priv, authEmail: auth.user!.email ?? null, closesAt: program.closes_at });
+        missingFields[i] = fs.filter((f) => !f.value && !f.optional).length;
+        return { ...base, kind: "fields", rows: fs.filter((f) => f.value || !f.optional).map((f) => [f.label, f.value]) };
+      }
       case "cv": return { ...base, kind: "cv", groups: s.groups.map((g) => ({
         label: g.label,
         rows: cvRows(studio.cv, g.key, answers.cv?.[g.key], groups).filter((r) => r.checked).map(({ item: c }) => [c.title, c.org !== c.title ? c.org : null, c.city, [c.year, c.until].filter(Boolean).join("–")].filter(Boolean).join(" · ")),
       })) };
       case "text": return { ...base, kind: "text", text: answers.texts?.[i] ?? "" };
-      case "works": return { ...base, kind: "works", works: works.map((w, j) => ({ src: images[j], caption: [w.title, w.year, w.technique, w.dimensions].filter(Boolean).join(", "), memo: w.description })) };
+      case "works": return { ...base, kind: "works", works: works.map((w, j) => ({ src: images[j], caption: [w.title, w.year, w.technique, w.dimensions].filter(Boolean).join(", "), memo: w.description && w.description.length > 600 ? `${w.description.slice(0, 597).trimEnd()}…` : w.description })) };
       case "links": return { ...base, kind: "links", rows: s.items.map((x) => [x.label, answers.links?.[x.label] ?? ""] as [string, string]).filter(([, v]) => v) };
     }
   });
@@ -59,8 +64,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       "content-type": "application/pdf",
       "content-disposition": `attachment; filename="postulacion.pdf"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
       "x-formato-bytes": String(pdf.length),
-      "x-formato-limit-bytes": template.max_mb ? String(template.max_mb * 1024 * 1024) : "",
+      "x-formato-limit-bytes": template.max_mb ? String(template.max_mb * 1e6) : "",
       "x-formato-file-name": encodeURIComponent(fileName),
+      "x-formato-missing-fields": String(sections.reduce((n, s, i) => n + (s.kind === "fields" ? missingFields[i] : 0), 0)),
+      "x-formato-empty-texts": String(sections.filter((s) => s.kind === "text" && !s.text.trim()).length),
+      "x-formato-missing-images": String(images.filter((x) => !x).length),
+      "cache-control": "private, no-store",
     },
   });
 }

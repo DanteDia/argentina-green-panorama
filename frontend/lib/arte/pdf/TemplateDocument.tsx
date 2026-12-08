@@ -21,7 +21,7 @@ const st = StyleSheet.create({
   memo: { fontSize: 9, marginTop: 4, color: MUTED },
 });
 // "Carátula", "1.ª página", "3.ª página en adelante" tell where a section goes, not what to print as its heading
-const isPlacement = (t: string) => /car[áa]tula|p[áa]gina|^page|cover/i.test(t);
+const isPlacement = (t: string) => /^(car[áa]tula|cover( page)?|portada)$|^(\d+\s*[.ºª°a]*\s*)?(p[áa]gina|page)\b/i.test(t.trim());
 
 function Body({ s }: { s: PdfSection }) {
   switch (s.kind) {
@@ -35,7 +35,7 @@ function Body({ s }: { s: PdfSection }) {
     case "text": return <View>{s.text.split(/\n{2,}/).filter((p) => p.trim()).map((p, i) => <Text key={i} style={st.para}>{p.trim()}</Text>)}</View>;
     case "works": return <View>{s.works.map((w, i) => (
       <View key={i} wrap={false}>
-        {w.src ? <Image src={w.src} style={{ objectFit: "contain", maxHeight: 560 }} /> : null}
+        {w.src ? <Image src={w.src} style={{ objectFit: "contain", maxHeight: 500 }} /> : null}
         <Text style={st.caption}>{w.caption}</Text>
         {w.memo ? <Text style={st.memo}>{w.memo}</Text> : null}
       </View>
@@ -48,7 +48,9 @@ export function TemplateDocument({ title, author, sections }: { title: string; a
   // one <Page> per run of sections: a section with new_page opens the next one; long content flows onto more pages
   const pages: PdfSection[][] = [];
   // and each work gets its own page (react-pdf's `break` did not split a run of works)
-  const flat = sections.flatMap((s): PdfSection[] => (s.kind === "works" && s.works.length > 1
+  // an empty text or links section would only leave a blank page; the download warns about the missing text
+  const shown = sections.filter((s) => !(s.kind === "links" && !s.rows.length) && !(s.kind === "text" && !s.text.trim()));
+  const flat = shown.flatMap((s): PdfSection[] => (s.kind === "works" && s.works.length > 1
     ? s.works.map((w, i) => ({ ...s, title: i ? "" : s.title, new_page: i ? true : s.new_page, works: [w] }))
     : [s]));
   for (const s of flat) {
@@ -59,7 +61,7 @@ export function TemplateDocument({ title, author, sections }: { title: string; a
       {pages.map((ss, i) => (
         <Page key={i} size="A4" style={st.page}>
           {ss.map((s, j) => (
-            <View key={j} style={{ marginBottom: 18 }}>
+            <View key={j} style={{ marginBottom: 18 }} wrap={s.kind !== "works"}>
               {s.title && !isPlacement(s.title) && <Text style={st.h2}>{s.title}</Text>}
               <Body s={s} />
             </View>

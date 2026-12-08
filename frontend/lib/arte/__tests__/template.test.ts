@@ -123,6 +123,9 @@ describe("pickWorks", () => {
   it("follows the artist's choice and order", () => {
     expect(pickWorks(works, { max_images: 10, since_years: 3 }, "2026-12-08", ["w2019", "w2026", "gone"]).works.map((x) => x.id)).toEqual(["w2019", "w2026"]);
   });
+  it("keeps an empty choice empty", () => {
+    expect(pickWorks(works, { max_images: 10, since_years: 3 }, "2026-12-08", []).works).toEqual([]);
+  });
   it("falls back to the most recent works when none is inside the window", () => {
     const r = pickWorks([w("old", "2010"), w("older", "2005"), w("undated", null)], { max_images: 10, since_years: 3 }, "2026-12-08");
     expect(r.works.map((x) => x.id)).toEqual(["old", "older", "undated"]);
