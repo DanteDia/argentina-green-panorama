@@ -3,7 +3,7 @@ import { fileNameFor, parseTemplate, resolveFields } from "../template";
 import type { ArteProfile } from "../types";
 
 const f = (key: string, label = key) => ({ key, label });
-export const UTDT = {
+const UTDT = {
   file_name: "PA - {LAST}, {FIRST}",
   max_mb: 10,
   notes: ["Cada imagen debe incluir su información técnica correspondiente."],
@@ -42,11 +42,11 @@ describe("parseTemplate", () => {
   it("drops unknown sections, fields and groups but keeps custom fields", () => {
     const t = parseTemplate({ notes: [], sections: [
       { kind: "dance", title: "x", new_page: false },
-      { kind: "fields", title: "Datos", new_page: true, fields: [f("legal_name"), f("shoe_size"), f("custom:cuit", "CUIT")] },
+      { kind: "fields", title: "Datos", new_page: true, fields: [f("legal_name"), f("shoe_size"), f("custom:CUIT (si aplica)", "CUIT"), f("custom:!!", "x")] },
       { kind: "cv", title: "CV", new_page: true, groups: [{ key: "hobbies", label: "x", columns: [] }, { key: "solo", label: "Individuales", columns: [] }] },
     ] });
     expect(t?.sections).toHaveLength(2);
-    expect(t?.sections[0]).toMatchObject({ kind: "fields", fields: [{ key: "legal_name" }, { key: "custom:cuit", label: "CUIT" }] });
+    expect(t?.sections[0]).toMatchObject({ kind: "fields", fields: [{ key: "legal_name" }, { key: "custom:cuit_si_aplica", label: "CUIT" }] });
     expect(t?.sections[1]).toMatchObject({ kind: "cv", groups: [{ key: "solo" }] });
   });
   it("is null when nothing usable is left", () => {
@@ -69,8 +69,13 @@ describe("resolveFields", () => {
     expect(r.nationality).toMatchObject({ value: "Argentina", source: "profile" });
     expect(r.city).toMatchObject({ value: "Buenos Aires", source: "profile" });
   });
-  it("leaves age missing without a birth date", () => {
+  it("leaves age missing without a usable birth date", () => {
     expect(resolveFields([f("age")], { ...src, priv: {} })[0]).toMatchObject({ value: "", source: "missing" });
+    expect(resolveFields([f("age")], { ...src, priv: { birth_date: "09/12/1991" } })[0]).toMatchObject({ source: "missing" });
+    expect(resolveFields([f("age")], { ...src, priv: { birth_date: "2030-01-01" } })[0]).toMatchObject({ source: "missing" });
+  });
+  it("never guesses the chosen name from the artistic name", () => {
+    expect(resolveFields([f("chosen_name")], { ...src, priv: { legal_name: "Arola, Dante" } })[0]).toMatchObject({ source: "missing" });
   });
   it("reads custom fields from the private store", () => {
     expect(resolveFields([f("custom:cuit", "CUIT")], { ...src, priv: { "custom:cuit": "20-1" } })[0]).toMatchObject({ value: "20-1", source: "private" });
@@ -87,5 +92,6 @@ describe("fileNameFor", () => {
   it("falls back to the profile name, and to the name alone without a pattern", () => {
     expect(fileNameFor(p, undefined, "Dante Arola")).toBe("PA - AROLA, DANTE.pdf");
     expect(fileNameFor(undefined, "Arola, Dante", "Dante Arola")).toBe("Dante Arola.pdf");
+    expect(fileNameFor(p, "Dante", "x")).toBe("PA - DANTE.pdf");
   });
 });
