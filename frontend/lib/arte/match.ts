@@ -19,6 +19,9 @@ export interface MatchContext {
 export interface Ranked { program: Program; score: number; reasons: string[]; effortDays: number; state: ProgramState; eligibilityNotes: string[] }
 
 // Weights (tunable): fit 40 (discipline 15, digital 10, themes 15) · strategic 50 (type for stage 15, tier 25, your scene 10) · timing 20 · stated cost up to +5 · capped at 100
+const OFF_DISCIPLINE = ", no de artes visuales";
+/** A call of another discipline (a novel prize for a painter): never promoted just because it closes soon. */
+export const fitsDiscipline = (r: Pick<Ranked, "reasons">) => !r.reasons.some((x) => x.endsWith(OFF_DISCIPLINE));
 const NO_VISUAL = /literatura|novela|poes[ií]a|m[uú]sica|danza|teatro|esc[eé]nic|dramaturg|coreograf|cine documental|guion/i;
 const DIGITAL = /digital|tecnolog|new media|nuevos medios|interactiv|c[oó]digo|software|algor|dato|data|\bia\b|inteligencia artificial|virtual|net\.?art|electr[oó]nic|bioarte|sonoro|instalaci/i;
 // Words that say nothing about a practice: every call and every bio has them, in Spanish or English
@@ -80,7 +83,7 @@ export function scoreProgram(ctx: MatchContext, prog: Program): { score: number;
 
   // fit · discipline
   if (prog.discipline && NO_VISUAL.test(prog.discipline) && !NO_VISUAL.test(p.mediums.join(" "))) {
-    reasons.push(`Es de ${prog.discipline.toLowerCase()}, no de artes visuales`);
+    reasons.push(`Es de ${prog.discipline.toLowerCase()}${OFF_DISCIPLINE}`);
   } else score += 15;
 
   // fit · digital
