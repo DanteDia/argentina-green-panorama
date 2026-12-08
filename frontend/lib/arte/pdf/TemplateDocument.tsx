@@ -37,7 +37,7 @@ function Body({ s }: { s: PdfSection }) {
       <View key={i} wrap={false}>
         {w.src ? <Image src={w.src} style={{ objectFit: "contain", maxHeight: 500 }} /> : null}
         <Text style={st.caption}>{w.caption}</Text>
-        {w.link ? <Text style={st.memo}>{w.experiential ? "Obra digital, se experimenta en: " : ""}<Link src={w.link}>{w.link}</Link></Text> : null}
+        {w.link ? <Text style={st.memo}>{w.experiential ? "Obra digital, se experimenta en: " : ""}<Link src={w.link} style={{ color: MUTED }}>{w.link}</Link></Text> : null}
         {w.memo ? <Text style={st.memo}>{w.memo}</Text> : null}
       </View>
     ))}</View>;

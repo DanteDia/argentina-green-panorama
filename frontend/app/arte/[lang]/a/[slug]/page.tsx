@@ -58,12 +58,12 @@ export default async function Portfolio({ params }: { params: Promise<{ slug: st
         <section className="mt-14 grid gap-8 md:grid-cols-2">
           {d.works.map((w) => (
             <figure key={w.id} className="relative">
-              {w.experiential && w.link && <span className="absolute left-2 top-2 z-10 rounded-full bg-[var(--ink)] px-3 py-1 text-xs text-[var(--paper)]">{t("Obra digital · se experimenta en el link", "Digital work · experienced at the link")}</span>}
+              {w.experiential && w.link && w.src && <span className="absolute left-2 top-2 z-10 rounded-full bg-[var(--ink)] px-3 py-1 text-xs text-[var(--paper)]">{t("Obra digital · se experimenta en el link", "Digital work · experienced at the link")}</span>}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {w.src && <img src={w.src} alt={w.title} className="w-full rounded-lg bg-[var(--paper-2)] object-cover" loading="lazy" />}
               <figcaption className="mt-2 text-sm"><span className="display">{w.title}</span><span className="muted">{[w.year, w.technique, w.dimensions].filter(Boolean).map((x) => `, ${x}`).join("")}</span>
                 {w.concept && <span className="mt-1 block whitespace-pre-line text-[var(--ink-2)]">{w.concept}</span>}
-                {w.link && <a href={w.link} target="_blank" rel="noreferrer" className={w.experiential ? "btn btn-primary mt-3 inline-block" : "mt-1 inline-block underline"}>{t("Experimentar la obra ↗", "Experience the work ↗")}</a>}</figcaption>
+                {w.link && <a href={w.link} target="_blank" rel="noreferrer" className={w.experiential ? "btn btn-primary mt-3 flex w-fit" : "mt-1 inline-block underline"}>{t("Experimentar la obra ↗", "Experience the work ↗")}</a>}</figcaption>
             </figure>
           ))}
         </section>
