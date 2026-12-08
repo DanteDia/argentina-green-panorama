@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { addCvItem, clearPrivate, saveAnswers, savePrivateField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
+import { useRef, useState, useTransition } from "react";
+import { addCvItem, clearPrivate, draftText, saveAnswers, savePrivateField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
 import { GROUP_KINDS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
 import { useLang, useTr } from "./LangProvider";
 import { cvKinds } from "@/lib/arte/cv";
@@ -164,12 +164,27 @@ function Cv({ applicationId, groups, save }: { applicationId: string; groups: { 
 function TextPart({ applicationId, s, save }: { applicationId: string; s: Extract<FormSection, { kind: "text" }>; save: Save }) {
   const t = useTr();
   const [text, setText] = useState(s.text);
+  const [note, setNote] = useState("");
+  const [msg, setMsg] = useState("");
+  const [writing, start] = useTransition();
   const last = useRef(s.text);
   const n = words(text);
+  const draft = () => start(async () => {
+    setMsg("");
+    const r = await draftText(applicationId, s.index, text || undefined, note || undefined).catch(() => ({ ok: false as const, error: "ai" as const }));
+    if (r.ok) { setText(r.text); last.current = r.text; setNote(""); return; }
+    setMsg(r.error === "limit" ? t("Llegaste al límite de ayudas de IA de hoy.", "You reached today's AI limit.") : t("No pudimos escribirlo ahora. Probá de nuevo en un momento.", "We couldn't write it now. Try again in a moment."));
+  });
   return (
     <>
       {s.prompts.length > 0 && <ul className="mb-2 list-disc pl-5 text-sm muted">{s.prompts.map((p) => <li key={p}>{p}</li>)}</ul>}
-      <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} onChange={(e) => setText(e.target.value)}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {text && <input className="input min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Indicación para otra versión: más corto, menos académico, hablá más del proceso…", "A note for another version: shorter, less academic, more about process…")} />}
+        <button type="button" className="btn btn-ghost" disabled={writing} aria-busy={writing} onClick={draft}>{writing ? t("Escribiendo…", "Writing…") : text ? t("Rehacer con IA", "Redo with AI") : t("Escribir un borrador con IA", "Write a draft with AI")}</button>
+      </div>
+      {msg && <p className="mb-2 text-sm text-[var(--warn)]">{msg}</p>}
+      <p className="mb-2 text-xs muted">{t("La IA parte de tu statement, tus obras, tu CV, el programa y lo que hace el jurado en otros lados. Es un borrador: el texto final es tuyo.", "The AI starts from your statement, works, CV, the program and what the jury does elsewhere. It's a draft: the final text is yours.")}</p>
+      <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} readOnly={writing} onChange={(e) => setText(e.target.value)}
         onBlur={async () => { const v = text; if (v !== last.current && await save(saveAnswers(applicationId, { texts: { [s.index]: v } }), `text-${s.index}`)) last.current = v; }} />
       <p className={`mt-1 text-right text-xs tabular-nums ${s.max_words && n > s.max_words ? "text-[var(--warn)]" : "muted"}`}>{n}{s.max_words ? ` / ${s.max_words}` : ""} {t("palabras", "words")}</p>
     </>

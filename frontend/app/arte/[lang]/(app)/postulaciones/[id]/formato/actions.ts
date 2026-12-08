@@ -5,7 +5,11 @@ import { readInstructions } from "@/lib/arte/instructions";
 import { fieldKey, parseAnswers, parseTemplate, type Answers } from "@/lib/arte/template";
 import { savePrivate } from "@/lib/arte/private-data";
 import { CV_KINDS } from "@/lib/arte/cv";
-import type { CvItem, CvKind } from "@/lib/arte/types";
+import type { CvItem, CvKind, Program } from "@/lib/arte/types";
+import { loadStudio } from "@/lib/arte/data";
+import { loadHistory } from "@/lib/arte/history-data";
+import { complete } from "@/lib/arte/llm";
+import { buildTextPrompt } from "@/lib/arte/template-text";
 
 const MAX_PDF = 4 * 1024 * 1024;
 const MAX_TEXT = 30_000;
@@ -78,4 +82,30 @@ export async function addCvItem(item: { kind: CvKind; title: string; org?: strin
     .select("*").single();
   if (error) throw new Error(error.message);
   return data as CvItem;
+}
+
+export type DraftResult = { ok: true; text: string } | { ok: false; error: "limit" | "ai" | "profile" };
+
+/** Draft (or redo, with the artist's note) a text section of the template, and keep it as the section's answer. */
+export async function draftText(applicationId: string, sectionIndex: number, current?: string, note?: string): Promise<DraftResult> {
+  const { user, supabase } = await requireUser();
+  const [{ data: app }, studio] = await Promise.all([
+    supabase.from("arte_applications").select("template, arte_programs(*)").eq("id", applicationId).single(),
+    loadStudio(supabase, user.id),
+  ]);
+  const section = parseTemplate(app?.template)?.sections[sectionIndex];
+  if (!app || !studio.profile || section?.kind !== "text") return { ok: false, error: "profile" };
+  const program = app.arte_programs as unknown as Program;
+  const { data: granted, error: capError } = await supabase.rpc("claim_arte_ai");
+  if (capError || granted !== true) return { ok: false, error: "limit" };
+  const history = await loadHistory(program.id, studio.profile).catch(() => null);
+  const jury = history?.editions.find((e) => e.year === history.latestJuryYear)?.jury ?? [];
+  const { system, prompt } = buildTextPrompt({
+    profile: studio.profile, works: studio.works, cv: studio.cv, texts: studio.texts, program, section,
+    jury: jury.map((p) => ({ name: p.name, context: p.context })), current: current?.slice(0, 10_000), note: note?.slice(0, 500),
+  });
+  const text = await complete(prompt, { system, maxTokens: 1800 });
+  if (!text) return { ok: false, error: "ai" };
+  await saveAnswers(applicationId, { texts: { [sectionIndex]: text } });
+  return { ok: true, text };
 }
