@@ -27,4 +27,13 @@ describe("TemplateDocument", () => {
     ] }));
     expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length).toBe(1);
   }, 20_000);
+
+  it("keeps the call's page break when the section that opened it is empty", async () => {
+    const pdf = await renderToBuffer(TemplateDocument({ title: "x", author: "x", sections: [
+      { kind: "fields", title: "Carátula", new_page: true, rows: [["Nombre", "x"]] },
+      { kind: "text", title: "2.ª página", new_page: true, text: "" },
+      { kind: "links", title: "Enlaces", new_page: false, rows: [["Video", "https://v"]] },
+    ] }));
+    expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length).toBe(2);
+  }, 20_000);
 });

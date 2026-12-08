@@ -8,6 +8,9 @@ import { fitImage } from "@/lib/arte/pdf/fit-image";
 import { TemplateDocument, type PdfSection } from "@/lib/arte/pdf/TemplateDocument";
 
 export const runtime = "nodejs";
+
+// one line under the image: a memo written as a list or verse would push the work past the page
+const clipMemo = (s: string | null) => { const t = (s ?? "").replace(/\s+/g, " ").trim(); return t.length > 600 ? `${t.slice(0, 597).trimEnd()}…` : t || null; };
 export const maxDuration = 60;
 
 /** The application as one PDF in the call's own format, named and sized as the call asks. */
@@ -52,7 +55,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
         rows: cvRows(studio.cv, g.key, answers.cv?.[g.key], groups).filter((r) => r.checked).map(({ item: c }) => [c.title, c.org !== c.title ? c.org : null, c.city, [c.year, c.until].filter(Boolean).join("–")].filter(Boolean).join(" · ")),
       })) };
       case "text": return { ...base, kind: "text", text: answers.texts?.[i] ?? "" };
-      case "works": return { ...base, kind: "works", works: works.map((w, j) => ({ src: images[j], caption: [w.title, w.year, w.technique, w.dimensions].filter(Boolean).join(", "), memo: w.description && w.description.length > 600 ? `${w.description.slice(0, 597).trimEnd()}…` : w.description })) };
+      case "works": return { ...base, kind: "works", works: works.map((w, j) => ({ src: images[j], caption: [w.title, w.year, w.technique, w.dimensions].filter(Boolean).join(", "), memo: clipMemo(w.description) })) };
       case "links": return { ...base, kind: "links", rows: s.items.map((x) => [x.label, answers.links?.[x.label] ?? ""] as [string, string]).filter(([, v]) => v) };
     }
   });

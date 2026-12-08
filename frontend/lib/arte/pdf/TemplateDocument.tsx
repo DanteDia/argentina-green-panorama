@@ -49,7 +49,14 @@ export function TemplateDocument({ title, author, sections }: { title: string; a
   const pages: PdfSection[][] = [];
   // and each work gets its own page (react-pdf's `break` did not split a run of works)
   // an empty text or links section would only leave a blank page; the download warns about the missing text
-  const shown = sections.filter((s) => !(s.kind === "links" && !s.rows.length) && !(s.kind === "text" && !s.text.trim()));
+  // a skipped section still opens a page for what follows it, so the call's page breaks hold
+  let carry = false;
+  const shown = sections.flatMap((s): PdfSection[] => {
+    if ((s.kind === "links" && !s.rows.length) || (s.kind === "text" && !s.text.trim()) || (s.kind === "works" && !s.works.length)) { carry ||= s.new_page; return []; }
+    const out = { ...s, new_page: s.new_page || carry };
+    carry = false;
+    return [out];
+  });
   const flat = shown.flatMap((s): PdfSection[] => (s.kind === "works" && s.works.length > 1
     ? s.works.map((w, i) => ({ ...s, title: i ? "" : s.title, new_page: i ? true : s.new_page, works: [w] }))
     : [s]));

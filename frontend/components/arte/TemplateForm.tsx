@@ -64,7 +64,7 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
           </div>
         </section>
       ))}
-      <DownloadPdf applicationId={applicationId} maxMb={maxMb} fileName={fileName} settle={() => Promise.allSettled([...inFlight.current])} />
+      <DownloadPdf applicationId={applicationId} maxMb={maxMb} fileName={fileName} settle={async () => { while (inFlight.current.size) await Promise.allSettled([...inFlight.current]); }} unsaved={failed.size > 0} />
       <button type="button" className="text-sm muted hover:text-[var(--warn)]" onClick={clear}>{t("Borrar mis datos privados (DNI, dirección, teléfonos…)", "Delete my private data (ID, address, phones…)")}</button>
     </div>
   );
@@ -250,7 +250,7 @@ function LinkInput({ applicationId, x, save, failed }: { applicationId: string; 
 }
 
 /** Builds the PDF on the server once pending saves land, downloads it with the call's file name, and says what may be off. */
-function DownloadPdf({ applicationId, maxMb, fileName, settle }: { applicationId: string; maxMb?: number; fileName: string; settle: () => Promise<unknown> }) {
+function DownloadPdf({ applicationId, maxMb, fileName, settle, unsaved }: { applicationId: string; maxMb?: number; fileName: string; settle: () => Promise<unknown>; unsaved: boolean }) {
   const t = useTr();
   const [busy, start] = useTransition();
   const [info, setInfo] = useState<{ name: string; mb: number; fields: number; texts: number; images: number } | null>(null);
@@ -275,7 +275,8 @@ function DownloadPdf({ applicationId, maxMb, fileName, settle }: { applicationId
   const gaps = info ? [
     info.fields ? t(`${info.fields} datos obligatorios vacíos`, `${info.fields} required fields blank`) : "",
     info.texts ? t(`${info.texts} texto(s) sin escribir`, `${info.texts} text(s) not written`) : "",
-    info.images ? t(`${info.images} obra(s) sin imagen: no pudimos leer el archivo, revisalo en tus obras`, `${info.images} work(s) without image: we couldn't read the file, check it in your works`) : "",
+    info.images ? t(`${info.images} obra(s) sin imagen: el archivo no se pudo leer o no entra en el peso; probá con menos obras o revisá la imagen`, `${info.images} work(s) without image: the file couldn't be read or doesn't fit the size; try fewer works or check the image`) : "",
+    unsaved ? t("algo de lo que cambiaste no se guardó y no está en el PDF", "something you changed didn't save and isn't in the PDF") : "",
   ].filter(Boolean) : [];
   return (
     <section className="card p-5">
