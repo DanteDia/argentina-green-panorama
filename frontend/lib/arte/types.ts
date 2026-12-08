@@ -1,7 +1,7 @@
 // Domain types for the Arte career tool. Mirrors supabase/migrations/*_arte.sql.
 
 export type CareerStage = "emerging" | "mid" | "established";
-export type CvKind = "education" | "solo" | "group" | "prize" | "grant" | "residency" | "collection" | "press";
+export type CvKind = "education" | "postgrad" | "course" | "solo" | "group" | "prize" | "grant" | "residency" | "collection" | "press" | "project";
 export type AppStatus = "idea" | "preparing" | "sent" | "selected" | "rejected" | "withdrawn";
 export type TextKind = "bio_short" | "bio_long" | "statement" | "letter";
 export type Lang = "es" | "en";
@@ -51,6 +51,8 @@ export interface CvItem {
   city: string | null;
   country: string | null;
   year: string | null;
+  /** end year of a period (studies, a course); `year` is its start */
+  until?: string | null;
   link: string | null;
   source: "manual" | "import" | "graph" | "application";
   confirmed: boolean;
