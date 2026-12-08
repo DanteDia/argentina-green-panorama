@@ -52,6 +52,7 @@ export function WorkForm({ userId, work, previews, onDone }: { userId: string; w
         <input className="input md:col-span-2" name="series" placeholder={t("Serie (opcional)", "Series (optional)")} defaultValue={work?.series ?? ""} aria-label={t("Serie", "Series")} />
       </div>
       <input className="input" type="text" inputMode="url" name="link" placeholder={t("Link para experimentarla (3D, web, video) — opcional", "Link to experience it (3D, web, video) — optional")} defaultValue={work?.link ?? ""} aria-label={t("Link", "Link")} />
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="experiential" defaultChecked={work?.experiential} /> {t("La obra se experimenta en el link (digital, video, 3D, web)", "The work is experienced at the link (digital, video, 3D, web)")}</label>
       <textarea className="input min-h-24" name="concept" placeholder={t("Descripción conceptual: qué pregunta, de qué trata — opcional, se ve en tu portfolio público", "Conceptual description: what it asks, what it is about — optional, shown on your public portfolio")} defaultValue={work?.concept ?? ""} aria-label={t("Descripción conceptual", "Conceptual description")} />
       <textarea className="input min-h-24" name="description" placeholder={t("Descripción técnica: qué es, cómo se hizo — opcional", "Technical description: what it is, how it was made — optional")} defaultValue={work?.description ?? ""} aria-label={t("Descripción", "Description")} />
       <div className="flex flex-wrap items-center justify-between gap-3">

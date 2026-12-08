@@ -38,6 +38,7 @@ export interface ArteWork {
   description: string | null;   // technical: what it is and how it was made
   concept?: string | null;       // conceptual: what it asks
   link?: string | null;          // where it is experienced (3D, web, video)
+  experiential?: boolean;        // the real work is at the link; the photo is only a reference
   images: string[];
   sort: number;
   public: boolean;
