@@ -30,6 +30,14 @@ describe("GET /api/graph, public art map", () => {
     expect(body.nodes).toHaveLength(2);
   });
 
+  it("asks the database when R2 fails", async () => {
+    readR2.mockRejectedValue(new Error("R2 ficha: 503"));
+    rpc.mockResolvedValue({ data: graph, error: null });
+    const res = await ask(`slim=1&industries=arte&max=4000&types=${TYPES.join(",")}`);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect((await res.json()).nodes).toHaveLength(2);
+  });
+
   it("never reads R2 for other maps", async () => {
     rpc.mockResolvedValue({ data: { nodes: [], edges: [] }, error: null });
     await ask("industries=green");

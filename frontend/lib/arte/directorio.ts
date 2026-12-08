@@ -35,7 +35,7 @@ function publishedIndex() {
 }
 
 export async function loadRows(tipo: string | null, q: string): Promise<Row[]> {
-  const index = await publishedIndex();
+  const index = await publishedIndex().catch((e) => { console.error("[arte/directorio] R2", e); return null; });   // R2 down: the database, as the map does
   if (index) return filterRows(index, tipo, q);
   // R2 not configured here (previews, local) or the index not published yet
   if (!supabase) return [];

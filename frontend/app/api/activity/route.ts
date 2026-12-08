@@ -25,15 +25,17 @@ export async function GET(request: NextRequest) {
 
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(); // last 7 days
   const entries: ActivityEntry[] = [];
+  let failed = false;   // a feed missing a part is not cached
 
   try {
     // 1. New nodes added recently
-    const { data: newNodes } = await scoped(supabase
+    const { data: newNodes, error: newNodesError } = await scoped(supabase
       .from("nodes")
       .select("nombre, cluster, source, created_at"))
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(15);
+    if (newNodesError) failed = true;
 
     if (newNodes) {
       for (const n of newNodes) {
@@ -48,7 +50,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 2. Recently verified nodes
-    const { data: verifiedNodes } = await scoped(supabase
+    const { data: verifiedNodes, error: verifiedNodesError } = await scoped(supabase
       .from("nodes")
       .select("nombre, cluster, verification_date, verification_status"))
       .eq("verified", true)
@@ -56,6 +58,7 @@ export async function GET(request: NextRequest) {
       .gte("verification_date", since)
       .order("verification_date", { ascending: false })
       .limit(10);
+    if (verifiedNodesError) failed = true;
 
     if (verifiedNodes) {
       for (const n of verifiedNodes) {
@@ -69,13 +72,14 @@ export async function GET(request: NextRequest) {
     }
 
     // 3. Recently failed/grey nodes
-    const { data: failedNodes } = await scoped(supabase
+    const { data: failedNodes, error: failedNodesError } = await scoped(supabase
       .from("nodes")
       .select("nombre, cluster, verification_status, updated_at"))
       .in("verification_status", ["failed", "grey"])
       .gte("updated_at", since)
       .order("updated_at", { ascending: false })
       .limit(5);
+    if (failedNodesError) failed = true;
 
     if (failedNodes) {
       for (const n of failedNodes) {
@@ -89,7 +93,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 4. New edges added recently
-    const { data: newEdges } = await supabase
+    const { data: newEdges, error: newEdgesError } = await supabase
       .from("edges")
       .select("source_id, target_id, relationship_type, source, created_at")
       .gte("created_at", since)
@@ -99,14 +103,16 @@ export async function GET(request: NextRequest) {
     if (newEdges && newEdges.length > 0) {
       // Resolve node IDs to names
       const nodeIds = new Set<string>();
+    if (newEdgesError) failed = true;
       for (const e of newEdges) {
         nodeIds.add(e.source_id);
         nodeIds.add(e.target_id);
       }
-      const { data: nodeNames } = await scoped(supabase
+      const { data: nodeNames, error: nodeNamesError } = await scoped(supabase
         .from("nodes")
         .select("id, nombre"))
         .in("id", Array.from(nodeIds));
+      if (nodeNamesError) failed = true;
 
       const idToName: Record<string, string> = {};
       if (nodeNames) {
@@ -127,12 +133,12 @@ export async function GET(request: NextRequest) {
       }
     }
   } catch {
-    // Return whatever we have
+    failed = true;   // return whatever we have, uncached
   }
 
   // Sort all entries by time descending and limit to 20
   entries.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
 
   // every open map polls this each minute: one database pass per minute per URL, not per visitor
-  return NextResponse.json(entries.slice(0, 20), { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=600" } });
+  return NextResponse.json(entries.slice(0, 20), failed ? undefined : { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=600" } });
 }

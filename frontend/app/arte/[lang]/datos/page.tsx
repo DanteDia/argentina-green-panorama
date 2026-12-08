@@ -18,7 +18,7 @@ export default async function Datos({ params, searchParams }: { params: Promise<
   const sp = await searchParams;
   const t = tr(asLang((await params).lang));
   const ficha = sp.ficha && UUID.test(sp.ficha) ? sp.ficha : null;
-  const node = ficha ? (await loadFicha(ficha))?.node : null;   // the published profile, like /arte/escena/<id>
+  const node = ficha ? (await loadFicha(ficha).catch(() => null))?.node : null;   // only the name above the form: an outage must not hide the removal form
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-10 md:py-16">

@@ -8,10 +8,10 @@ export async function GET() {
   if (supabase) {
     try {
       // the totals are exact counts: a plain select is capped at 1,000 rows, which made the landing say "1000+" for 6,600 actors
-      const { data: nodes } = await supabase.from("nodes").select("cluster, verified").limit(2000);
-      const { count: nodeCount } = await supabase.from("nodes").select("*", { count: "exact", head: true });
-      const { count: verifiedTotal } = await supabase.from("nodes").select("*", { count: "exact", head: true }).eq("verified", true);
-      const { count: edgeCount } = await supabase.from("edges").select("*", { count: "exact", head: true });
+      const { data: nodes, error: e1 } = await supabase.from("nodes").select("cluster, verified").limit(2000);
+      const { count: nodeCount, error: e2 } = await supabase.from("nodes").select("*", { count: "exact", head: true });
+      const { count: verifiedTotal, error: e3 } = await supabase.from("nodes").select("*", { count: "exact", head: true }).eq("verified", true);
+      const { count: edgeCount, error: e4 } = await supabase.from("edges").select("*", { count: "exact", head: true });
 
       if (nodes) {
         const clusterCounts: Record<string, number> = {};
@@ -26,7 +26,7 @@ export async function GET() {
           total_edges: edgeCount || 0,
           verified_nodes: verifiedTotal ?? verifiedCount,
           cluster_counts: clusterCounts,
-        }, { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } });   // counts on every landing view were 4 full-table queries
+        }, e1 || e2 || e3 || e4 ? undefined : { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } });   // counts on every landing view were 4 full-table queries; a failed count is not cached
       }
     } catch {
       // Fall through
