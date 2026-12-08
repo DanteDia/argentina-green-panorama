@@ -13,6 +13,7 @@ import { ProgramHistory } from "@/components/arte/ProgramHistory";
 import type { Program, Requirements } from "@/lib/arte/types";
 import { asLang, tr, type Lang } from "@/lib/arte/i18n";
 import { say } from "@/lib/arte/en";
+import { PendingButton } from "@/components/arte/PendingButton";
 
 const REQ = (lang: Lang): [keyof Requirements, (v: never) => string][] => {
   const t = tr(lang);
@@ -90,7 +91,7 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
         {ya ? <Link href="/arte/postulaciones" className="btn btn-ghost">{t("Ya estás postulando · ver", "Already applying · view")}</Link> : (
-          <form action={createApplication.bind(null, p.id)}><button className="btn btn-primary" disabled={!el.ok}>{t("Postularme", "Apply")}</button></form>
+          <form action={createApplication.bind(null, p.id)}><PendingButton className="btn btn-primary" disabled={!el.ok} pending={t("Creando tu postulación…", "Creating your application…")}>{t("Postularme", "Apply")}</PendingButton></form>
         )}
         {p.url && <a href={p.url} target="_blank" rel="noreferrer" className="btn btn-ghost">{t("Bases oficiales ↗", "Official guidelines ↗")}</a>}
       </div>

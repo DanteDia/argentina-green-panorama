@@ -13,16 +13,19 @@ const minusDays = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z"
 /** Start an application (idempotent per artist+program) with a checklist built from the call's requirements. */
 export async function createApplication(programId: string) {
   const { user, supabase } = await requireUser();
-  const { data: prog } = await supabase.from("arte_programs").select("*").eq("id", programId).maybeSingle();
+  // independent reads at once: each waits on the database, and the artist is looking at a button meanwhile
+  const [{ data: prog }, { data: existing }, studio] = await Promise.all([
+    supabase.from("arte_programs").select("*").eq("id", programId).maybeSingle(),
+    supabase.from("arte_applications").select("id").eq("user_id", user.id).eq("program_id", programId).maybeSingle(),
+    loadStudio(supabase, user.id),
+  ]);
   if (!prog) throw new Error("No existe esa convocatoria");
-  const { data: existing } = await supabase.from("arte_applications").select("id").eq("user_id", user.id).eq("program_id", programId).maybeSingle();
   if (existing) redirect(`/arte/postulaciones/${existing.id}`);
   // a recurring call keeps its last edition's closing date: that is not when this application is due
   const due = dueDate(prog as Program, todayAR(new Date()));
   const { data, error } = await supabase.from("arte_applications")
     .insert({ user_id: user.id, program_id: programId, status: "preparing", due_at: due }).select("id").single();
   if (error) throw new Error(error.message);
-  const studio = await loadStudio(supabase, user.id);
   const gaps = completeness(studio.profile ?? ({ name: "", mediums: [], themes: [] } as never), studio.works, studio.cv, studio.texts).missing
     .filter((m) => /statement|bio|obras|fichas/.test(m));
   const items = buildChecklist((prog as Program).requirements || {}, gaps);
