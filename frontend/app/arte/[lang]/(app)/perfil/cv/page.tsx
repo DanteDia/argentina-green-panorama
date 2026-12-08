@@ -25,7 +25,7 @@ export default async function Cv({ params }: { params: Promise<{ lang: string }>
       <p className="mt-6 text-sm muted">{t("O sumá una línea a mano:", "Or add a line by hand:")}</p>
       <form action={upsertCvItem} className="card mt-2 grid gap-3 p-5 md:grid-cols-6">
         <CvFields t={t} kinds={KINDS} />
-        <button className="btn btn-primary justify-center">{t("Agregar", "Add")}</button>
+        <button className="btn btn-primary justify-center md:col-start-6">{t("Agregar", "Add")}</button>
       </form>
       <div className="mt-6 space-y-6">
         {KINDS.map(([k, l]) => {
@@ -34,20 +34,21 @@ export default async function Cv({ params }: { params: Promise<{ lang: string }>
           return (
             <section key={k}>
               <h2 className="eyebrow">{l}</h2>
-              <ul className="mt-2 divide-y divide-[var(--line)] card">
+              <ul className="mt-2 divide-y divide-[var(--line)] card has-[details[open]]:relative has-[details[open]]:z-20">
                 {items.map((c) => (
                   <li key={c.id} className="relative flex items-center justify-between gap-4 px-4 py-3 text-sm">
                     <span><span className="muted mr-3 tabular-nums">{c.year || "—"}{c.until && c.until !== c.year ? `–${c.until}` : ""}</span><span className="font-medium">{c.title}</span>{c.org && c.org !== c.title && <span className="muted">, {c.org}</span>}{c.city && <span className="muted">, {c.city}</span>}
                       {c.source !== "manual" && <span className="pill ml-2">{c.source === "graph" ? t("de la escena", "from the scene") : c.source === "application" ? t("de una postulación", "from an application") : t("importado", "imported")}</span>}</span>
                     <span className="flex shrink-0 items-center gap-3">
-                      {/* native details: editing needs no client state, and saving re-renders the list closed */}
-                      <details className="group">
+                      {/* native details: no client state; keyed on the line's content so a save remounts it closed.
+                          The open list is lifted above the next section, whose blurred card would otherwise cover the form. */}
+                      <details key={JSON.stringify(c)}>
                         <summary className="cursor-pointer list-none muted hover:text-[var(--ink)]">{t("Editar", "Edit")}</summary>
                         <form action={upsertCvItem} className="card absolute left-0 right-0 z-10 mt-2 grid gap-3 p-5 md:grid-cols-6">
                           <input type="hidden" name="id" value={c.id} />
                           <input type="hidden" name="link" value={c.link ?? ""} />
                           <CvFields t={t} kinds={KINDS} item={c} />
-                          <button className="btn btn-primary justify-center">{t("Guardar", "Save")}</button>
+                          <button className="btn btn-primary justify-center md:col-start-6">{t("Guardar", "Save")}</button>
                         </form>
                       </details>
                       <form action={deleteCvItem.bind(null, c.id)}><button className="muted hover:text-[var(--warn)]" aria-label={t("Borrar", "Delete")}>×</button></form>
