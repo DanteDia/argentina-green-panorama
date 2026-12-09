@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { countryCode, countryOptions } from "@/lib/arte/countries";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { loadStudio } from "@/lib/arte/data";
@@ -70,6 +71,11 @@ export default async function Perfil({ params }: { params: Promise<{ lang: strin
         <div className="space-y-4">
           <Meter score={c.score} todo={c.todo} />
           {p?.slug && p.portfolio_public && <a className="btn btn-ghost w-full justify-center" href={`/arte/a/${p.slug}`} target="_blank">{t("Ver mi portfolio público ↗", "See my public portfolio ↗")}</a>}
+          <Link href="/arte/perfil/conectar" className="card block p-4 hover:shadow-sm">
+            <p className="eyebrow">{t("Nuevo", "New")}</p>
+            <p className="mt-1 font-medium">{t("Conectá tu asistente", "Connect your assistant")}</p>
+            <p className="mt-1 text-sm muted">{t("Cargá tu portfolio desde Claude o ChatGPT.", "Load your portfolio from Claude or ChatGPT.")}</p>
+          </Link>
         </div>
       </div>
       <div id="textos" className="mt-6 grid scroll-mt-6 gap-4">
