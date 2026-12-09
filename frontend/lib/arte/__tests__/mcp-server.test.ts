@@ -27,7 +27,7 @@ describe("MCP server", () => {
     expect(init.msg.result.instructions).toContain("pedile que lo confirme");
     const list = await rpc(h, "tools/list");
     expect(list.msg.result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
-      "add_cv_items", "add_work_image_from_url", "create_work", "escena_status", "get_call", "get_profile", "list_calls", "list_works", "update_profile", "update_work",
+      "add_cv_items", "add_work_image_from_url", "create_work", "escena_status", "get_call", "get_profile", "get_upload_link", "list_calls", "list_works", "update_profile", "update_work",
     ]);
   });
 

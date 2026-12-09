@@ -65,6 +65,8 @@ export function registerTools(server: McpServer, db: SupabaseClient, userId: str
       if (!(await claimImageFetch(db, tokenHash))) throw new Error(`Daily limit of ${IMAGES_PER_DAY} images reached. / Se alcanzó el límite diario de imágenes.`);
       return T.addWorkImageFromUrl(db, userId, i);
     });
+  tool("get_upload_link", "A one-time link (30 minutes) where the artist uploads photos from their device into one work. Use it when the images are not online. / Link de un solo uso para que el artista suba fotos a una obra desde su dispositivo.",
+    T.getUploadLinkInput, (i) => T.getUploadLink(db, userId, i, tokenHash));
   tool("add_cv_items", "Add CV entries (shows, prizes, grants, residencies, education...). Entries already in the CV are skipped. Confirm first. / Sumar entradas al CV; las repetidas se omiten.",
     T.addCvItemsInput, (i) => T.addCvItems(db, userId, i));
   tool("list_calls", "Open calls ranked for this artist, with deadlines, why they fit and a link. / Convocatorias abiertas ordenadas para el artista, con cierre y link.",
