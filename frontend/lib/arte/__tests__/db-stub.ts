@@ -57,7 +57,7 @@ export function stubDb(tables: Record<string, Row[]> = {}) {
     }
 
     const q = {
-      select(_cols?: string) { if (call.op !== "select") returning = true; return q; },
+      select() { if (call.op !== "select") returning = true; return q; },
       insert(values: unknown) { call.op = "insert"; call.values = values; return q; },
       update(values: unknown) { call.op = "update"; call.values = values; return q; },
       upsert(values: unknown) { call.op = "upsert"; call.values = values; return q; },
