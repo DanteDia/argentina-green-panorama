@@ -3,7 +3,12 @@ import { lookup } from "node:dns/promises";
 import { isPublicAddress } from "./guards";
 
 export interface Fetched { url: string; contentType: string; body: Buffer }
-interface Opts { maxBytes: number; headers?: Record<string, string>; timeoutMs?: number; /** test hook only */ allowAddress?: (ip: string) => boolean }
+interface Opts {
+  maxBytes: number; headers?: Record<string, string>; timeoutMs?: number;
+  /** checked before the body is read: false stops the fetch (e.g. only image/*) */
+  accept?: (contentType: string) => boolean;
+  /** test hook only */ allowAddress?: (ip: string) => boolean;
+}
 
 /** Fetch a user-supplied URL: http(s) only, public IPs only (each redirect re-checked), body capped at maxBytes.
  *  Never throws: any failure (bad URL, blocked host, timeout, reset, oversize) returns null. */
@@ -25,6 +30,7 @@ export async function safeFetch(raw: string, opts: Opts): Promise<Fetched | null
         continue;
       }
       if (!r.ok || !r.body || Number(r.headers.get("content-length") || 0) > opts.maxBytes) { await r.body?.cancel(); return null; }
+      if (opts.accept && !opts.accept(r.headers.get("content-type") || "")) { await r.body.cancel(); return null; }
       const chunks: Uint8Array[] = [];
       let size = 0;
       const reader = r.body.getReader();

@@ -1,6 +1,7 @@
 // The MCP tools, as plain handlers: (db, userId, input) => result. `db` is the service-role client (a connector has no
 // session), so every query on an artist's rows filters by `userId`; nothing here reads arte_private.
 // Values come from a third-party model: handlers trim them, cap their length and drop empties, and save only what is given.
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fixAccents } from "../accents";
@@ -10,6 +11,7 @@ import { loadStudio, slugify, upsertProfile } from "../data";
 import { lastCallsFirst, programState, todayAR } from "../dates";
 import { webLink } from "../guards";
 import { loadHistory as loadHistoryDefault } from "../history-data";
+import { fetchImage } from "./fetch-image";
 import { fitsDiscipline, rankPrograms } from "../match";
 import type { CvKind, Program } from "../types";
 import { UNTITLED, YEAR } from "../works";
@@ -250,4 +252,31 @@ export async function getCall(db: SupabaseClient, userId: string, input: z.infer
     official_url: p.url, url: `${SITE}/arte/oportunidades/${encodeURIComponent(p.id)}`,
     jury: jury.length ? { year: history!.latestJuryYear, people: jury.map((j) => ({ name: j.name, context: j.context })) } : null,
   };
+}
+
+// ---------- images ----------
+export const MAX_WORK_IMAGES = 20;
+export const addWorkImageFromUrlInput = z.object({
+  work_id: id.describe("Work id, from list_works"),
+  url: z.string().max(2000).describe("Public http(s) URL of the image file itself (not the page around it)"),
+});
+
+/** Fetches a public image server-side (fetchImage: SSRF guard, image/* only, 15 MB, re-encoded as JPEG), stores it in the
+ *  artist's own folder and appends it to one of their works. The work is checked first, so nothing is fetched for a
+ *  work that is not theirs. */
+export async function addWorkImageFromUrl(db: SupabaseClient, userId: string, input: z.infer<typeof addWorkImageFromUrlInput>, fetcher: (url: string) => Promise<Buffer> = fetchImage) {
+  const { data: w, error } = await db.from("arte_works").select("id, title, images").eq("id", input.work_id).eq("user_id", userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!w) throw new Error("Work not found");
+  if (((w.images as string[]) ?? []).length >= MAX_WORK_IMAGES) throw new Error(`This work already has ${MAX_WORK_IMAGES} images`);
+  const jpeg = await fetcher(input.url.trim());
+  const path = `${userId}/works/${randomUUID()}.jpg`;
+  const up = await db.storage.from("arte-private").upload(path, jpeg, { contentType: "image/jpeg", upsert: false });
+  if (up.error) throw new Error(up.error.message);
+  // re-read just before writing: a photo added on the site meanwhile is kept
+  const { data: now } = await db.from("arte_works").select("images").eq("id", w.id).eq("user_id", userId).maybeSingle();
+  const images = [...(((now ?? w).images as string[]) ?? []), path];
+  const { error: e } = await db.from("arte_works").update({ images }).eq("id", w.id).eq("user_id", userId);
+  if (e) throw new Error(e.message);
+  return { work_id: w.id as string, title: w.title as string, images: images.length, edit_url: `${SITE}/arte/perfil/obras` };
 }
