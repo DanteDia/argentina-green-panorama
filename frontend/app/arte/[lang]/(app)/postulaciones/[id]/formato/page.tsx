@@ -96,7 +96,7 @@ async function formSections(template: AppTemplate, answers: Answers, studio: Stu
     switch (s.kind) {
       case "fields": return { kind: "fields", title: s.title, fields: resolveFields(s.fields, { profile: studio.profile, priv, authEmail, closesAt, app: answers.fields, techniques: studio.works.map((w) => w.technique) }) };
       case "cv": return { kind: "cv", title: s.title, groups: s.groups.map((g) => ({ ...g, rows: cvRows(studio.cv, g.key, answers.cv?.[g.key], groups).map(({ item, checked }) => ({ id: item.id, title: item.title, org: item.org, year: item.year, until: item.until ?? null, checked, note: answers.notes?.[`cv:${item.id}`] ?? "" })) })) };
-      case "text": return { kind: "text", title: s.title, index, prompts: s.prompts, max_words: s.max_words, text: answers.texts?.[index] ?? "", past: pastTexts(s.title, past).map(({ label, text }) => ({ label, text })) };
+      case "text": return { kind: "text", title: s.title, index, prompts: s.prompts, max_words: s.max_words, text: answers.texts?.[index] ?? "", guide: answers.guide?.[index] ?? null, past: pastTexts(s.title, past).map(({ label, text }) => ({ label, text })) };
       case "works": return {
         kind: "works", title: s.title, max: s.max_images ?? 10, outsideWindow: picked!.outsideWindow,
         since: s.since_years && closesAt ? String(Number(closesAt.slice(0, 4)) - s.since_years) : undefined,

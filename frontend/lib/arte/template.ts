@@ -191,8 +191,10 @@ export function pickWorks(works: ArteWork[], sec: { max_images?: number; since_y
 /** A CV line's description stays short: the CV has to fit the call's one page. */
 export const CV_NOTE_MAX = 140;
 /** `notes` holds short descriptions printed under a link ("link:<label>") or a CV line ("cv:<item id>"). */
-/** `fields` holds this application's answers to call-specific (custom:) fields. */
-export interface Answers { fields?: Record<string, string>; texts?: Record<string, string>; cv?: Partial<Record<CvGroup, string[]>>; works?: string[]; links?: Record<string, string>; notes?: Record<string, string> }
+/** `fields` holds this application's answers to call-specific (custom:) fields. `guide` is "Pensarlo conmigo" for a text
+ *  section (keyed by its index): the tips and questions the AI gave, and the artist's replies. */
+export interface GuideState { tips: string[]; questions: string[]; replies: string[] }
+export interface Answers { guide?: Record<string, GuideState>; fields?: Record<string, string>; texts?: Record<string, string>; cv?: Partial<Record<CvGroup, string[]>>; works?: string[]; links?: Record<string, string>; notes?: Record<string, string> }
 const strings = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : undefined);
 const stringMap = (x: unknown) => {
   const o = obj(x);
@@ -202,7 +204,12 @@ const stringMap = (x: unknown) => {
 export function parseAnswers(raw: unknown): Answers {
   const a = obj(raw) || {};
   const cv = obj(a.cv);
+  const guide = obj(a.guide);
   return {
+    guide: guide ? Object.fromEntries(Object.entries(guide).flatMap(([k, v]) => {
+      const g = obj(v);
+      return g ? [[k, { tips: strings(g.tips) ?? [], questions: strings(g.questions) ?? [], replies: strings(g.replies) ?? [] }]] : [];
+    })) : undefined,
     fields: stringMap(a.fields), texts: stringMap(a.texts), links: stringMap(a.links), works: strings(a.works), notes: stringMap(a.notes),
     cv: cv ? Object.fromEntries(Object.entries(cv).filter(([k]) => (CV_GROUPS as readonly string[]).includes(k)).map(([k, v]) => [k, strings(v) ?? []])) : undefined,
   };

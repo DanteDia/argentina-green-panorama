@@ -44,6 +44,7 @@ the application: the questionnaire only exists on the site, behind "Apply".
 | A text section offers the profile's texts and the other applications' texts, same kind of question first | #84 | `reuse.test.ts`: "offers texts written before…" |
 | A practice question is answered from the profile's disciplines and the works' techniques, to confirm | #84 | `reuse.test.ts`, `template.test.ts`: "a practice question is answered from the profile's disciplines…" |
 | Link fields offer the links on the artist's works, and still take any other | #84 | none (a native datalist) |
+| "Pensarlo conmigo" on text sections, off until opened: curator tips from the program, its jury and past participants; 3–5 small personal questions; the text is then joined from the artist's answers only | #85 | `guide.test.ts` |
 
 ## Still open
 
@@ -51,6 +52,6 @@ the application: the questionnaire only exists on the site, behind "Apply".
   and in order.
 - Choice questions (English level, how you heard about it) have no kind of their own in the format; only practice
   questions are answered for the artist.
-- Guided help for hard questions (goals, motivation), behind a toggle: easier sub-questions or tips, never the
-  artist's thoughts written for them.
+- "Pensarlo conmigo" has not met a real artist yet: check that the questions are small and personal, and that the
+  joined text keeps the artist's words.
 - A form two clicks from the stored link is not reached.
