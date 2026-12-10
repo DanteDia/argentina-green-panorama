@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { addCvItems, createWork, escenaStatus, getCall, getProfile, listWorks, updateProfile, updateWork } from "../mcp/tools";
+import { addCvItems, createWork, escenaStatus, getCall, getProfile, getUploadLink, listWorks, updateProfile, updateWork } from "../mcp/tools";
 import type { History } from "../history";
 import { stubDb, type Call } from "./db-stub";
+import { checkUploadCode, claimUploadUrls, consumeUploadCode } from "../mcp/upload";
+import { hashToken } from "../mcp/tokens";
 
 const A = "user-a", B = "user-b";
 const profile = (user_id: string, extra: Record<string, unknown> = {}) => ({
@@ -152,5 +154,76 @@ describe("get_call", () => {
     expect(out.url).toBe("https://industriesverified.com/arte/oportunidades/p1");
     expect(calls.some((c) => c.table === "arte_private")).toBe(false);
     await expect(getCall(db, A, { id: "nope" }, async () => null)).rejects.toThrow(/not found/i);
+  });
+});
+
+describe("one-time upload link", () => {
+  const T0 = new Date("2026-12-09T12:00:00Z");
+  const later = (min: number) => new Date(T0.getTime() + min * 60_000);
+  const setup = () => stubDb({
+    arte_mcp_tokens: [{ id: "t1", user_id: A, token_hash: "hash-a", revoked_at: null }],
+    arte_works: [work("w-a", A, { title: "Río", images: ["user-a/works/old.jpg"] }), work("w-b", B)],
+  });
+
+  it("is bound to the artist's own work and refused for someone else's", async () => {
+    const { db } = setup();
+    await expect(getUploadLink(db, A, { work_id: "w-b" }, "hash-a", T0)).rejects.toThrow(/not found/i);
+    const { url, expires_at } = await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", T0);
+    expect(url).toMatch(/^https:\/\/industriesverified\.com\/arte\/subir\/[A-Za-z0-9_-]{43}$/);
+    expect(expires_at).toBe(later(30).toISOString());
+  });
+
+  it("stores only the code's hash", async () => {
+    const { db, tables } = setup();
+    const { url } = await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", T0);
+    const code = url.split("/").pop()!;
+    expect(tables.arte_mcp_tokens[0].upload_code_hash).toBe(hashToken(code));
+    expect(JSON.stringify(tables.arte_mcp_tokens)).not.toContain(code);
+  });
+
+  it("works once: a second use is refused, and the paths must be in the artist's folder", async () => {
+    const { db, tables } = setup();
+    const code = (await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", T0)).url.split("/").pop()!;
+    expect(await checkUploadCode(db, code, later(5))).toEqual({ userId: A, workId: "w-a", title: "Río" });
+    const out = await consumeUploadCode(db, code, ["user-a/works/new.jpg", "user-b/works/x.jpg", "user-a/../user-b/y.jpg"], later(6));
+    expect(out).toEqual({ added: 1, title: "Río" });
+    expect(tables.arte_works[0].images).toEqual(["user-a/works/old.jpg", "user-a/works/new.jpg"]);
+    expect(await checkUploadCode(db, code, later(7))).toBeNull();
+    expect(await consumeUploadCode(db, code, ["user-a/works/again.jpg"], later(7))).toBeNull();
+    expect(tables.arte_works[0].images).toHaveLength(2);
+  });
+
+  it("hands out upload URLs once per code, and a new link can ask again", async () => {
+    const { db } = setup();
+    const code = (await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", T0)).url.split("/").pop()!;
+    expect(await claimUploadUrls(db, code, later(1))).toBe(true);
+    expect(await claimUploadUrls(db, code, later(2))).toBe(false);
+    const next = (await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", later(3))).url.split("/").pop()!;
+    expect(await claimUploadUrls(db, next, later(4))).toBe(true);
+  });
+
+  it("never takes a work past 20 images", async () => {
+    const { db, tables } = setup();
+    tables.arte_works[0].images = Array.from({ length: 19 }, (_, i) => `user-a/works/${i}.jpg`);
+    const code = (await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", T0)).url.split("/").pop()!;
+    const out = await consumeUploadCode(db, code, ["user-a/works/n1.jpg", "user-a/works/n2.jpg"], later(1));
+    expect(out?.added).toBe(1);
+    expect(tables.arte_works[0].images).toHaveLength(20);
+  });
+
+  it("expires after 30 minutes", async () => {
+    const { db, tables } = setup();
+    const code = (await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", T0)).url.split("/").pop()!;
+    expect(await checkUploadCode(db, code, later(31))).toBeNull();
+    expect(await consumeUploadCode(db, code, ["user-a/works/new.jpg"], later(31))).toBeNull();
+    expect(tables.arte_works[0].images).toHaveLength(1);
+  });
+
+  it("stops working when its connection is revoked", async () => {
+    const { db, tables } = setup();
+    const code = (await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", T0)).url.split("/").pop()!;
+    tables.arte_mcp_tokens[0].revoked_at = later(1).toISOString();
+    expect(await checkUploadCode(db, code, later(2))).toBeNull();
+    expect(await checkUploadCode(db, "garbage", later(2))).toBeNull();
   });
 });

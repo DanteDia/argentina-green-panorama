@@ -4,7 +4,7 @@ import { DEFAULT_TIPO, isTipo } from "@/lib/arte/escena";
 import { asLang, LANG_COOKIE } from "@/lib/arte/i18n";
 
 // Public pages need no session: skipping the auth round trip keeps them fast and cacheable.
-const PUBLIC = /^\/arte(\/?$|\/(escena|datos|baja)(\/|$)|\/a\/)/;
+const PUBLIC = /^\/arte(\/?$|\/(escena|datos|baja|subir)(\/|$)|\/a\/)/;
 
 // Keeps the Supabase session fresh for the Arte career tool (cookie refresh before render).
 export async function proxy(request: NextRequest) {

@@ -12,6 +12,7 @@ import { lastCallsFirst, programState, todayAR } from "../dates";
 import { webLink } from "../guards";
 import { loadHistory as loadHistoryDefault } from "../history-data";
 import { fetchImage } from "./fetch-image";
+import { issueUploadCode, UPLOAD_MINUTES } from "./upload";
 import { fitsDiscipline, rankPrograms } from "../match";
 import type { CvKind, Program } from "../types";
 import { UNTITLED, YEAR } from "../works";
@@ -279,4 +280,13 @@ export async function addWorkImageFromUrl(db: SupabaseClient, userId: string, in
   const { error: e } = await db.from("arte_works").update({ images }).eq("id", w.id).eq("user_id", userId);
   if (e) throw new Error(e.message);
   return { work_id: w.id as string, title: w.title as string, images: images.length, edit_url: `${SITE}/arte/perfil/obras` };
+}
+
+// ---------- upload link ----------
+export const getUploadLinkInput = z.object({ work_id: id.describe("Work id, from list_works: the photos are added to this work") });
+
+/** A one-time link (30 minutes, single use) where the artist uploads photos from their device into one of their works. */
+export async function getUploadLink(db: SupabaseClient, userId: string, input: z.infer<typeof getUploadLinkInput>, tokenHash: string, now = new Date()) {
+  const { code, expires_at, title } = await issueUploadCode(db, userId, tokenHash, input.work_id, now);
+  return { url: `${SITE}/arte/subir/${code}`, expires_at, work: title, note: `Valid for ${UPLOAD_MINUTES} minutes and one upload. / Vale ${UPLOAD_MINUTES} minutos y una sola subida.` };
 }

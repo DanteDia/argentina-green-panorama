@@ -27,6 +27,7 @@ export function stubDb(tables: Record<string, Row[]> = {}) {
       if (op === "is") return (x ?? null) === v;
       if (op === "in") return (v as unknown[]).includes(x);
       if (op === "gte") return x != null && (x as string) >= (v as string);
+      if (op === "gt") return x != null && (x as string) > (v as string);
       if (op === "lte") return x != null && (x as string) <= (v as string);
       return true;   // not, overlaps...: ignored
     });
@@ -66,6 +67,7 @@ export function stubDb(tables: Record<string, Row[]> = {}) {
       is(c: string, v: unknown) { call.filters.push(["is", c, v]); return q; },
       in(c: string, v: unknown[]) { call.filters.push(["in", c, v]); return q; },
       gte(c: string, v: unknown) { call.filters.push(["gte", c, v]); return q; },
+      gt(c: string, v: unknown) { call.filters.push(["gt", c, v]); return q; },
       lte(c: string, v: unknown) { call.filters.push(["lte", c, v]); return q; },
       not(c: string, o: string, v: unknown) { call.filters.push(["not", c, [o, v]]); return q; },
       overlaps(c: string, v: unknown) { call.filters.push(["overlaps", c, v]); return q; },
@@ -86,6 +88,7 @@ export function stubDb(tables: Record<string, Row[]> = {}) {
           uploads.push({ bucket, path, size });
           return { data: { path }, error: null };
         },
+        async createSignedUploadUrl(path: string) { return { data: { path, token: `upload-token-${path}`, signedUrl: `https://signed-upload/${path}` }, error: null }; },
         async createSignedUrls(paths: string[]) { return { data: paths.map((p) => ({ path: p, signedUrl: `https://signed/${p}` })), error: null }; },
       };
     },
