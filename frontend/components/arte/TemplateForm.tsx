@@ -1,8 +1,9 @@
 "use client";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useRef, useState, useTransition } from "react";
-import { addCvItem, clearPrivate, draftText, moveCvItem, saveAnswers, savePrivateField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
-import { CV_NOTE_MAX, GROUP_KINDS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
+import { useId, useRef, useState, useTransition } from "react";
+import { addCvItem, assembleText, clearPrivate, draftText, guideText, moveCvItem, saveAnswers, saveField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
+import { CV_NOTE_MAX, GROUP_KINDS, SENSITIVE_KEYS, type GuideState, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
 import { useLang, useTr } from "./LangProvider";
 import { cvKinds } from "@/lib/arte/cv";
 import type { CvKind } from "@/lib/arte/types";
@@ -12,9 +13,9 @@ export interface WorkCard { id: string; title: string; year: string | null; tech
 export type FormSection = { title: string } & (
   | { kind: "fields"; fields: ResolvedField[] }
   | { kind: "cv"; groups: { key: CvGroup; label: string; columns: string[]; rows: CvRow[] }[] }
-  | { kind: "text"; index: number; prompts: string[]; max_words?: number; text: string }
+  | { kind: "text"; index: number; prompts: string[]; max_words?: number; text: string; past: { label: string; text: string }[]; guide: GuideState | null }
   | { kind: "works"; max: number; since?: string; outsideWindow: boolean; chosen: WorkCard[]; others: WorkCard[] }
-  | { kind: "links"; items: (LinkItem & { value: string; note?: string })[] }
+  | { kind: "links"; items: (LinkItem & { value: string; note?: string })[]; suggestions: { label: string; url: string }[] }
 );
 
 /** Run a save; resolves true when it stuck. `id` names what is saved, so a failure stays shown until that same thing saves. */
@@ -27,6 +28,9 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const router = useRouter();
+  const failedIds = useRef(new Set<string>());   // `failed` as of now, for code that awaits saves and can't wait for a render
   const [version, setVersion] = useState(0);   // bumped after deleting private data: the fields remount with what is left
   const inFlight = useRef(new Set<Promise<unknown>>());   // the download waits for these: clicking it blurs the field being edited
   const save: Save = async (p, id) => {
@@ -34,64 +38,81 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
     setPending((n) => n + 1);
     try {
       await p;
+      failedIds.current.delete(id);
       setFailed((f) => { const n = new Set(f); n.delete(id); return n; });
       setSaved(true);
       return true;
     } catch {
+      failedIds.current.add(id);
       setFailed((f) => new Set(f).add(id));
       return false;
     } finally { inFlight.current.delete(p); setPending((n) => n - 1); }
   };
   const clear = async () => {
-    if (!window.confirm(t("¿Borrar tus datos privados (DNI, dirección, teléfonos, fecha de nacimiento…)? No se puede deshacer.", "Delete your private data (ID, address, phones, birth date…)? This can't be undone."))) return;
+    if (!window.confirm(t("¿Borrar tus datos guardados (DNI, dirección, teléfonos, fecha de nacimiento…)? Las respuestas propias de cada convocatoria quedan en su postulación. No se puede deshacer.", "Delete your saved data (ID, address, phones, birth date…)? Each call's own answers stay in its application. This can't be undone."))) return;
     if (await save(clearPrivate(), "clear")) setVersion((v) => v + 1);
   };
   return (
     <div className="space-y-4">
-      <p className="sticky top-2 z-10 text-right text-xs muted" aria-live="polite">{
-        failed.size ? <span className="text-[var(--warn)]">{t("Algo no se guardó: revisá lo marcado y probá de nuevo.", "Something didn't save: check what's marked and try again.")}</span>
-          : pending ? t("Guardando…", "Saving…") : saved ? t("Guardado: podés cerrar y seguir después", "Saved: you can close and continue later")
-            : t("Se guarda solo mientras completás: podés dejarla a medias y seguir después", "It saves as you go: you can leave it half done and come back")
-      }</p>
+      <div className="sticky top-2 z-10 flex items-center justify-end gap-3 rounded-lg bg-[var(--paper)] px-2 py-1">
+        <p className="text-right text-xs muted" aria-live="polite">{
+          failed.size ? <span className="text-[var(--warn)]">{t("Algo no se guardó: revisá lo marcado y probá de nuevo.", "Something didn't save: check what's marked and try again.")}</span>
+            : pending ? t("Guardando…", "Saving…") : saved ? t("Guardado: podés cerrar y seguir después", "Saved: you can close and continue later")
+              : t("Se guarda solo mientras completás: podés dejarla a medias y seguir después", "It saves as you go: you can leave it half done and come back")
+        }</p>
+        {/* it already saves as you go; the button is the explicit "I'm done for now": it saves the field being edited, waits
+            for every save (including ones a save starts), and asks before leaving if something didn't stick */}
+        <button type="button" className="btn btn-ghost shrink-0 text-sm" disabled={leaving} onClick={async () => {
+          (document.activeElement as HTMLElement | null)?.blur();   // a tap doesn't always blur on iOS: this runs the field's save now
+          setLeaving(true);
+          do {
+            await Promise.allSettled([...inFlight.current]);
+            await new Promise((r) => setTimeout(r));   // a save can start another (the CV adds, then stores the order)
+          } while (inFlight.current.size);
+          if (failedIds.current.size && !window.confirm(t("Algo no se guardó. ¿Salir igual?", "Something didn't save. Leave anyway?"))) return setLeaving(false);
+          router.push(`/arte/postulaciones/${applicationId}`);
+        }}>{leaving ? t("Saliendo…", "Leaving…") : t("Guardar y seguir después", "Save and continue later")}</button>
+      </div>
       {sections.map((s, i) => (
         <section key={s.kind === "fields" ? `${i}-${version}` : i} className="card p-5">
           <h2 className="eyebrow">{s.title}</h2>
           <div className="mt-3">
-            {s.kind === "fields" && <Fields fields={s.fields} save={save} failed={failed} />}
+            {s.kind === "fields" && <Fields applicationId={applicationId} fields={s.fields} save={save} failed={failed} />}
             {s.kind === "cv" && <Cv applicationId={applicationId} groups={s.groups} save={save} />}
             {s.kind === "text" && <TextPart applicationId={applicationId} s={s} save={save} />}
             {s.kind === "works" && <Works applicationId={applicationId} s={s} save={save} />}
-            {s.kind === "links" && <Links applicationId={applicationId} items={s.items} save={save} failed={failed} />}
+            {s.kind === "links" && <Links applicationId={applicationId} items={s.items} suggestions={s.suggestions} save={save} failed={failed} />}
           </div>
         </section>
       ))}
       <DownloadPdf applicationId={applicationId} maxMb={maxMb} fileName={fileName} settle={async () => { while (inFlight.current.size) await Promise.allSettled([...inFlight.current]); }} unsaved={failed.size > 0} />
-      <button type="button" className="text-sm muted hover:text-[var(--warn)]" onClick={clear}>{t("Borrar mis datos privados (DNI, dirección, teléfonos…)", "Delete my private data (ID, address, phones…)")}</button>
+      <button type="button" className="text-sm muted hover:text-[var(--warn)]" onClick={clear}>{t("Borrar mis datos guardados (DNI, dirección, teléfonos…)", "Delete my saved data (ID, address, phones…)")}</button>
     </div>
   );
 }
 
-function Fields({ fields, save, failed }: { fields: ResolvedField[]; save: Save; failed: Set<string> }) {
+function Fields({ applicationId, fields, save, failed }: { applicationId: string; fields: ResolvedField[]; save: Save; failed: Set<string> }) {
   const t = useTr();
   const [sources, setSources] = useState(Object.fromEntries(fields.map((f) => [f.key, f.source])));
   const missing = fields.filter((f) => sources[f.key] === "missing" && !f.optional).length;
   return (
     <>
-      <p className="mb-2 text-xs muted">{missing ? t(`Faltan ${missing}. Lo que cargues acá queda guardado en privado para las próximas postulaciones: nunca se muestra ni se le pasa a la IA.`, `${missing} missing. What you enter here is kept private for later applications: never shown, never sent to the AI.`) : t("Completo. Podés corregir cualquier dato: queda guardado en privado.", "Complete. You can correct anything: it is kept private.")}</p>
+      <p className="mb-2 text-xs muted">{missing ? t(`Faltan ${missing}. Lo que cargues acá queda guardado para tus próximas postulaciones: no aparece en tu perfil público ni se le pasa a la IA.`, `${missing} missing. What you enter here is saved for your next applications: it is not shown on your public profile or sent to the AI.`) : t("Completo. Podés corregir cualquier dato.", "Complete. You can correct anything.")}</p>
       <div className="grid gap-2">
-        {fields.map((f) => <FieldInput key={f.key} f={f} source={sources[f.key]} failed={failed.has(f.key)} save={save}
-          onSaved={(v) => setSources((x) => ({ ...x, [f.key]: v ? "private" : "missing" }))} />)}
+        {fields.map((f) => <FieldInput key={f.key} applicationId={applicationId} f={f} source={sources[f.key]} failed={failed.has(f.key)} save={save}
+          onSaved={(v) => setSources((x) => ({ ...x, [f.key]: !v ? "missing" : SENSITIVE_KEYS.includes(f.key) ? "private" : "saved" }))} />)}
       </div>
     </>
   );
 }
 
-function FieldInput({ f, source, failed, save, onSaved }: { f: ResolvedField; source: string; failed: boolean; save: Save; onSaved: (v: string) => void }) {
+function FieldInput({ applicationId, f, source, failed, save, onSaved }: { applicationId: string; f: ResolvedField; source: string; failed: boolean; save: Save; onSaved: (v: string) => void }) {
   const t = useTr();
   const initial = f.key === "birth_date" ? f.value.split("/").reverse().join("-") : f.value;
   const last = useRef(initial);   // the value last stored, so clearing or reverting a field saves too
   const chip = failed ? t("no se guardó", "not saved") : source === "missing" ? (f.optional ? t("opcional", "optional") : t("falta", "missing"))
-    : source === "private" ? t("privado", "private") : source === "derived" ? t("calculado", "computed")
+    : source === "private" ? t("privado", "private") : source === "saved" ? t("guardado", "saved") : source === "derived" ? t("calculado", "computed")
+    : source === "previous" ? t("de otra postulación, confirmalo", "from another application, confirm it")
     : source === "guess" ? t("de tu perfil, confirmalo", "from your profile, confirm it") : t("de tu perfil", "from your profile");
   return (
     <label className="grid items-center gap-1 text-sm sm:grid-cols-[1fr_1.2fr_auto] sm:gap-3">
@@ -102,10 +123,10 @@ function FieldInput({ f, source, failed, save, onSaved }: { f: ResolvedField; so
             defaultValue={initial} aria-invalid={failed || undefined}
             onBlur={async (e) => {
               const v = e.target.value.trim();
-              if (v === last.current && source !== "guess") return;   // leaving a guessed value as is confirms it
-              if (await save(savePrivateField(f.key, v), f.key)) { last.current = v; onSaved(v); }
+              if (v === last.current && source !== "guess" && source !== "previous") return;   // leaving a suggested value as is confirms it
+              if (await save(saveField(applicationId, f.key, v), f.key)) { last.current = v; onSaved(v); }
             }} />}
-      <span className={`text-xs ${failed || source === "guess" || (source === "missing" && !f.optional) ? "text-[var(--warn)]" : "muted"}`}>{chip}</span>
+      <span className={`text-xs ${failed || source === "guess" || source === "previous" || (source === "missing" && !f.optional) ? "text-[var(--warn)]" : "muted"}`}>{chip}</span>
     </label>
   );
 }
@@ -198,6 +219,8 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState("");
   const [writing, start] = useTransition();
+  const [assembling, setAssembling] = useState(false);
+  const busy = writing || assembling;
   const last = useRef(s.text);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);   // saves a pause after typing too, so closing the tab mid-text loses at most two seconds
   const store = async (v: string) => {
@@ -220,14 +243,93 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
       {s.prompts.length > 0 && <ul className="mb-2 list-disc pl-5 text-sm muted">{s.prompts.map((p) => <li key={p}>{p}</li>)}</ul>}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {text && <input className="input min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Indicación para otra versión: más corto, menos académico, hablá más del proceso…", "A note for another version: shorter, less academic, more about process…")} />}
-        <button type="button" className="btn btn-ghost" disabled={writing} aria-busy={writing} onClick={draft}>{writing ? t("Escribiendo…", "Writing…") : text ? t("Rehacer con IA", "Redo with AI") : t("Escribir un borrador con IA", "Write a draft with AI")}</button>
+        {s.past.length > 0 && (
+          <select className="input w-auto" value="" disabled={busy} aria-label={t("Usar un texto anterior", "Use an earlier text")}
+            onChange={(e) => {
+              const v = s.past[Number(e.target.value)]?.text;
+              if (!v || (text.trim() && !window.confirm(t("¿Reemplazar lo que escribiste por ese texto?", "Replace what you wrote with that text?")))) return;
+              setText(v); void store(v);
+            }}>
+            <option value="">{t("Usar un texto anterior…", "Use an earlier text…")}</option>
+            {s.past.map((p, i) => <option key={i} value={i}>{p.label}</option>)}
+          </select>
+        )}
+        <button type="button" className="btn btn-ghost" disabled={busy} aria-busy={writing} onClick={draft}>{writing ? t("Escribiendo…", "Writing…") : text ? t("Rehacer con IA", "Redo with AI") : t("Escribir un borrador con IA", "Write a draft with AI")}</button>
       </div>
       {msg && <p className="mb-2 text-sm text-[var(--warn)]">{msg}</p>}
       <p className="mb-2 text-xs muted">{t("La IA parte de tu statement, tus obras, tu CV, el programa y lo que hace el jurado en otros lados. Es un borrador: el texto final es tuyo.", "The AI starts from your statement, works, CV, the program and what the jury does elsewhere. It's a draft: the final text is yours.")}</p>
-      <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} readOnly={writing} onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => void store(v), 2000); }}
+      <ThinkWith applicationId={applicationId} s={s} save={save} busy={writing} hasText={!!text.trim()} onBusy={setAssembling}
+        onText={(v) => { clearTimeout(timer.current); setText(v); last.current = v; }} />
+      <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} readOnly={busy} onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => void store(v), 2000); }}
         onBlur={() => { clearTimeout(timer.current); void store(text); }} />
+      {/\[completar:/i.test(text) && <p role="status" className="mt-1 text-xs text-[var(--warn)]">{t("Hay partes entre corchetes [completar: …]: la IA no tenía ese dato. Completalas antes de enviar.", "There are parts in brackets [completar: …]: the AI didn't have that information. Fill them in before sending.")}</p>}
       <p className={`mt-1 text-right text-xs tabular-nums ${s.max_words && n > s.max_words ? "text-[var(--warn)]" : "muted"}`}>{n}{s.max_words ? ` / ${s.max_words}` : ""} {t("palabras", "words")}</p>
     </>
+  );
+}
+
+/** "Pensarlo conmigo", off until the artist opens it: tips on what the program takes and small questions answered in a
+ *  line; the text is then put together from those answers only. The AI asks and orders; the artist thinks. */
+function ThinkWith({ applicationId, s, save, busy, hasText, onBusy, onText }: { applicationId: string; s: Extract<FormSection, { kind: "text" }>; save: Save; busy: boolean; hasText: boolean; onBusy: (b: boolean) => void; onText: (v: string) => void }) {
+  const t = useTr();
+  const [open, setOpen] = useState(!!s.guide);
+  const [guide, setGuide] = useState<GuideState | null>(s.guide);
+  const [msg, setMsg] = useState("");
+  const [working, start] = useTransition();
+  const fail = (e: string) => setMsg(e === "limit" ? t("Llegaste al límite de ayudas de IA de hoy.", "You reached today's AI limit.") : t("No pudimos hacerlo ahora. Probá de nuevo en un momento.", "We couldn't do it now. Try again in a moment."));
+  const ask = () => start(async () => {
+    setMsg("");
+    const r = await guideText(applicationId, s.index).catch(() => ({ ok: false as const, error: "ai" as const }));
+    if (r.ok) setGuide(r.guide); else fail(r.error);
+  });
+  const assemble = () => {
+    if (hasText && !window.confirm(t("¿Reemplazar lo que escribiste por el texto armado con tus respuestas?", "Replace what you wrote with the text built from your answers?"))) return;
+    start(async () => {
+      setMsg("");
+      onBusy(true);   // the main text stays read-only meanwhile: a keystroke's delayed save would land after this one
+      try {
+        if (!guide || !(await save(saveAnswers(applicationId, { guide: { [s.index]: guide } }), `guide-${s.index}`))) return;   // the replies as typed, before reading them
+        const r = await assembleText(applicationId, s.index).catch(() => ({ ok: false as const, error: "ai" as const }));
+        if (r.ok) onText(r.text); else fail(r.error);
+      } finally { onBusy(false); }
+    });
+  };
+  const reply = (i: number, v: string) => setGuide((g) => g && { ...g, replies: g.questions.map((_, j) => (j === i ? v : g.replies[j] ?? "")) });
+  if (!open) return <button type="button" className="mb-3 text-sm underline muted" onClick={() => setOpen(true)}>{t("Pensarlo conmigo: consejos y preguntas más chicas", "Think it through: tips and smaller questions")}</button>;
+  return (
+    <div className="mb-3 rounded-lg border border-[var(--line)] p-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="eyebrow">{t("Pensarlo conmigo", "Think it through")}</p>
+        <button type="button" className="text-xs underline muted" onClick={() => setOpen(false)}>{t("Cerrar", "Close")}</button>
+      </div>
+      {!guide ? (
+        <>
+          <p className="mt-1 muted">{t("Te damos algunos consejos sobre qué busca este programa y preguntas más chicas para responder en una línea. La IA no escribe por vos: después ordena tus respuestas.", "We give you a few tips on what this program looks for and smaller questions to answer in a line. The AI doesn't write for you: it then orders your answers.")}</p>
+          <button type="button" className="btn btn-ghost mt-2" disabled={working || busy} aria-busy={working} onClick={ask}>{working ? t("Pensando…", "Thinking…") : t("Empezar", "Start")}</button>
+        </>
+      ) : (
+        <>
+          {guide.tips.length > 0 && <ul className="mt-2 list-disc pl-5 muted">{guide.tips.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+          <div className="mt-3 grid gap-2">
+            {guide.questions.map((q, i) => (
+              <label key={i} className="grid gap-1">
+                <span>{q}</span>
+                <textarea className="input min-h-12 w-full" maxLength={600} value={guide.replies[i] ?? ""} onChange={(e) => reply(i, e.target.value)}
+                  onBlur={() => void save(saveAnswers(applicationId, { guide: { [s.index]: guide } }), `guide-${s.index}`)} />
+              </label>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" className="btn btn-ghost" disabled={working || busy || !guide.replies.some((r) => r.trim())} aria-busy={working} onClick={assemble}>
+              {working ? t("Armando…", "Putting it together…") : t("Armar el texto con mis respuestas", "Build the text from my answers")}
+            </button>
+            <button type="button" className="text-xs underline muted" disabled={working || busy} onClick={ask}>{t("Otras preguntas", "Other questions")}</button>
+            <span className="text-xs muted">{t("Solo usa lo que respondiste, con tus palabras. Revisalo: el texto es tuyo.", "It only uses what you answered, in your words. Review it: the text is yours.")}</span>
+          </div>
+        </>
+      )}
+      {msg && <p role="status" className="mt-2 text-[var(--warn)]">{msg}</p>}
+    </div>
   );
 }
 
@@ -270,17 +372,24 @@ function Works({ applicationId, s, save }: { applicationId: string; s: Extract<F
   );
 }
 
-function Links({ applicationId, items, save, failed }: { applicationId: string; items: (LinkItem & { value: string; note?: string })[]; save: Save; failed: Set<string> }) {
-  return <div className="grid gap-2">{items.map((x) => <LinkInput key={x.label} applicationId={applicationId} x={x} save={save} failed={failed.has(`link-${x.label}`)} />)}</div>;
+function Links({ applicationId, items, suggestions, save, failed }: { applicationId: string; items: (LinkItem & { value: string; note?: string })[]; suggestions: { label: string; url: string }[]; save: Save; failed: Set<string> }) {
+  const list = useId();
+  return (
+    <div className="grid gap-2">
+      {/* the links already on the artist's works, offered as they type: they can still write any other */}
+      {suggestions.length > 0 && <datalist id={list}>{suggestions.map((x) => <option key={x.url} value={x.url} label={x.label} />)}</datalist>}
+      {items.map((x) => <LinkInput key={x.label} applicationId={applicationId} x={x} list={suggestions.length ? list : undefined} save={save} failed={failed.has(`link-${x.label}`)} />)}
+    </div>
+  );
 }
 
-function LinkInput({ applicationId, x, save, failed }: { applicationId: string; x: LinkItem & { value: string; note?: string }; save: Save; failed: boolean }) {
+function LinkInput({ applicationId, x, list, save, failed }: { applicationId: string; x: LinkItem & { value: string; note?: string }; list?: string; save: Save; failed: boolean }) {
   const t = useTr();
   const last = useRef(x.value);
   return (
     <label className="grid gap-1 text-sm">
       <span>{x.label}{x.max_minutes ? ` (${t("hasta", "up to")} ${x.max_minutes} min)` : ""}{x.optional ? <span className="muted"> · {t("opcional", "optional")}</span> : null}{failed ? <span className="text-[var(--warn)]"> · {t("no se guardó", "not saved")}</span> : null}</span>
-      <input className="input" type="url" placeholder="https://" defaultValue={x.value} aria-invalid={failed || undefined}
+      <input className="input" type="url" placeholder={list ? t("https:// o elegí uno de tus links", "https:// or pick one of your links") : "https://"} list={list} defaultValue={x.value} aria-invalid={failed || undefined}
         onBlur={async (e) => { const v = e.target.value.trim(); if (v !== last.current && await save(saveAnswers(applicationId, { links: { [x.label]: v } }), `link-${x.label}`)) last.current = v; }} />
       <Note applicationId={applicationId} noteKey={`link:${x.label}`} initial={x.note ?? ""} save={save} />
     </label>
@@ -335,7 +444,7 @@ function DownloadPdf({ applicationId, maxMb, fileName, settle, unsaved }: { appl
   const over = info && maxMb ? info.mb > maxMb * 0.98 : false;
   const gaps = info ? [
     info.fields ? t(`${info.fields} datos obligatorios vacíos`, `${info.fields} required fields blank`) : "",
-    info.texts ? t(`${info.texts} texto(s) sin escribir`, `${info.texts} text(s) not written`) : "",
+    info.texts ? t(`${info.texts} texto(s) sin escribir o con [completar: …]`, `${info.texts} text(s) not written or with [completar: …]`) : "",
     info.images ? t(`${info.images} obra(s) sin imagen: el archivo no se pudo leer o no entra en el peso; probá con menos obras o revisá la imagen`, `${info.images} work(s) without image: the file couldn't be read or doesn't fit the size; try fewer works or check the image`) : "",
     unsaved ? t("algo de lo que cambiaste no se guardó y no está en el PDF", "something you changed didn't save and isn't in the PDF") : "",
   ].filter(Boolean) : [];

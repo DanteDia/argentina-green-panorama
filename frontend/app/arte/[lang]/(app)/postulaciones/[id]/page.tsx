@@ -51,7 +51,7 @@ export default async function Postulacion({ params }: { params: Promise<{ id: st
           <Link href={`/arte/postulaciones/${id}/formato`} className="card block p-5 hover:shadow-sm">
             <p className="eyebrow">{t("Formato de la convocatoria", "The call's format")}</p>
             <p className="display mt-1 text-xl">{t("Armar con su formato →", "Build it in their format →")}</p>
-            <p className="mt-1 text-sm muted">{t("Si la convocatoria pide un formato estricto, subí su instructivo y lo completamos con tus datos.", "If the call asks for a strict format, upload its instructions and we fill it with your data.")}</p>
+            <p className="mt-1 text-sm muted">{t("Leemos el formulario o el instructivo de la convocatoria y lo completamos con tus datos.", "We read the call's form or instructions and fill them with your data.")}</p>
           </Link>
           {p.url && <a href={p.url} target="_blank" rel="noreferrer" className="btn btn-ghost w-full justify-center">{t("Bases oficiales ↗", "Official guidelines ↗")}</a>}
         </aside>

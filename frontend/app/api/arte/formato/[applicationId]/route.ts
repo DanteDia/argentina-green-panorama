@@ -49,7 +49,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const base = { title: s.title, new_page: s.new_page };
     switch (s.kind) {
       case "fields": {
-        const fs = resolveFields(s.fields, { profile, priv, authEmail: auth.user!.email ?? null, closesAt: program.closes_at });
+        const fs = resolveFields(s.fields, { profile, priv, authEmail: auth.user!.email ?? null, closesAt: program.closes_at, app: answers.fields, techniques: studio.works.map((w) => w.technique) })
+          // a call-specific answer the artist hasn't confirmed here (another call's, or a suggestion) is not printed
+          .map((f) => (f.source === "previous" || (f.source === "guess" && f.key.startsWith("custom:")) ? { ...f, value: "" } : f));
         missingFields[i] = fs.filter((f) => !f.value && !f.optional).length;
         return { ...base, kind: "fields", rows: fs.filter((f) => f.value || !f.optional).map((f) => [f.label, f.value]) };
       }
@@ -80,7 +82,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       "x-formato-limit-bytes": template.max_mb ? String(template.max_mb * 1e6) : "",
       "x-formato-file-name": encodeURIComponent(fileName),
       "x-formato-missing-fields": String(sections.reduce((n, s, i) => n + (s.kind === "fields" ? missingFields[i] : 0), 0)),
-      "x-formato-empty-texts": String(sections.filter((s) => s.kind === "text" && !s.text.trim()).length),
+      // a draft's "[completar: …]" left in is as unfinished as an empty text
+      "x-formato-empty-texts": String(sections.filter((s) => s.kind === "text" && (!s.text.trim() || /\[completar:/i.test(s.text))).length),
       "x-formato-missing-images": String(images.filter((x) => !x).length),
       "cache-control": "private, no-store",
     },
