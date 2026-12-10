@@ -34,7 +34,7 @@ export default async function Formato({ params }: { params: Promise<{ id: string
     await supabase.from("arte_applications").update({ answers }).eq("id", id);
   }
   const sections = template && studio.profile
-    ? await formSections(template, answers, { ...studio, profile: studio.profile }, priv, user.email ?? null, program.closes_at, supabase, await earlierTexts(supabase, id, studio.texts))
+    ? await formSections(template, answers, { ...studio, profile: studio.profile }, priv, user.email ?? null, program.closes_at, supabase, await earlierTexts(supabase, user.id, id, studio.texts, t("Perfil", "Profile")))
     : null;
 
   return (
@@ -68,22 +68,22 @@ export default async function Formato({ params }: { params: Promise<{ id: string
 
 type Studio = Awaited<ReturnType<typeof loadStudio>>;
 
-/** Each template section with the artist's data already in it, as the form shows it. */
 /** What the artist already wrote: their profile's texts and every text section of their other applications. */
-async function earlierTexts(supabase: Parameters<typeof signedUrls>[0], applicationId: string, texts: Studio["texts"]): Promise<PastText[]> {
-  const { data } = await supabase.from("arte_applications").select("template, answers, updated_at, arte_programs(name)").neq("id", applicationId)
+async function earlierTexts(supabase: Parameters<typeof signedUrls>[0], userId: string, applicationId: string, texts: Studio["texts"], profileLabel: string): Promise<PastText[]> {
+  const { data } = await supabase.from("arte_applications").select("template, answers, updated_at, arte_programs(name)").eq("user_id", userId).neq("id", applicationId)
     .not("template", "is", null).order("updated_at", { ascending: false }).limit(20);
   const fromApps = (data ?? []).flatMap((a) => {
     const tpl = parseTemplate(a.template), ans = parseAnswers(a.answers);
     const name = (a.arte_programs as unknown as { name: string } | null)?.name ?? "";
     return (tpl?.sections ?? []).flatMap((s, i) => (s.kind === "text" && ans.texts?.[i]
-      ? [{ label: `${name.slice(0, 40)} · ${s.title.slice(0, 50)}`, title: s.title, text: ans.texts[i], at: a.updated_at as string }] : []));
+      ? [{ label: [name.slice(0, 40), s.title.slice(0, 50)].filter(Boolean).join(" · "), title: s.title, text: ans.texts[i], at: a.updated_at as string }] : []));
   });
   const fromProfile = Object.entries(texts).flatMap(([kind, byLang]) => Object.entries(byLang ?? {}).map(([lang, text]) =>
-    ({ label: `Perfil · ${kind.replace("_", " ")} (${lang.toUpperCase()})`, title: kind, text: text ?? "", at: "" })));
+    ({ label: `${profileLabel} · ${kind.replace("_", " ")} (${lang.toUpperCase()})`, title: kind, text: text ?? "", at: "" })));
   return [...fromApps, ...fromProfile];
 }
 
+/** Each template section with the artist's data already in it, as the form shows it. */
 async function formSections(template: AppTemplate, answers: Answers, studio: Studio & { profile: NonNullable<Studio["profile"]> }, priv: Record<string, string>,
   authEmail: string | null, closesAt: string | null, supabase: Parameters<typeof signedUrls>[0], past: PastText[]): Promise<FormSection[]> {
   const groups = template.sections.flatMap((s) => (s.kind === "cv" ? s.groups.map((g) => g.key) : [])) as CvGroup[];
@@ -102,7 +102,7 @@ async function formSections(template: AppTemplate, answers: Answers, studio: Stu
         since: s.since_years && closesAt ? String(Number(closesAt.slice(0, 4)) - s.since_years) : undefined,
         chosen: picked!.works.map(card), others: usable.filter((w) => !picked!.works.includes(w)).map(card),
       };
-      case "links": return { kind: "links", title: s.title, suggestions: studio.works.filter((w) => w.link).map((w) => ({ label: w.title, url: w.link! })), items: s.items.map((x) => ({ ...x, value: answers.links?.[x.label] ?? "", note: answers.notes?.[`link:${x.label}`] ?? "" })) };
+      case "links": return { kind: "links", title: s.title, suggestions: [...new Map(studio.works.filter((w) => w.link).map((w) => [w.link!, { label: w.title, url: w.link! }])).values()], items: s.items.map((x) => ({ ...x, value: answers.links?.[x.label] ?? "", note: answers.notes?.[`link:${x.label}`] ?? "" })) };
     }
   });
 }
