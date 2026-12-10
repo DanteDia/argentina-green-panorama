@@ -113,6 +113,12 @@ describe("profile", () => {
     const st = tables.arte_texts.filter((t) => t.kind === "statement");
     expect(st.at(-1)).toMatchObject({ user_id: A, body: "nuevo statement", version: 3 });
   });
+
+  it("update_profile renames without changing the public portfolio link", async () => {
+    const { db, tables } = stubDb({ arte_profiles: [profile(A)] });
+    await updateProfile(db, A, { name: "Ana P. Rossi" });
+    expect(tables.arte_profiles.find((p) => p.user_id === A)).toMatchObject({ name: "Ana P. Rossi", slug: "ana-perez" });
+  });
 });
 
 describe("escena_status", () => {
