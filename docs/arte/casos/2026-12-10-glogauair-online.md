@@ -1,11 +1,11 @@
 # GlogauAIR On-line Residency (Berlin)
 
 - **Case id:** glogauair-online, used in test names as [caso:glogauair-online]
-- **Call:** https://glogauair.net/apply/programs/ · form: https://glogauair.net/apply/on-line-application/ · period January–March 2027
+- **Call:** https://glogauair.net/apply/programs/ · form: https://glogauair.net/apply/on-line-application/ · closes 2026-12-11 · period January–March 2027
 - **Artist:** Dante Arola · **Date:** 2026-12-10
 - **Material saved:** the online form, `frontend/lib/arte/__tests__/fixtures/glogau-form.html` (Gravity Forms, trimmed to the form)
 
-A three-month online residency. The fee is €900, with a €300 deposit. The call's PDF describes the program but not
+A three-month online residency. The fee is €900 in total (€300 a month). The call's PDF describes the program but not
 the application: the questionnaire only exists on the site, behind "Apply".
 
 ## What worked

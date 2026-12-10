@@ -11,7 +11,7 @@ Two rules:
 2. **Never regress.** A fix ships with a test named after its case (`[caso:<id>]` in the test name), built from the
    call's real material when there is any. No PR removes or weakens a case test without saying why in its description.
 
-Run every case test: `cd frontend && npx vitest run -t "caso:" --maxWorkers=1`.
+Run every case test: `cd frontend && rg -l 'caso:' lib app components -g '*.test.*' | xargs npx vitest run -t "caso:" --maxWorkers=1` (loads only the files that hold case tests).
 
 ## Cases
 
@@ -37,6 +37,10 @@ done, move it into its case's "What changed" with the PR, and delete it here.
   link. If the stored link is the organization's home page, it finds nothing.
 - **Choice questions** (glogauair-online). The format has no "choose from" kind, so options go inside the field's
   label. Check this against the first real read.
+- **Closing dates carry no time** (utdt-2027). UTDT closed at 22:00, and only the date reached the platform. The
+  pipeline would have to read the hour too.
+- **First end-to-end read with the model** (glogauair-online). Check that the questions come out complete and in
+  order.
 - **MCP connector for chat assistants** (utdt-2027). Drafts #78–#80 are open.
 
 ## Writing a case

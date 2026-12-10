@@ -24,7 +24,7 @@ Escena (`/arte`) improves through real applications. Each one is a case in `docs
 - When the artist reports a problem while applying, write it into that application's case, in their words.
 - A fix ships with a test pinned to the case's real material, named `[caso:<id>] ...`. The PR updates the case's "What changed" table and removes the item from the open items.
 - No PR removes or weakens a case test without saying why in its description.
-- Run them all: `cd frontend && npx vitest run -t "caso:" --maxWorkers=1`.
+- Run them all: `cd frontend && rg -l 'caso:' lib app components -g '*.test.*' | xargs npx vitest run -t "caso:" --maxWorkers=1` (loads only the files that hold case tests).
 
 ## Project Overview
 

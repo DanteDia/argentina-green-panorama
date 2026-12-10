@@ -33,7 +33,7 @@ const UTDT = {
 const profile = { name: "Dante Arola", instagram: "dantearola", website: null, email_public: null, nationality: "AR", birth_place: null, base_city: "Buenos Aires" } as unknown as ArteProfile;
 
 describe("parseTemplate", () => {
-  it("keeps a valid template as read", () => {
+  it("[caso:utdt-2027] keeps a valid template as read", () => {
     const t = parseTemplate(UTDT);
     expect(t?.sections.map((s) => s.kind)).toEqual(["fields", "cv", "text", "works", "links"]);
     expect(t?.file_name).toBe("PA - {LAST}, {FIRST}");
@@ -115,7 +115,7 @@ describe("fileNameFor", () => {
 describe("cvRows", () => {
   const item = (id: string, kind: string, year: string | null, confirmed = true) => ({ id, kind, year, confirmed, title: id }) as unknown as CvItem;
   const cv = [item("p1", "prize", "2021"), item("g1", "grant", "2024"), item("s1", "solo", "2025"), item("p0", "prize", null, false)];
-  it("[caso:utdt-2027] answers a group with every kind it covers, newest first, confirmed ones ticked", () => {
+  it("answers a group with every kind it covers, newest first, confirmed ones ticked", () => {
     expect(cvRows(cv, "award").map((r) => [r.item.id, r.checked])).toEqual([["g1", true], ["p1", true], ["p0", false]]);
   });
   it("puts residencies with courses when the call has no residency group of its own", () => {
