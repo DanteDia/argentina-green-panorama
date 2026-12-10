@@ -11,7 +11,7 @@ import type { CvItem, CvKind, Program } from "@/lib/arte/types";
 import { loadStudio } from "@/lib/arte/data";
 import { loadHistory } from "@/lib/arte/history-data";
 import { complete } from "@/lib/arte/llm";
-import { buildTextPrompt } from "@/lib/arte/template-text";
+import { buildTextPrompt, fitWords } from "@/lib/arte/template-text";
 import { buildAssemblePrompt, buildGuidePrompt, parseGuide } from "@/lib/arte/guide";
 import type { GuideState } from "@/lib/arte/template";
 
@@ -151,22 +151,26 @@ export type DraftResult = { ok: true; text: string } | { ok: false; error: "limi
 export async function draftText(applicationId: string, sectionIndex: number, current?: string, note?: string): Promise<DraftResult> {
   const { user, supabase } = await requireUser();
   const [{ data: app }, studio] = await Promise.all([
-    supabase.from("arte_applications").select("template, arte_programs(*)").eq("id", applicationId).single(),
+    supabase.from("arte_applications").select("template, answers, arte_programs(*)").eq("id", applicationId).single(),
     loadStudio(supabase, user.id),
   ]);
-  const section = parseTemplate(app?.template)?.sections[sectionIndex];
+  const sections = parseTemplate(app?.template)?.sections ?? [];
+  const section = sections[sectionIndex];
   if (!app || !studio.profile || section?.kind !== "text") return { ok: false, error: "profile" };
   const program = app.arte_programs as unknown as Program;
   const { data: granted, error: capError } = await supabase.rpc("claim_arte_ai");
   if (capError || granted !== true) return { ok: false, error: "limit" };
   const history = await loadHistory(program.id, studio.profile).catch(() => null);
   const jury = history?.editions.find((e) => e.year === history.latestJuryYear)?.jury ?? [];
-  const { system, prompt } = buildTextPrompt({
+  const saved = parseAnswers(app.answers).texts ?? {};
+  const others = sections.flatMap((s, i) => (s.kind === "text" && i !== sectionIndex && saved[i]?.trim() ? [{ title: s.title, text: saved[i] }] : []));
+  const { system, prompt } = buildTextPrompt({ others,
     profile: studio.profile, works: studio.works, cv: studio.cv, texts: studio.texts, program, section,
     jury: jury.map((p) => ({ name: p.name, context: p.context })), current: current?.slice(0, 10_000), note: note?.slice(0, 500),
   });
-  const text = await complete(prompt, { system, maxTokens: Math.min(6000, Math.max(1800, (section.max_words ?? 0) * 3)) });
-  if (!text) return { ok: false, error: "ai" };
+  const raw = await complete(prompt, { system, maxTokens: Math.min(6000, Math.max(1800, (section.max_words ?? 0) * 3)) });
+  if (!raw) return { ok: false, error: "ai" };
+  const text = section.max_words ? fitWords(raw, section.max_words) : raw;   // the model overshoots by a few words now and then
   const { texts } = await saveAnswers(applicationId, { texts: { [sectionIndex]: text } });
   return { ok: true, text: texts[sectionIndex] ?? text };   // as stored, accents included
 }
