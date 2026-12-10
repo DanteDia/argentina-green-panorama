@@ -8,9 +8,10 @@ import { loadPrivate } from "@/lib/arte/private-data";
 import { TemplateForm, type FormSection, type WorkCard } from "@/components/arte/TemplateForm";
 import type { ArteWork } from "@/lib/arte/types";
 import { InstructionsUpload } from "@/components/arte/InstructionsUpload";
+import { AutoFormRead } from "@/components/arte/AutoFormRead";
 import { asLang, tr } from "@/lib/arte/i18n";
 
-// reading a PDF with Claude can take most of a minute
+// reading a PDF, or the call's online form, with Claude can take most of a minute
 export const maxDuration = 60;
 
 export default async function Formato({ params }: { params: Promise<{ id: string; lang: string }> }) {
@@ -18,12 +19,12 @@ export default async function Formato({ params }: { params: Promise<{ id: string
   const t = tr(asLang(l));
   const { user, supabase } = await requireUser();
   const [{ data: app }, studio, priv] = await Promise.all([
-    supabase.from("arte_applications").select("id, template, answers, arte_programs(name, closes_at)").eq("id", id).maybeSingle(),
+    supabase.from("arte_applications").select("id, template, answers, arte_programs(name, closes_at, url)").eq("id", id).maybeSingle(),
     loadStudio(supabase, user.id),
     loadPrivate(supabase, user.id),
   ]);
   if (!app) notFound();
-  const program = app.arte_programs as unknown as { name: string; closes_at: string | null };
+  const program = app.arte_programs as unknown as { name: string; closes_at: string | null; url: string | null };
   const template = parseTemplate(app.template);
   const sections = template && studio.profile
     ? await formSections(template, parseAnswers(app.answers), { ...studio, profile: studio.profile }, priv, user.email ?? null, program.closes_at, supabase)
@@ -34,7 +35,7 @@ export default async function Formato({ params }: { params: Promise<{ id: string
       <Link href={`/arte/postulaciones/${id}`} className="eyebrow">← {program.name}</Link>
       <h1 className="display mt-3 text-3xl leading-tight">{t("Formato de la convocatoria", "The call's format")}</h1>
       {!template ? (
-        <section className="card mt-6 p-5"><InstructionsUpload applicationId={id} /></section>
+        <section className="card mt-6 p-5">{program.url ? <AutoFormRead applicationId={id} /> : <InstructionsUpload applicationId={id} />}</section>
       ) : (
         <>
           {(template.file_name || template.max_mb || template.notes.length > 0) && (

@@ -3,6 +3,7 @@ import { fixAccents } from "@/lib/arte/accents";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { readInstructions } from "@/lib/arte/instructions";
+import { readCallForm } from "@/lib/arte/web-form";
 import { CV_GROUPS, CV_NOTE_MAX, GROUP_KINDS, fieldKey, parseAnswers, parseTemplate, type Answers, type CvGroup } from "@/lib/arte/template";
 import { savePrivate } from "@/lib/arte/private-data";
 import { CV_KINDS } from "@/lib/arte/cv";
@@ -31,13 +32,42 @@ export async function setTemplate(applicationId: string, form: FormData): Promis
   if (capError || granted !== true) return { ok: false, error: "limit" };
   const template = parseTemplate(await readInstructions(pdf ? { pdf: Buffer.from(await pdf.arrayBuffer()) } : { text }));
   if (!template) return { ok: false, error: "read" };
+  await saveTemplate(supabase, applicationId, own.answers, template);
+  return { ok: true };
+}
+
+export type AutoTemplateResult = { ok: true } | { ok: false; error: "noform" | "limit" | "read" | "unavailable" };
+
+/** Read the call's online application form from its own page (or the page its "Apply" link leads to), with no upload.
+ *  Runs when the artist opens the format of an application that has none. The page is fetched before any model call,
+ *  so a call with no readable form costs nothing from the AI cap. */
+export async function autoTemplate(applicationId: string): Promise<AutoTemplateResult> {
+  const started = Date.now();
+  const { supabase } = await requireUser();
+  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "unavailable" };
+  const { data: own } = await supabase.from("arte_applications").select("id, answers, template, arte_programs(url)").eq("id", applicationId).maybeSingle();
+  if (!own) return { ok: false, error: "noform" };
+  if (parseTemplate(own.template)) return { ok: true };   // read already (another tab, or a double mount)
+  const url = (own.arte_programs as unknown as { url: string | null } | null)?.url;
+  const form = url ? await readCallForm(url) : null;
+  if (!form) return { ok: false, error: "noform" };
+  const { data: granted, error: capError } = await supabase.rpc("claim_arte_ai");
+  if (capError || granted !== true) return { ok: false, error: "limit" };
+  // the route has 60 s: the model gets what the page search left, so it ends with an answer, not a killed request
+  const template = parseTemplate(await readInstructions({ form }, Math.max(20_000, 55_000 - (Date.now() - started))));
+  if (!template) return { ok: false, error: "read" };
+  template.notes = [`↗ ${form.url}`, ...template.notes].slice(0, 7);   // where the artist fills it in, in no language
+  await saveTemplate(supabase, applicationId, own.answers, template);
+  return { ok: true };
+}
+
+async function saveTemplate(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], applicationId: string, rawAnswers: unknown, template: NonNullable<ReturnType<typeof parseTemplate>>) {
   // texts are keyed by section index: a re-read keeps each one only where the new template still has a text section
-  const answers = parseAnswers(own.answers);
+  const answers = parseAnswers(rawAnswers);
   const texts = Object.fromEntries(Object.entries(answers.texts ?? {}).filter(([i]) => template.sections[Number(i)]?.kind === "text"));
   const { error } = await supabase.from("arte_applications").update({ template, answers: { ...answers, texts }, updated_at: new Date().toISOString() }).eq("id", applicationId);
   if (error) throw new Error(error.message);
   revalidatePath("/arte/[lang]/(app)/postulaciones/[id]/formato", "page");
-  return { ok: true };
 }
 
 const MAX_VALUE = 2_000;   // a field is a line; a text section is a page or two

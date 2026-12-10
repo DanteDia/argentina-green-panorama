@@ -31,16 +31,24 @@ Section kinds:
 - "works": documentation of works. max_images, since_years (e.g. "últimos 3 años" is 3), sheet true when each image needs its technical information, note for any other rule.
 - "links": links the call asks for or allows (video, sound, social posts, a message to the jury), with max_minutes and optional.
 
-new_page is true when the call says the section starts a page ("1.ª página", "carátula"). file_name is the required file name with {LAST} for the surname and {FIRST} for the names (e.g. "PA - {LAST}, {FIRST}"), or null. max_mb is the size limit in MB, or null. notes are other format rules worth showing the artist, in the call's words (at most 6). Leave out what the artist does outside the document (an online form, a separate scholarship request). Unused keys of a section are empty arrays, null, or false.`;
+new_page is true when the call says the section starts a page ("1.ª página", "carátula"). file_name is the required file name with {LAST} for the surname and {FIRST} for the names (e.g. "PA - {LAST}, {FIRST}"), or null. max_mb is the size limit in MB, or null. notes are other format rules worth showing the artist, in the call's words (at most 6). Leave out what the artist does outside the document (an online form, a separate scholarship request), unless what you are reading is the online form itself. Unused keys of a section are empty arrays, null, or false.`;
+
+// A call's online form, as web-form.ts writes it: the form is what the artist fills, so here nothing is left out.
+const FORM_ASK = (url: string) => `This is the call's online application form (${url}), as text: each question with its label, then a marker in brackets for the answer it takes ("short answer", "long answer", "tick", "choose from", "file upload", with "required" and any length limit), then the form's own help text. The artist fills this form online: describe every question in the form's order as the sections, instead of a document to hand in.
+- Personal and contact questions go in "fields". A question with choices keeps them in its label, e.g. "Proficiency of English language (Elementary / Limited working / Professional working / Full professional / Native)".
+- Written answers go in "text", one section per question, with its help text as prompts and max_words from the form's limit (characters ÷ 6, rounded down).
+- Image uploads of the artist's work go in "works" (max_images from the form). Links to video or sound and other uploads (a portfolio file) go in "links".
+- What the artist must accept (fees, deposits, terms) goes in notes, in the form's words, first.
+file_name and max_mb are null unless the form names a file.`;
 
 /** The model's raw answer (to be checked with parseTemplate), or null without a key or on any failure. */
-export async function readInstructions(input: { pdf?: Buffer; text?: string }): Promise<unknown | null> {
-  if (!process.env.ANTHROPIC_API_KEY || (!input.pdf && !input.text)) return null;
+export async function readInstructions(input: { pdf?: Buffer; text?: string; form?: { url: string; text: string } }, timeoutMs = 55_000): Promise<unknown | null> {
+  if (!process.env.ANTHROPIC_API_KEY || (!input.pdf && !input.text && !input.form)) return null;
   try {
-    const client = new Anthropic({ timeout: 55_000, maxRetries: 0 });
+    const client = new Anthropic({ timeout: timeoutMs, maxRetries: 0 });
     const doc: Anthropic.Beta.BetaContentBlockParam = input.pdf
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: input.pdf.toString("base64") } }
-      : { type: "text", text: input.text!.slice(0, 30_000) };
+      : { type: "text", text: (input.form ? input.form.text : input.text!).slice(0, 30_000) };
     const r = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 16_000,
@@ -48,7 +56,7 @@ export async function readInstructions(input: { pdf?: Buffer; text?: string }): 
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system: SYSTEM,
-      messages: [{ role: "user", content: [doc, { type: "text", text: "Describe the document this call asks for." }] }],
+      messages: [{ role: "user", content: [doc, { type: "text", text: input.form ? FORM_ASK(input.form.url) : "Describe the document this call asks for." }] }],
     });
     if (r.stop_reason !== "end_turn") {
       console.error(`[arte/instructions] ${r.model}: stop_reason=${r.stop_reason}`);
