@@ -72,7 +72,7 @@ async function formSections(template: AppTemplate, answers: Answers, studio: Stu
   const card = (w: ArteWork): WorkCard => ({ id: w.id, title: w.title, year: w.year, technique: w.technique, dimensions: w.dimensions, description: w.description || w.concept || null, thumb: thumbs[w.images[0]] ?? null });
   return template.sections.map((s, index): FormSection => {
     switch (s.kind) {
-      case "fields": return { kind: "fields", title: s.title, fields: resolveFields(s.fields, { profile: studio.profile, priv, authEmail, closesAt }) };
+      case "fields": return { kind: "fields", title: s.title, fields: resolveFields(s.fields, { profile: studio.profile, priv, authEmail, closesAt, app: answers.fields }) };
       case "cv": return { kind: "cv", title: s.title, groups: s.groups.map((g) => ({ ...g, rows: cvRows(studio.cv, g.key, answers.cv?.[g.key], groups).map(({ item, checked }) => ({ id: item.id, title: item.title, org: item.org, year: item.year, until: item.until ?? null, checked, note: answers.notes?.[`cv:${item.id}`] ?? "" })) })) };
       case "text": return { kind: "text", title: s.title, index, prompts: s.prompts, max_words: s.max_words, text: answers.texts?.[index] ?? "" };
       case "works": return {

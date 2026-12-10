@@ -49,7 +49,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const base = { title: s.title, new_page: s.new_page };
     switch (s.kind) {
       case "fields": {
-        const fs = resolveFields(s.fields, { profile, priv, authEmail: auth.user!.email ?? null, closesAt: program.closes_at });
+        const fs = resolveFields(s.fields, { profile, priv, authEmail: auth.user!.email ?? null, closesAt: program.closes_at, app: answers.fields });
         missingFields[i] = fs.filter((f) => !f.value && !f.optional).length;
         return { ...base, kind: "fields", rows: fs.filter((f) => f.value || !f.optional).map((f) => [f.label, f.value]) };
       }

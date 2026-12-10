@@ -74,10 +74,13 @@ const MAX_VALUE = 2_000;   // a field is a line; a text section is a page or two
 const MAX_ANSWER = 12_000;
 
 /** Save one personal datum the template asked for, once and for every later application. */
-export async function savePrivateField(key: string, value: string) {
+/** Save one field. The artist's data is kept for later applications; a call's own question (custom:) is also this
+ *  application's answer, so another call asking the same thing shows it only to confirm. */
+export async function saveField(applicationId: string, key: string, value: string) {
   if (fieldKey(key) !== key || value.length > MAX_VALUE) throw new Error("Dato inválido");
   const { user, supabase } = await requireUser();
   await savePrivate(supabase, user.id, { [key]: value });
+  if (key.startsWith("custom:")) await saveAnswers(applicationId, { fields: { [key]: value } });
 }
 
 export async function clearPrivate() {
@@ -96,8 +99,13 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
   const now = parseAnswers(data.answers);
   const texts = Object.fromEntries(Object.entries(parseAnswers(patch).texts ?? {}).map(([k, v]) => [k, fixAccents(v)]));
   const notes = Object.fromEntries(Object.entries(parseAnswers(patch).notes ?? {}).map(([k, v]) => [k, fixAccents(v.trim().slice(0, k.startsWith("cv:") ? CV_NOTE_MAX : 400))]));
+  const fields = { ...now.fields };
+  for (const [k, v] of Object.entries(parseAnswers(patch).fields ?? {})) {
+    if (!k.startsWith("custom:") || fieldKey(k) !== k || v.length > MAX_VALUE) continue;
+    if (v.trim()) fields[k] = v.trim(); else delete fields[k];
+  }
   const next: Answers = {
-    texts: { ...now.texts, ...texts }, links: { ...now.links, ...parseAnswers(patch).links },
+    fields, texts: { ...now.texts, ...texts }, links: { ...now.links, ...parseAnswers(patch).links },
     cv: { ...now.cv, ...parseAnswers(patch).cv }, works: parseAnswers(patch).works ?? now.works, notes: { ...now.notes, ...notes },
   };
   const { error } = await supabase.from("arte_applications").update({ answers: next, updated_at: new Date().toISOString() }).eq("id", applicationId);
