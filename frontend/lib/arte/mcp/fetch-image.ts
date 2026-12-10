@@ -10,7 +10,8 @@ const MAX_SIDE = 2400;
  *  image/*, and sharp must decode it: what is stored is always a freshly encoded JPEG, never the bytes as fetched. */
 export async function fetchImage(url: string): Promise<Buffer> {
   const got = await safeFetch(url, {
-    maxBytes: MAX_IMAGE_BYTES, timeoutMs: 20_000,
+    // per hop, and up to 4 hops: 12 s keeps the worst case (48 s) inside the route's 60 s, so it ends with an error, not a kill
+    maxBytes: MAX_IMAGE_BYTES, timeoutMs: 12_000,
     headers: { accept: "image/*", "user-agent": "Escena/1.0 (+https://industriesverified.com/arte)" },
     accept: (type) => /^image\//i.test(type.trim()),
   });
