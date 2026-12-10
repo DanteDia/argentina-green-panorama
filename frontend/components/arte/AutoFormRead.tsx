@@ -11,16 +11,16 @@ import { useTr } from "./LangProvider";
 export function AutoFormRead({ applicationId }: { applicationId: string }) {
   const t = useTr(), router = useRouter();
   const key = `arte-auto-form:${applicationId}`;
-  const [state, setState] = useState<"reading" | "noform" | "limit" | "read">("reading");
+  const [state, setState] = useState<"reading" | "noform" | "limit" | "read" | "unavailable">("reading");
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const before = sessionStorage.getItem(key) as "noform" | "limit" | "read" | null;
+    const before = sessionStorage.getItem(key) as "noform" | "limit" | "read" | "unavailable" | null;
     (before ? Promise.resolve({ ok: false as const, error: before }) : autoTemplate(applicationId))
       .then((r) => {
         if (r.ok) { router.refresh(); return; }
-        const s = r.error === "limit" || r.error === "read" ? r.error : "noform";
+        const s = r.error;
         sessionStorage.setItem(key, s);
         setState(s);
       })
@@ -28,14 +28,18 @@ export function AutoFormRead({ applicationId }: { applicationId: string }) {
   }, [applicationId, key, router]);
 
   if (state === "reading") return (
-    <p role="status" aria-busy="true" className="text-sm muted">
-      {t("Leyendo el formulario de la convocatoria en su sitio… puede tardar un minuto.", "Reading the call's application form on its site… this can take a minute.")}
-    </p>
+    <div className="space-y-3">
+      <p role="status" aria-busy="true" className="text-sm muted">
+        {t("Leyendo el formulario de la convocatoria en su sitio… puede tardar un minuto. Si ya tenés el instructivo, podés subirlo.", "Reading the call's application form on its site… this can take a minute. If you have the instructions, you can upload them.")}
+      </p>
+      <InstructionsUpload applicationId={applicationId} />
+    </div>
   );
   return (
     <div className="space-y-3">
       <p role="status" className="text-sm text-[var(--warn)]">{
-        state === "limit" ? t("Llegaste al límite de ayudas de IA de hoy. Probá mañana o subí el instructivo.", "You reached today's AI limit. Try tomorrow or upload the instructions.")
+        state === "unavailable" ? t("La lectura con IA no está disponible acá.", "AI reading isn't available here.")
+        : state === "limit" ? t("Llegaste al límite de ayudas de IA de hoy. Probá mañana o subí el instructivo.", "You reached today's AI limit. Try tomorrow or upload the instructions.")
         : state === "read" ? t("Encontramos el formulario pero no pudimos leerlo.", "We found the form but couldn't read it.")
         : t("No encontramos un formulario en el sitio de la convocatoria.", "We didn't find a form on the call's site.")}</p>
       <InstructionsUpload applicationId={applicationId} />

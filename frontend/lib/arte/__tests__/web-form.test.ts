@@ -21,6 +21,10 @@ describe("formsIn", () => {
     expect(formsIn('<form><input type="search" name="s"><button>Go</button></form>')).toBeNull();
     expect(formsIn('<form><input name="u"><input type="password" name="p"><input name="x"></form>')).toBeNull();
     expect(formsIn('<form><input type="email"><input type="hidden"><input type="submit"></form>')).toBeNull();
+    // Mailchimp's embed (with its honeypot) and a Contact Form 7 contact form are not applications
+    expect(formsIn('<form action="https://x.us1.list-manage.com/subscribe/post" method="post"><input type="email" name="EMAIL"><input name="FNAME"><input name="LNAME"><input type="text" tabindex="-1" name="b_x"><textarea name="m"></textarea></form>')).toBeNull();
+    expect(formsIn('<form class="wpcf7-form"><input name="your-name"><input type="email" name="your-email"><textarea name="your-message"></textarea><input type="submit"></form>')).toBeNull();
+    expect(formsIn('<form><input><input><input><input><input><input></form>'), "no written answer or file: a registration, not an application").toBeNull();
   });
 });
 
@@ -31,7 +35,7 @@ describe("formText", () => {
       <label>Statement</label><textarea maxlength="600"></textarea>
       <label>Discipline</label><select aria-required="true"><option>Painting</option><option>Video &amp; sound</option></select>
       <input type="checkbox" id="c"><label for="c">I accept the fee</label>
-      <input type="file" accept=".pdf">
+      <input type="file" accept=".pdf"><input type="email" name="e"><input name="x">
       <input type="hidden" name="token" value="SECRET"></form>`)!;
     expect(t).toContain("Name * [short answer, max 80 characters, required]");
     expect(t).toContain("[long answer, max 600 characters]");
@@ -40,6 +44,12 @@ describe("formText", () => {
     expect(t).toContain("[tick] I accept the fee");
     expect(t).toContain("[file upload: .pdf]");
     expect(t).not.toContain("SECRET");
+  });
+});
+
+describe("decode", () => {
+  it("leaves a broken numeric entity as written instead of throwing", () => {
+    expect(() => applyLinks('<a href="/apply/">Apply &#99999999; &#x110000;</a>', "https://a.org/x/")).not.toThrow();
   });
 });
 

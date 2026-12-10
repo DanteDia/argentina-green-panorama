@@ -42,6 +42,7 @@ export type AutoTemplateResult = { ok: true } | { ok: false; error: "noform" | "
  *  Runs when the artist opens the format of an application that has none. The page is fetched before any model call,
  *  so a call with no readable form costs nothing from the AI cap. */
 export async function autoTemplate(applicationId: string): Promise<AutoTemplateResult> {
+  const started = Date.now();
   const { supabase } = await requireUser();
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "unavailable" };
   const { data: own } = await supabase.from("arte_applications").select("id, answers, template, arte_programs(url)").eq("id", applicationId).maybeSingle();
@@ -52,9 +53,10 @@ export async function autoTemplate(applicationId: string): Promise<AutoTemplateR
   if (!form) return { ok: false, error: "noform" };
   const { data: granted, error: capError } = await supabase.rpc("claim_arte_ai");
   if (capError || granted !== true) return { ok: false, error: "limit" };
-  const template = parseTemplate(await readInstructions({ form }));
+  // the route has 60 s: the model gets what the page search left, so it ends with an answer, not a killed request
+  const template = parseTemplate(await readInstructions({ form }, Math.max(20_000, 55_000 - (Date.now() - started))));
   if (!template) return { ok: false, error: "read" };
-  template.notes = [`Online form: ${form.url}`, ...template.notes].slice(0, 7);   // where the artist fills it in
+  template.notes = [`↗ ${form.url}`, ...template.notes].slice(0, 7);   // where the artist fills it in, in no language
   await saveTemplate(supabase, applicationId, own.answers, template);
   return { ok: true };
 }

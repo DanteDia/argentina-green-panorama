@@ -11,8 +11,11 @@ const MAX_TEXT = 30_000;
 const APPLY = /\b(apply|application|bewerb\w*|aplica\w*|postula\w*|inscri\w*|candidat\w*|submit)\b/i;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-const decode = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
-  e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e.toLowerCase()] ?? m);
+const decode = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => {
+  if (e[0] !== "#") return ENTITIES[e.toLowerCase()] ?? m;
+  const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+  return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;   // a broken entity stays as written, never throws
+});
 const attr = (tag: string, name: string) => new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, "i").exec(tag)?.[2];
 const required = (tag: string) => /\srequired(\s|=|>|\/)/i.test(tag) || attr(tag, "aria-required") === "true";
 
@@ -27,10 +30,15 @@ function marker(tag: string): string {
   return ` [${type === "text" ? "short" : type} answer${max ? `, max ${max} characters` : ""}${req}] `;
 }
 
-/** A form's questions as plain text, or null for a form too small to be an application (search, login, newsletter). */
+const NEWSLETTER = /list-manage\.com|mailchimp|mc4wp|newsletter|subscribe|suscrib|mailerlite|sendinblue|brevo|klaviyo/i;
+
+/** A form's questions as plain text, or null for a form that is not an application: search, login, a newsletter
+ *  signup or a contact form. An application asks at least 5 things, and something written at length or a file. */
 export function formText(form: string): string | null {
+  const open = /<form\b[^>]*>/i.exec(form)?.[0] ?? "";
   const fields = (form.match(/<(textarea|select)\b|<input\b(?![^>]*type\s*=\s*["']?(hidden|submit|button|reset|image)\b)/gi) ?? []).length;
-  if (fields < 3 || /type\s*=\s*["']?password/i.test(form)) return null;
+  const long = /<textarea\b|<input\b[^>]*type\s*=\s*["']?file/i.test(form);
+  if (fields < 5 || !long || /type\s*=\s*["']?password/i.test(form) || NEWSLETTER.test(open)) return null;
   const text = form
     .replace(/<!--[\s\S]*?-->|<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<textarea\b[^>]*>[\s\S]*?<\/textarea>/gi, (t) => {
@@ -81,19 +89,26 @@ export function applyLinks(html: string, pageUrl: string): string[] {
   return found.sort((a, b) => b.score - a.score).slice(0, 3).map((x) => x.key);
 }
 
-async function page(url: string): Promise<{ url: string; html: string } | null> {
-  const r = await safeFetch(url, { maxBytes: 3 * 1024 * 1024, headers: { "user-agent": UA, "accept-language": "en,es;q=0.8" } });
-  return r && r.contentType.includes("html") ? { url: r.url, html: r.body.toString("utf8") } : null;
+async function page(url: string, deadline: number): Promise<{ url: string; html: string } | null> {
+  const left = deadline - Date.now();
+  if (left < 1000) return null;
+  const r = await safeFetch(url, { maxBytes: 3 * 1024 * 1024, timeoutMs: Math.min(6000, left), headers: { "user-agent": UA, "accept-language": "en,es;q=0.8" } });
+  if (!r || !r.contentType.includes("html")) return null;
+  const charset = /charset=([\w-]+)/i.exec(r.contentType)?.[1];
+  let html: string;
+  try { html = new TextDecoder(charset || "utf-8").decode(r.body); } catch { html = r.body.toString("utf8"); }   // older sites send latin-1
+  return { url: r.url, html };
 }
 
 /** The call's application form, from its page or a page its "Apply" links lead to (one hop). Null when neither has one. */
-export async function readCallForm(url: string): Promise<{ url: string; text: string } | null> {
-  const first = await page(url);
+export async function readCallForm(url: string, budgetMs = 15_000): Promise<{ url: string; text: string } | null> {
+  const deadline = Date.now() + budgetMs;   // the whole search, so the model keeps most of the request's minute
+  const first = await page(url, deadline);
   if (!first) return null;
   const here = formsIn(first.html);
   if (here) return { url: first.url, text: here };
   for (const next of applyLinks(first.html, first.url)) {   // one hop, the best few candidates
-    const second = await page(next);
+    const second = await page(next, deadline);
     const there = second && formsIn(second.html);
     if (there) return { url: second.url, text: there };
   }

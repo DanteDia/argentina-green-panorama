@@ -42,10 +42,10 @@ const FORM_ASK = (url: string) => `This is the call's online application form ($
 file_name and max_mb are null unless the form names a file.`;
 
 /** The model's raw answer (to be checked with parseTemplate), or null without a key or on any failure. */
-export async function readInstructions(input: { pdf?: Buffer; text?: string; form?: { url: string; text: string } }): Promise<unknown | null> {
+export async function readInstructions(input: { pdf?: Buffer; text?: string; form?: { url: string; text: string } }, timeoutMs = 55_000): Promise<unknown | null> {
   if (!process.env.ANTHROPIC_API_KEY || (!input.pdf && !input.text && !input.form)) return null;
   try {
-    const client = new Anthropic({ timeout: 55_000, maxRetries: 0 });
+    const client = new Anthropic({ timeout: timeoutMs, maxRetries: 0 });
     const doc: Anthropic.Beta.BetaContentBlockParam = input.pdf
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: input.pdf.toString("base64") } }
       : { type: "text", text: (input.form ? input.form.text : input.text!).slice(0, 30_000) };
