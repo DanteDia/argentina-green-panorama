@@ -30,6 +30,7 @@ the application: the questionnaire only exists on the site, behind "Apply".
   questions. The platform could break them into easier questions or give tips, drawing on the program, past
   participants and the artist's context, behind a toggle, without making the artist feel the AI writes their
   thoughts.
+- There is no "save for later" button while filling an application. Dante: that's really needed.
 
 ## What changed
 
@@ -45,6 +46,7 @@ the application: the questionnaire only exists on the site, behind "Apply".
 | A practice question is answered from the profile's disciplines and the works' techniques, to confirm | #84 | `reuse.test.ts`, `template.test.ts`: "a practice question is answered from the profile's disciplines…" |
 | Link fields offer the links on the artist's works, and still take any other | #84 | none (a native datalist) |
 | "Pensarlo conmigo" on text sections, off until opened: curator tips from the program, its jury and past participants; 3–5 small personal questions; the text is then joined from the artist's answers only | #85 | `guide.test.ts` |
+| A "Guardar y seguir después" button in the form's sticky header: waits for the last field to save and goes back to the application, or stays and shows what didn't save | this PR | none (no component tests in the repo) |
 
 ## Still open
 
