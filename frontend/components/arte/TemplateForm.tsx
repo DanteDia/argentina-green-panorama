@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { addCvItem, clearPrivate, draftText, moveCvItem, saveAnswers, saveField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
 import { CV_NOTE_MAX, GROUP_KINDS, SENSITIVE_KEYS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
 import { useLang, useTr } from "./LangProvider";
@@ -12,9 +12,9 @@ export interface WorkCard { id: string; title: string; year: string | null; tech
 export type FormSection = { title: string } & (
   | { kind: "fields"; fields: ResolvedField[] }
   | { kind: "cv"; groups: { key: CvGroup; label: string; columns: string[]; rows: CvRow[] }[] }
-  | { kind: "text"; index: number; prompts: string[]; max_words?: number; text: string }
+  | { kind: "text"; index: number; prompts: string[]; max_words?: number; text: string; past: { label: string; text: string }[] }
   | { kind: "works"; max: number; since?: string; outsideWindow: boolean; chosen: WorkCard[]; others: WorkCard[] }
-  | { kind: "links"; items: (LinkItem & { value: string; note?: string })[] }
+  | { kind: "links"; items: (LinkItem & { value: string; note?: string })[]; suggestions: { label: string; url: string }[] }
 );
 
 /** Run a save; resolves true when it stuck. `id` names what is saved, so a failure stays shown until that same thing saves. */
@@ -61,7 +61,7 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
             {s.kind === "cv" && <Cv applicationId={applicationId} groups={s.groups} save={save} />}
             {s.kind === "text" && <TextPart applicationId={applicationId} s={s} save={save} />}
             {s.kind === "works" && <Works applicationId={applicationId} s={s} save={save} />}
-            {s.kind === "links" && <Links applicationId={applicationId} items={s.items} save={save} failed={failed} />}
+            {s.kind === "links" && <Links applicationId={applicationId} items={s.items} suggestions={s.suggestions} save={save} failed={failed} />}
           </div>
         </section>
       ))}
@@ -221,6 +221,17 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
       {s.prompts.length > 0 && <ul className="mb-2 list-disc pl-5 text-sm muted">{s.prompts.map((p) => <li key={p}>{p}</li>)}</ul>}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {text && <input className="input min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Indicación para otra versión: más corto, menos académico, hablá más del proceso…", "A note for another version: shorter, less academic, more about process…")} />}
+        {s.past.length > 0 && (
+          <select className="input w-auto" value="" disabled={writing} aria-label={t("Usar un texto anterior", "Use an earlier text")}
+            onChange={(e) => {
+              const v = s.past[Number(e.target.value)]?.text;
+              if (!v || (text.trim() && !window.confirm(t("¿Reemplazar lo que escribiste por ese texto?", "Replace what you wrote with that text?")))) return;
+              setText(v); void store(v);
+            }}>
+            <option value="">{t("Usar un texto anterior…", "Use an earlier text…")}</option>
+            {s.past.map((p, i) => <option key={i} value={i}>{p.label}</option>)}
+          </select>
+        )}
         <button type="button" className="btn btn-ghost" disabled={writing} aria-busy={writing} onClick={draft}>{writing ? t("Escribiendo…", "Writing…") : text ? t("Rehacer con IA", "Redo with AI") : t("Escribir un borrador con IA", "Write a draft with AI")}</button>
       </div>
       {msg && <p className="mb-2 text-sm text-[var(--warn)]">{msg}</p>}
@@ -271,17 +282,24 @@ function Works({ applicationId, s, save }: { applicationId: string; s: Extract<F
   );
 }
 
-function Links({ applicationId, items, save, failed }: { applicationId: string; items: (LinkItem & { value: string; note?: string })[]; save: Save; failed: Set<string> }) {
-  return <div className="grid gap-2">{items.map((x) => <LinkInput key={x.label} applicationId={applicationId} x={x} save={save} failed={failed.has(`link-${x.label}`)} />)}</div>;
+function Links({ applicationId, items, suggestions, save, failed }: { applicationId: string; items: (LinkItem & { value: string; note?: string })[]; suggestions: { label: string; url: string }[]; save: Save; failed: Set<string> }) {
+  const list = useId();
+  return (
+    <div className="grid gap-2">
+      {/* the links already on the artist's works, offered as they type: they can still write any other */}
+      {suggestions.length > 0 && <datalist id={list}>{suggestions.map((x) => <option key={x.url} value={x.url} label={x.label} />)}</datalist>}
+      {items.map((x) => <LinkInput key={x.label} applicationId={applicationId} x={x} list={suggestions.length ? list : undefined} save={save} failed={failed.has(`link-${x.label}`)} />)}
+    </div>
+  );
 }
 
-function LinkInput({ applicationId, x, save, failed }: { applicationId: string; x: LinkItem & { value: string; note?: string }; save: Save; failed: boolean }) {
+function LinkInput({ applicationId, x, list, save, failed }: { applicationId: string; x: LinkItem & { value: string; note?: string }; list?: string; save: Save; failed: boolean }) {
   const t = useTr();
   const last = useRef(x.value);
   return (
     <label className="grid gap-1 text-sm">
       <span>{x.label}{x.max_minutes ? ` (${t("hasta", "up to")} ${x.max_minutes} min)` : ""}{x.optional ? <span className="muted"> · {t("opcional", "optional")}</span> : null}{failed ? <span className="text-[var(--warn)]"> · {t("no se guardó", "not saved")}</span> : null}</span>
-      <input className="input" type="url" placeholder="https://" defaultValue={x.value} aria-invalid={failed || undefined}
+      <input className="input" type="url" placeholder={list ? t("https:// o elegí uno de tus links", "https:// or pick one of your links") : "https://"} list={list} defaultValue={x.value} aria-invalid={failed || undefined}
         onBlur={async (e) => { const v = e.target.value.trim(); if (v !== last.current && await save(saveAnswers(applicationId, { links: { [x.label]: v } }), `link-${x.label}`)) last.current = v; }} />
       <Note applicationId={applicationId} noteKey={`link:${x.label}`} initial={x.note ?? ""} save={save} />
     </label>

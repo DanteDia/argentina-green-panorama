@@ -1,5 +1,6 @@
 // A call's own application format (read from its instructions by Claude) and how Escena fills it from the artist's data.
 // See docs/superpowers/specs/2026-12-08-application-templates-design.md
+import { practiceGuess } from "./reuse";
 import { todayAR } from "./dates";
 import { contactOf } from "./invite";
 import type { ArteProfile, ArteWork, CvItem, CvKind } from "./types";
@@ -88,7 +89,7 @@ export function parseTemplate(raw: unknown): AppTemplate | null {
 export type FieldSource = "profile" | "guess" | "private" | "saved" | "previous" | "derived" | "missing";
 export interface ResolvedField { key: string; label: string; value: string; source: FieldSource; optional: boolean }
 /** `app`: this application's answers to call-specific (custom:) questions. */
-export interface FieldSources { profile: ArteProfile; priv: Record<string, string>; authEmail: string | null; closesAt: string | null; app?: Record<string, string> }
+export interface FieldSources { profile: ArteProfile; priv: Record<string, string>; authEmail: string | null; closesAt: string | null; app?: Record<string, string>; techniques?: (string | null)[] }
 
 const country = (iso: string | null) => {
   if (!iso) return undefined;
@@ -129,7 +130,9 @@ export function resolveFields(fields: TemplateField[], src: FieldSources): Resol
     if (key.startsWith("custom:")) {
       // a call's own question («scheduling conflicts?», «how did you hear about us?»): answered per application
       if (src.app?.[key]) return out(src.app[key], "saved");
-      return out(priv[key], "previous");
+      if (priv[key]) return out(priv[key], "previous");
+      // «Fields of artistic practice (Painting / … / Other)»: what the profile and the works already say, to confirm
+      return out(practiceGuess(label, p.mediums ?? [], src.techniques ?? []), "guess");
     }
     if (priv[key]) return out(key === "birth_date" ? dmy(priv[key]) : priv[key], SENSITIVE_KEYS.includes(key) ? "private" : "saved");
     if (guesses[key]) return out(guesses[key], "guess");

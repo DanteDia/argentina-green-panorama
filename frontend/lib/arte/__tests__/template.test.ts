@@ -107,6 +107,12 @@ describe("resolveFields", () => {
     expect(frozenFields(tpl, { fields: {} }, priv), "an application that has its own answers is never touched").toBeNull();
     expect(frozenFields(tpl, {}, {})).toBeNull();
   });
+  it("[caso:glogauair-online] a practice question is answered from the profile's disciplines, to confirm", () => {
+    const k = "custom:fields_of_artistic_practice";
+    const r = resolveFields([f(k, "Fields of artistic practice (Painting / Sculpture / Installation / Video / Other)")],
+      { ...src, priv: {}, profile: { ...profile, mediums: ["Instalación"] }, techniques: ["Cerámica"] })[0];
+    expect(r).toMatchObject({ value: "Sculpture, Installation", source: "guess" });
+  });
   it("[caso:glogauair-online] only the address and the ID number are private; the rest of an artist's data is just saved", () => {
     const r = by(resolveFields(["address", "id_number", "postal_code", "phone", "birth_date", "city"].map((k) => f(k)),
       { ...src, priv: { address: "Calle 1", id_number: "1", postal_code: "1428", phone: "+54", birth_date: "1997-01-08", city: "CABA" } }));
