@@ -14,7 +14,7 @@ export async function issueUploadCode(db: SupabaseClient, userId: string, tokenH
   if (!w) throw new Error("Work not found");
   const { token: code, hash } = newToken();
   const expires = new Date(now.getTime() + UPLOAD_MINUTES * 60_000).toISOString();
-  const { data, error } = await db.from("arte_mcp_tokens").update({ upload_code_hash: hash, upload_work_id: w.id, upload_expires_at: expires })
+  const { data, error } = await db.from("arte_mcp_tokens").update({ upload_code_hash: hash, upload_work_id: w.id, upload_expires_at: expires, upload_prepared_at: null })
     .eq("token_hash", tokenHash).eq("user_id", userId).select("id").maybeSingle();
   if (error || !data) throw new Error("Could not create the upload link");
   return { code, expires_at: expires, title: w.title as string };
@@ -46,10 +46,22 @@ export async function consumeUploadCode(db: SupabaseClient, code: string, paths:
   const userId = row.user_id as string;
   const w = await workOf(db, userId, row.upload_work_id as string);
   if (!w) return null;
-  const add = ownPaths(paths.filter((p) => typeof p === "string"), userId).filter((p) => p.startsWith(`${userId}/works/`)).slice(0, 20);
+  // the work keeps at most 20 images, as add_work_image_from_url does
+  const room = Math.max(0, 20 - (w.images ?? []).length);
+  const add = ownPaths(paths.filter((p) => typeof p === "string"), userId).filter((p) => p.startsWith(`${userId}/works/`)).slice(0, room);
   if (add.length) {
     const { error } = await db.from("arte_works").update({ images: [...(w.images ?? []), ...add] }).eq("id", w.id).eq("user_id", userId);
     if (error) throw new Error(error.message);
   }
   return { added: add.length, title: w.title };
+}
+
+/** Marks a live code's upload URLs as handed out, once: true only the first time, so a code can't mint URLs again and
+ *  again while it lives. The update is conditional, so two concurrent requests can't both get them. */
+export async function claimUploadUrls(db: SupabaseClient, code: string, now = new Date()): Promise<boolean> {
+  if (!CODE.test(code)) return false;
+  const { data } = await db.from("arte_mcp_tokens").update({ upload_prepared_at: now.toISOString() })
+    .eq("upload_code_hash", hashToken(code)).is("revoked_at", null).is("upload_prepared_at", null).gt("upload_expires_at", now.toISOString())
+    .select("id").maybeSingle();
+  return !!data;
 }

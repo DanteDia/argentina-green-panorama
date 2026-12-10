@@ -1,4 +1,5 @@
 import "server-only";
+import { fetchImage } from "./fetch-image";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
@@ -61,10 +62,11 @@ export function registerTools(server: McpServer, db: SupabaseClient, userId: str
   tool("update_work", "Update fields of one of the artist's works; only the fields given change. Confirm first. / Actualizar una obra; confirmá antes.",
     T.updateWorkInput, (i) => T.updateWork(db, userId, i));
   tool("add_work_image_from_url", `Add a photo to a work from a public image URL (JPEG/PNG/WebP, up to 15 MB, ${IMAGES_PER_DAY} a day). / Sumar una foto a una obra desde una URL pública de imagen.`,
-    T.addWorkImageFromUrlInput, async (i) => {
+    // the daily fetch is counted only once the work is the artist's and has room: a wrong id costs nothing
+    T.addWorkImageFromUrlInput, (i) => T.addWorkImageFromUrl(db, userId, i, async (url) => {
       if (!(await claimImageFetch(db, tokenHash))) throw new Error(`Daily limit of ${IMAGES_PER_DAY} images reached. / Se alcanzó el límite diario de imágenes.`);
-      return T.addWorkImageFromUrl(db, userId, i);
-    });
+      return fetchImage(url);
+    }));
   tool("get_upload_link", "A one-time link (30 minutes) where the artist uploads photos from their device into one work. Use it when the images are not online. / Link de un solo uso para que el artista suba fotos a una obra desde su dispositivo.",
     T.getUploadLinkInput, (i) => T.getUploadLink(db, userId, i, tokenHash));
   tool("add_cv_items", "Add CV entries (shows, prizes, grants, residencies, education...). Entries already in the CV are skipped. Confirm first. / Sumar entradas al CV; las repetidas se omiten.",

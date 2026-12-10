@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addCvItems, createWork, escenaStatus, getCall, getProfile, getUploadLink, listWorks, updateProfile, updateWork } from "../mcp/tools";
 import type { History } from "../history";
 import { stubDb, type Call } from "./db-stub";
-import { checkUploadCode, consumeUploadCode } from "../mcp/upload";
+import { checkUploadCode, claimUploadUrls, consumeUploadCode } from "../mcp/upload";
 import { hashToken } from "../mcp/tokens";
 
 const A = "user-a", B = "user-b";
@@ -115,6 +115,12 @@ describe("profile", () => {
     const st = tables.arte_texts.filter((t) => t.kind === "statement");
     expect(st.at(-1)).toMatchObject({ user_id: A, body: "nuevo statement", version: 3 });
   });
+
+  it("update_profile renames without changing the public portfolio link", async () => {
+    const { db, tables } = stubDb({ arte_profiles: [profile(A)] });
+    await updateProfile(db, A, { name: "Ana P. Rossi" });
+    expect(tables.arte_profiles.find((p) => p.user_id === A)).toMatchObject({ name: "Ana P. Rossi", slug: "ana-perez" });
+  });
 });
 
 describe("escena_status", () => {
@@ -185,6 +191,24 @@ describe("one-time upload link", () => {
     expect(await checkUploadCode(db, code, later(7))).toBeNull();
     expect(await consumeUploadCode(db, code, ["user-a/works/again.jpg"], later(7))).toBeNull();
     expect(tables.arte_works[0].images).toHaveLength(2);
+  });
+
+  it("hands out upload URLs once per code, and a new link can ask again", async () => {
+    const { db } = setup();
+    const code = (await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", T0)).url.split("/").pop()!;
+    expect(await claimUploadUrls(db, code, later(1))).toBe(true);
+    expect(await claimUploadUrls(db, code, later(2))).toBe(false);
+    const next = (await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", later(3))).url.split("/").pop()!;
+    expect(await claimUploadUrls(db, next, later(4))).toBe(true);
+  });
+
+  it("never takes a work past 20 images", async () => {
+    const { db, tables } = setup();
+    tables.arte_works[0].images = Array.from({ length: 19 }, (_, i) => `user-a/works/${i}.jpg`);
+    const code = (await getUploadLink(db, A, { work_id: "w-a" }, "hash-a", T0)).url.split("/").pop()!;
+    const out = await consumeUploadCode(db, code, ["user-a/works/n1.jpg", "user-a/works/n2.jpg"], later(1));
+    expect(out?.added).toBe(1);
+    expect(tables.arte_works[0].images).toHaveLength(20);
   });
 
   it("expires after 30 minutes", async () => {
