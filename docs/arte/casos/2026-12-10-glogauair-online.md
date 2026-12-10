@@ -49,7 +49,8 @@ the application: the questionnaire only exists on the site, behind "Apply".
 | A practice question is answered from the profile's disciplines and the works' techniques, to confirm | #84 | `reuse.test.ts`, `template.test.ts`: "a practice question is answered from the profile's disciplines…" |
 | Link fields offer the links on the artist's works, and still take any other | #84 | none (a native datalist) |
 | "Pensarlo conmigo" on text sections, off until opened: curator tips from the program, its jury and past participants; 3–5 small personal questions; the text is then joined from the artist's answers only | #85 | `guide.test.ts` |
-| Drafts know what each text is (statement: the practice as a whole; project: one concrete project, with what the material doesn't say left in brackets; motivation; bio in third person), see the application's other texts so they don't repeat them, and are cut at the last full sentence within the limit | this PR | `template-text.test.ts`: "tells an artist statement from a project description…", "says what a statement and a project are…", "passes the application's other texts…", "cuts an overlong text…" |
+| Drafts know what each text is (statement: the practice as a whole; project: one concrete project, with what the material doesn't say left in brackets; motivation; bio in third person), see the application's other texts so they don't repeat them, and are cut at the last full sentence within the limit | #86 | `template-text.test.ts`: "tells an artist statement from a project description…", "says what a statement and a project are…", "passes the application's other texts…", "cuts an overlong text…" |
+| A "Guardar y seguir después" button in the form's sticky header: saves the field being edited, waits for every save, and goes back to the application (asking first if something didn't save) | this PR | none (no component tests in the repo) |
 
 ## Still open
 

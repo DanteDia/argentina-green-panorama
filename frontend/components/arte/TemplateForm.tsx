@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
 import { addCvItem, assembleText, clearPrivate, draftText, guideText, moveCvItem, saveAnswers, saveField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
@@ -27,6 +28,9 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const router = useRouter();
+  const failedIds = useRef(new Set<string>());   // `failed` as of now, for code that awaits saves and can't wait for a render
   const [version, setVersion] = useState(0);   // bumped after deleting private data: the fields remount with what is left
   const inFlight = useRef(new Set<Promise<unknown>>());   // the download waits for these: clicking it blurs the field being edited
   const save: Save = async (p, id) => {
@@ -34,10 +38,12 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
     setPending((n) => n + 1);
     try {
       await p;
+      failedIds.current.delete(id);
       setFailed((f) => { const n = new Set(f); n.delete(id); return n; });
       setSaved(true);
       return true;
     } catch {
+      failedIds.current.add(id);
       setFailed((f) => new Set(f).add(id));
       return false;
     } finally { inFlight.current.delete(p); setPending((n) => n - 1); }
@@ -48,11 +54,25 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
   };
   return (
     <div className="space-y-4">
-      <p className="sticky top-2 z-10 text-right text-xs muted" aria-live="polite">{
-        failed.size ? <span className="text-[var(--warn)]">{t("Algo no se guardó: revisá lo marcado y probá de nuevo.", "Something didn't save: check what's marked and try again.")}</span>
-          : pending ? t("Guardando…", "Saving…") : saved ? t("Guardado: podés cerrar y seguir después", "Saved: you can close and continue later")
-            : t("Se guarda solo mientras completás: podés dejarla a medias y seguir después", "It saves as you go: you can leave it half done and come back")
-      }</p>
+      <div className="sticky top-2 z-10 flex items-center justify-end gap-3 rounded-lg bg-[var(--paper)] px-2 py-1">
+        <p className="text-right text-xs muted" aria-live="polite">{
+          failed.size ? <span className="text-[var(--warn)]">{t("Algo no se guardó: revisá lo marcado y probá de nuevo.", "Something didn't save: check what's marked and try again.")}</span>
+            : pending ? t("Guardando…", "Saving…") : saved ? t("Guardado: podés cerrar y seguir después", "Saved: you can close and continue later")
+              : t("Se guarda solo mientras completás: podés dejarla a medias y seguir después", "It saves as you go: you can leave it half done and come back")
+        }</p>
+        {/* it already saves as you go; the button is the explicit "I'm done for now": it saves the field being edited, waits
+            for every save (including ones a save starts), and asks before leaving if something didn't stick */}
+        <button type="button" className="btn btn-ghost shrink-0 text-sm" disabled={leaving} onClick={async () => {
+          (document.activeElement as HTMLElement | null)?.blur();   // a tap doesn't always blur on iOS: this runs the field's save now
+          setLeaving(true);
+          do {
+            await Promise.allSettled([...inFlight.current]);
+            await new Promise((r) => setTimeout(r));   // a save can start another (the CV adds, then stores the order)
+          } while (inFlight.current.size);
+          if (failedIds.current.size && !window.confirm(t("Algo no se guardó. ¿Salir igual?", "Something didn't save. Leave anyway?"))) return setLeaving(false);
+          router.push(`/arte/postulaciones/${applicationId}`);
+        }}>{leaving ? t("Saliendo…", "Leaving…") : t("Guardar y seguir después", "Save and continue later")}</button>
+      </div>
       {sections.map((s, i) => (
         <section key={s.kind === "fields" ? `${i}-${version}` : i} className="card p-5">
           <h2 className="eyebrow">{s.title}</h2>
