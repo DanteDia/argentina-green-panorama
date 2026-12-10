@@ -55,8 +55,7 @@ In Dante's words, condensed:
 | Missing Spanish accents restored on save | #76 | `accents.test.ts` |
 | PDF laid out like a portfolio, accent from recent work, descriptions under links and CV lines | #77 | `template-pdf.test.ts` |
 
-The existing tests above protect this case. They predate the `[caso:]` naming, so `-t "caso:"` does not run them yet.
-Rename them when they are next touched.
+The named tests above carry `[caso:utdt-2027]` in their names, so the case run includes them.
 
 ## Still open
 
