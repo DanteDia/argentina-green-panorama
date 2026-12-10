@@ -10,7 +10,7 @@ describe("programState", () => {
     expect(todayAR(new Date("2026-11-16T02:30:00Z"))).toBe("2026-11-15"); // still the 15th in BA
   });
 
-  it("closing today reads 'cierra hoy', not 'cerrada'", () => {
+  it("[caso:utdt-2027] closing today reads 'cierra hoy', not 'cerrada'", () => {
     expect(programState(programa({ closes_at: "2026-11-15" }), NOW).label).toBe("cierra hoy");
   });
 

@@ -74,10 +74,10 @@ describe("resolveFields", () => {
     expect(resolveFields([f("age")], { ...src, priv: { birth_date: "09/12/1991" } })[0]).toMatchObject({ source: "missing" });
     expect(resolveFields([f("age")], { ...src, priv: { birth_date: "2030-01-01" } })[0]).toMatchObject({ source: "missing" });
   });
-  it("never guesses the chosen name from the artistic name", () => {
+  it("[caso:utdt-2027] never guesses the chosen name from the artistic name", () => {
     expect(resolveFields([f("chosen_name")], { ...src, priv: { legal_name: "Arola, Dante" } })[0]).toMatchObject({ source: "missing" });
   });
-  it("fills the obvious identity fields from the public profile, and private data still wins", () => {
+  it("[caso:utdt-2027] fills the obvious identity fields from the public profile, and private data still wins", () => {
     const keys = ["legal_name", "id_type", "birth_country", "birth_province", "province"];
     const r = by(resolveFields(keys.map((k) => f(k)), { ...src, priv: {}, profile: { ...profile, name: "Dante Arola", nationality: "AR", birth_place: "Buenos Aires, Argentina", base_city: "Buenos Aires" } }));
     expect(r.legal_name).toMatchObject({ value: "Dante Arola", source: "guess" });
@@ -88,7 +88,7 @@ describe("resolveFields", () => {
     expect(r.province).toMatchObject({ source: "missing" });
     expect(resolveFields([f("legal_name")], { ...src, priv: { legal_name: "Arola, Dante Ezequiel" } })[0]).toMatchObject({ value: "Arola, Dante Ezequiel", source: "private" });
   });
-  it("reads the province from a three-part birth place, and guesses no ID type abroad", () => {
+  it("[caso:utdt-2027] reads the province from a three-part birth place, and guesses no ID type abroad", () => {
     const r = by(resolveFields(["birth_province", "id_type"].map((k) => f(k)), { ...src, priv: {}, profile: { ...profile, nationality: "UY", birth_place: "Rosario, Santa Fe, Argentina" } }));
     expect(r.birth_province).toMatchObject({ value: "Santa Fe" });
     expect(r.id_type).toMatchObject({ source: "missing" });
@@ -115,7 +115,7 @@ describe("fileNameFor", () => {
 describe("cvRows", () => {
   const item = (id: string, kind: string, year: string | null, confirmed = true) => ({ id, kind, year, confirmed, title: id }) as unknown as CvItem;
   const cv = [item("p1", "prize", "2021"), item("g1", "grant", "2024"), item("s1", "solo", "2025"), item("p0", "prize", null, false)];
-  it("answers a group with every kind it covers, newest first, confirmed ones ticked", () => {
+  it("[caso:utdt-2027] answers a group with every kind it covers, newest first, confirmed ones ticked", () => {
     expect(cvRows(cv, "award").map((r) => [r.item.id, r.checked])).toEqual([["g1", true], ["p1", true], ["p0", false]]);
   });
   it("puts residencies with courses when the call has no residency group of its own", () => {
