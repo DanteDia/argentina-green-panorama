@@ -16,6 +16,16 @@ This repo has two Claude sessions working simultaneously:
 - Merge to main via fast-forward or PR when ready
 - Session 2 should only modify files in `backend/` directory
 
+## Escena cases (every real application improves the platform)
+
+Escena (`/arte`) improves through real applications. Each one is a case in `docs/arte/casos/` (index and template in its README).
+
+- Before touching Escena, read the open items in `docs/arte/casos/README.md`.
+- When the artist reports a problem while applying, write it into that application's case, in their words.
+- A fix ships with a test pinned to the case's real material, named `[caso:<id>] ...`. The PR updates the case's "What changed" table and removes the item from the open items.
+- No PR removes or weakens a case test without saying why in its description.
+- Run them all: `cd frontend && rg -l 'caso:' lib app components -g '*.test.*' | xargs npx vitest run -t "caso:" --maxWorkers=1` (loads only the files that hold case tests).
+
 ## Project Overview
 
 Verifiable Industries — protocol for AI-discovered, on-chain-verified industry maps. Green Panorama (Argentina's green sector) is the prototype. EventsVerified is the monetizable product: per-conference maps rendered inside organizers' own sites via the embed widget. Full overview in [README.md](./README.md).
