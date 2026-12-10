@@ -54,21 +54,24 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
   };
   return (
     <div className="space-y-4">
-      <div className="sticky top-2 z-10 flex items-center justify-end gap-3">
+      <div className="sticky top-2 z-10 flex items-center justify-end gap-3 rounded-lg bg-[var(--paper)] px-2 py-1">
         <p className="text-right text-xs muted" aria-live="polite">{
           failed.size ? <span className="text-[var(--warn)]">{t("Algo no se guardó: revisá lo marcado y probá de nuevo.", "Something didn't save: check what's marked and try again.")}</span>
             : pending ? t("Guardando…", "Saving…") : saved ? t("Guardado: podés cerrar y seguir después", "Saved: you can close and continue later")
               : t("Se guarda solo mientras completás: podés dejarla a medias y seguir después", "It saves as you go: you can leave it half done and come back")
         }</p>
-        {/* it already saves as you go; the button is the explicit "I'm done for now": it waits for the last field (clicking it
-            blurs the one being edited) and goes back to the application only if everything stuck */}
+        {/* it already saves as you go; the button is the explicit "I'm done for now": it saves the field being edited, waits
+            for every save (including ones a save starts), and asks before leaving if something didn't stick */}
         <button type="button" className="btn btn-ghost shrink-0 text-sm" disabled={leaving} onClick={async () => {
+          (document.activeElement as HTMLElement | null)?.blur();   // a tap doesn't always blur on iOS: this runs the field's save now
           setLeaving(true);
-          while (inFlight.current.size) await Promise.allSettled([...inFlight.current]);
-          await new Promise((r) => setTimeout(r));   // let each save() record its outcome first
-          if (failedIds.current.size) return setLeaving(false);
+          do {
+            await Promise.allSettled([...inFlight.current]);
+            await new Promise((r) => setTimeout(r));   // a save can start another (the CV adds, then stores the order)
+          } while (inFlight.current.size);
+          if (failedIds.current.size && !window.confirm(t("Algo no se guardó. ¿Salir igual?", "Something didn't save. Leave anyway?"))) return setLeaving(false);
           router.push(`/arte/postulaciones/${applicationId}`);
-        }}>{leaving ? t("Guardando…", "Saving…") : t("Guardar y seguir después", "Save and continue later")}</button>
+        }}>{leaving ? t("Saliendo…", "Leaving…") : t("Guardar y seguir después", "Save and continue later")}</button>
       </div>
       {sections.map((s, i) => (
         <section key={s.kind === "fields" ? `${i}-${version}` : i} className="card p-5">
