@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cvRows, fileNameFor, parseAnswers, parseTemplate, pickWorks, resolveFields } from "../template";
+import { cvRows, fileNameFor, frozenFields, parseAnswers, parseTemplate, pickWorks, resolveFields } from "../template";
 import type { ArteProfile, ArteWork, CvItem } from "../types";
 
 const f = (key: string, label = key) => ({ key, label });
@@ -65,7 +65,7 @@ describe("resolveFields", () => {
     expect(r.id_number).toMatchObject({ value: "30111222", source: "private" });
     expect(r.email).toMatchObject({ value: "a@b.c", source: "profile" });
     expect(r.instagram).toMatchObject({ value: "@dantearola", source: "profile" });
-    expect(r.birth_date).toMatchObject({ value: "09/12/1991", source: "private" });
+    expect(r.birth_date).toMatchObject({ value: "09/12/1991", source: "saved" });
     expect(r.nationality).toMatchObject({ value: "Argentina", source: "profile" });
     expect(r.city).toMatchObject({ value: "Buenos Aires", source: "profile" });
   });
@@ -86,15 +86,39 @@ describe("resolveFields", () => {
     // a city alone names no province: Buenos Aires is CABA or the province
     expect(r.birth_province).toMatchObject({ source: "missing" });
     expect(r.province).toMatchObject({ source: "missing" });
-    expect(resolveFields([f("legal_name")], { ...src, priv: { legal_name: "Arola, Dante Ezequiel" } })[0]).toMatchObject({ value: "Arola, Dante Ezequiel", source: "private" });
+    expect(resolveFields([f("legal_name")], { ...src, priv: { legal_name: "Arola, Dante Ezequiel" } })[0]).toMatchObject({ value: "Arola, Dante Ezequiel", source: "saved" });
   });
   it("[caso:utdt-2027] reads the province from a three-part birth place, and guesses no ID type abroad", () => {
     const r = by(resolveFields(["birth_province", "id_type"].map((k) => f(k)), { ...src, priv: {}, profile: { ...profile, nationality: "UY", birth_place: "Rosario, Santa Fe, Argentina" } }));
     expect(r.birth_province).toMatchObject({ value: "Santa Fe" });
     expect(r.id_type).toMatchObject({ source: "missing" });
   });
-  it("reads custom fields from the private store", () => {
-    expect(resolveFields([f("custom:cuit", "CUIT")], { ...src, priv: { "custom:cuit": "20-1" } })[0]).toMatchObject({ value: "20-1", source: "private" });
+  it("[caso:glogauair-online] a custom answer belongs to its application; another call's answer only comes back to confirm", () => {
+    // «Do you have scheduling conflicts? no» or «Referral» answered for one call must never fill the next one silently
+    const k = "custom:scheduling_conflicts";
+    expect(resolveFields([f(k)], { ...src, priv: { [k]: "no" }, app: { [k]: "no" } })[0]).toMatchObject({ value: "no", source: "saved" });
+    expect(resolveFields([f(k)], { ...src, priv: { [k]: "no" }, app: {} })[0]).toMatchObject({ value: "no", source: "previous" });
+    expect(resolveFields([f(k)], { ...src, priv: {} })[0]).toMatchObject({ source: "missing" });
+  });
+  it("[caso:glogauair-online] an application from before per-application answers keeps its call's answers, once", () => {
+    const tpl = parseTemplate({ sections: [{ kind: "fields", title: "Data", fields: [{ key: "custom:referral", label: "Referral" }, { key: "custom:period", label: "Period" }, { key: "address", label: "Address" }] }] })!;
+    const priv = { "custom:referral": "industriesverified.com", address: "Calle 1" };
+    expect(frozenFields(tpl, {}, priv)).toEqual({ "custom:referral": "industriesverified.com" });
+    expect(frozenFields(tpl, { fields: {} }, priv), "an application that has its own answers is never touched").toBeNull();
+    expect(frozenFields(tpl, {}, {})).toBeNull();
+  });
+  it("[caso:glogauair-online] only the address and the ID number are private; the rest of an artist's data is just saved", () => {
+    const r = by(resolveFields(["address", "id_number", "postal_code", "phone", "birth_date", "city"].map((k) => f(k)),
+      { ...src, priv: { address: "Calle 1", id_number: "1", postal_code: "1428", phone: "+54", birth_date: "1997-01-08", city: "CABA" } }));
+    expect(r.address.source).toBe("private");
+    expect(r.id_number.source).toBe("private");
+    for (const k of ["postal_code", "phone", "birth_date", "city"]) expect(r[k].source).toBe("saved");
+  });
+  it("[caso:glogauair-online] the artist name, and the country of residence, come from the profile", () => {
+    const r = by(resolveFields(["artist_name", "country", "chosen_name"].map((k) => f(k)), { ...src, priv: {}, profile: { ...profile, name: "Dante Arola", residence: "AR" } }));
+    expect(r.artist_name).toMatchObject({ value: "Dante Arola", source: "profile" });
+    expect(r.country).toMatchObject({ value: "Argentina", source: "profile" });
+    expect(r.chosen_name.source).toBe("missing");   // still never the artistic name
   });
 });
 

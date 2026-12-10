@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
-import { addCvItem, clearPrivate, draftText, moveCvItem, saveAnswers, savePrivateField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
-import { CV_NOTE_MAX, GROUP_KINDS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
+import { addCvItem, clearPrivate, draftText, moveCvItem, saveAnswers, saveField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
+import { CV_NOTE_MAX, GROUP_KINDS, SENSITIVE_KEYS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
 import { useLang, useTr } from "./LangProvider";
 import { cvKinds } from "@/lib/arte/cv";
 import type { CvKind } from "@/lib/arte/types";
@@ -43,7 +43,7 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
     } finally { inFlight.current.delete(p); setPending((n) => n - 1); }
   };
   const clear = async () => {
-    if (!window.confirm(t("¿Borrar tus datos privados (DNI, dirección, teléfonos, fecha de nacimiento…)? No se puede deshacer.", "Delete your private data (ID, address, phones, birth date…)? This can't be undone."))) return;
+    if (!window.confirm(t("¿Borrar tus datos guardados (DNI, dirección, teléfonos, fecha de nacimiento…)? Las respuestas propias de cada convocatoria quedan en su postulación. No se puede deshacer.", "Delete your saved data (ID, address, phones, birth date…)? Each call's own answers stay in its application. This can't be undone."))) return;
     if (await save(clearPrivate(), "clear")) setVersion((v) => v + 1);
   };
   return (
@@ -57,7 +57,7 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
         <section key={s.kind === "fields" ? `${i}-${version}` : i} className="card p-5">
           <h2 className="eyebrow">{s.title}</h2>
           <div className="mt-3">
-            {s.kind === "fields" && <Fields fields={s.fields} save={save} failed={failed} />}
+            {s.kind === "fields" && <Fields applicationId={applicationId} fields={s.fields} save={save} failed={failed} />}
             {s.kind === "cv" && <Cv applicationId={applicationId} groups={s.groups} save={save} />}
             {s.kind === "text" && <TextPart applicationId={applicationId} s={s} save={save} />}
             {s.kind === "works" && <Works applicationId={applicationId} s={s} save={save} />}
@@ -66,32 +66,33 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
         </section>
       ))}
       <DownloadPdf applicationId={applicationId} maxMb={maxMb} fileName={fileName} settle={async () => { while (inFlight.current.size) await Promise.allSettled([...inFlight.current]); }} unsaved={failed.size > 0} />
-      <button type="button" className="text-sm muted hover:text-[var(--warn)]" onClick={clear}>{t("Borrar mis datos privados (DNI, dirección, teléfonos…)", "Delete my private data (ID, address, phones…)")}</button>
+      <button type="button" className="text-sm muted hover:text-[var(--warn)]" onClick={clear}>{t("Borrar mis datos guardados (DNI, dirección, teléfonos…)", "Delete my saved data (ID, address, phones…)")}</button>
     </div>
   );
 }
 
-function Fields({ fields, save, failed }: { fields: ResolvedField[]; save: Save; failed: Set<string> }) {
+function Fields({ applicationId, fields, save, failed }: { applicationId: string; fields: ResolvedField[]; save: Save; failed: Set<string> }) {
   const t = useTr();
   const [sources, setSources] = useState(Object.fromEntries(fields.map((f) => [f.key, f.source])));
   const missing = fields.filter((f) => sources[f.key] === "missing" && !f.optional).length;
   return (
     <>
-      <p className="mb-2 text-xs muted">{missing ? t(`Faltan ${missing}. Lo que cargues acá queda guardado en privado para las próximas postulaciones: nunca se muestra ni se le pasa a la IA.`, `${missing} missing. What you enter here is kept private for later applications: never shown, never sent to the AI.`) : t("Completo. Podés corregir cualquier dato: queda guardado en privado.", "Complete. You can correct anything: it is kept private.")}</p>
+      <p className="mb-2 text-xs muted">{missing ? t(`Faltan ${missing}. Lo que cargues acá queda guardado para tus próximas postulaciones: no aparece en tu perfil público ni se le pasa a la IA.`, `${missing} missing. What you enter here is saved for your next applications: it is not shown on your public profile or sent to the AI.`) : t("Completo. Podés corregir cualquier dato.", "Complete. You can correct anything.")}</p>
       <div className="grid gap-2">
-        {fields.map((f) => <FieldInput key={f.key} f={f} source={sources[f.key]} failed={failed.has(f.key)} save={save}
-          onSaved={(v) => setSources((x) => ({ ...x, [f.key]: v ? "private" : "missing" }))} />)}
+        {fields.map((f) => <FieldInput key={f.key} applicationId={applicationId} f={f} source={sources[f.key]} failed={failed.has(f.key)} save={save}
+          onSaved={(v) => setSources((x) => ({ ...x, [f.key]: !v ? "missing" : SENSITIVE_KEYS.includes(f.key) ? "private" : "saved" }))} />)}
       </div>
     </>
   );
 }
 
-function FieldInput({ f, source, failed, save, onSaved }: { f: ResolvedField; source: string; failed: boolean; save: Save; onSaved: (v: string) => void }) {
+function FieldInput({ applicationId, f, source, failed, save, onSaved }: { applicationId: string; f: ResolvedField; source: string; failed: boolean; save: Save; onSaved: (v: string) => void }) {
   const t = useTr();
   const initial = f.key === "birth_date" ? f.value.split("/").reverse().join("-") : f.value;
   const last = useRef(initial);   // the value last stored, so clearing or reverting a field saves too
   const chip = failed ? t("no se guardó", "not saved") : source === "missing" ? (f.optional ? t("opcional", "optional") : t("falta", "missing"))
-    : source === "private" ? t("privado", "private") : source === "derived" ? t("calculado", "computed")
+    : source === "private" ? t("privado", "private") : source === "saved" ? t("guardado", "saved") : source === "derived" ? t("calculado", "computed")
+    : source === "previous" ? t("de otra postulación, confirmalo", "from another application, confirm it")
     : source === "guess" ? t("de tu perfil, confirmalo", "from your profile, confirm it") : t("de tu perfil", "from your profile");
   return (
     <label className="grid items-center gap-1 text-sm sm:grid-cols-[1fr_1.2fr_auto] sm:gap-3">
@@ -102,10 +103,10 @@ function FieldInput({ f, source, failed, save, onSaved }: { f: ResolvedField; so
             defaultValue={initial} aria-invalid={failed || undefined}
             onBlur={async (e) => {
               const v = e.target.value.trim();
-              if (v === last.current && source !== "guess") return;   // leaving a guessed value as is confirms it
-              if (await save(savePrivateField(f.key, v), f.key)) { last.current = v; onSaved(v); }
+              if (v === last.current && source !== "guess" && source !== "previous") return;   // leaving a suggested value as is confirms it
+              if (await save(saveField(applicationId, f.key, v), f.key)) { last.current = v; onSaved(v); }
             }} />}
-      <span className={`text-xs ${failed || source === "guess" || (source === "missing" && !f.optional) ? "text-[var(--warn)]" : "muted"}`}>{chip}</span>
+      <span className={`text-xs ${failed || source === "guess" || source === "previous" || (source === "missing" && !f.optional) ? "text-[var(--warn)]" : "muted"}`}>{chip}</span>
     </label>
   );
 }

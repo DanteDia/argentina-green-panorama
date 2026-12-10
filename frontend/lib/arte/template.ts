@@ -4,7 +4,10 @@ import { todayAR } from "./dates";
 import { contactOf } from "./invite";
 import type { ArteProfile, ArteWork, CvItem, CvKind } from "./types";
 
-export const FIELD_KEYS = ["legal_name", "chosen_name", "age", "id_type", "id_number", "birth_date", "birth_country", "birth_province", "birth_city", "address", "city", "province", "postal_code", "phone", "mobile", "email", "nationality", "website", "instagram"] as const;
+export const FIELD_KEYS = ["legal_name", "chosen_name", "age", "id_type", "id_number", "birth_date", "birth_country", "birth_province", "birth_city", "address", "city", "province", "postal_code", "phone", "mobile", "email", "nationality", "website", "instagram", "artist_name", "pronouns", "country", "second_nationality", "time_zone"] as const;
+/** The only fields marked private: an artist's name, city, birth date or phone are public enough. Everything is still saved
+ *  off the public profile and never sent to the AI; the mark says which data needs care. */
+export const SENSITIVE_KEYS: readonly string[] = ["address", "id_number"];
 export type FieldKey = (typeof FIELD_KEYS)[number];
 export const CV_GROUPS = ["degree", "postgrad", "course", "residency", "award", "solo", "group", "project", "collection", "press"] as const;
 export type CvGroup = (typeof CV_GROUPS)[number];
@@ -79,10 +82,13 @@ export function parseTemplate(raw: unknown): AppTemplate | null {
   };
 }
 
-/** "guess": read from the public profile for an identity field (legal name, ID type, birth country): shown for the artist to confirm. */
-export type FieldSource = "profile" | "guess" | "private" | "derived" | "missing";
+/** "guess": read from the public profile for an identity field (legal name, ID type, birth country): shown for the artist to confirm.
+ *  "saved": the artist's saved data, or this application's own answer to a call-specific question. "private": saved, and
+ *  sensitive (SENSITIVE_KEYS). "previous": a call-specific answer given in another application, shown to confirm. */
+export type FieldSource = "profile" | "guess" | "private" | "saved" | "previous" | "derived" | "missing";
 export interface ResolvedField { key: string; label: string; value: string; source: FieldSource; optional: boolean }
-export interface FieldSources { profile: ArteProfile; priv: Record<string, string>; authEmail: string | null; closesAt: string | null }
+/** `app`: this application's answers to call-specific (custom:) questions. */
+export interface FieldSources { profile: ArteProfile; priv: Record<string, string>; authEmail: string | null; closesAt: string | null; app?: Record<string, string> }
 
 const country = (iso: string | null) => {
   if (!iso) return undefined;
@@ -108,6 +114,7 @@ export function resolveFields(fields: TemplateField[], src: FieldSources): Resol
   const fromProfile: Partial<Record<string, string | null | undefined>> = {
     // chosen_name is never guessed from the artistic name: it is an identity field the artist states
     email: p.email_public || src.authEmail, website: p.website, nationality: country(p.nationality),
+    artist_name: p.name || undefined, country: country(p.residence),
     instagram: contactOf({ instagram: p.instagram }).instagram ? `@${contactOf({ instagram: p.instagram }).instagram}` : undefined,
     birth_city: p.birth_place, city: p.base_city,
     birth_province: provinceOf(p.birth_place), province: provinceOf(p.base_city),
@@ -119,10 +126,24 @@ export function resolveFields(fields: TemplateField[], src: FieldSources): Resol
   return fields.map(({ key, label, optional }) => {
     const out = (value: string | null | undefined, source: FieldSource): ResolvedField => ({ key, label, optional: !!optional, value: value || "", source: value ? source : "missing" });
     if (key === "age") return out(ageAt(priv.birth_date, src.closesAt || todayAR(new Date())), "derived");
-    if (priv[key]) return out(key === "birth_date" ? dmy(priv[key]) : priv[key], "private");
+    if (key.startsWith("custom:")) {
+      // a call's own question («scheduling conflicts?», «how did you hear about us?»): answered per application
+      if (src.app?.[key]) return out(src.app[key], "saved");
+      return out(priv[key], "previous");
+    }
+    if (priv[key]) return out(key === "birth_date" ? dmy(priv[key]) : priv[key], SENSITIVE_KEYS.includes(key) ? "private" : "saved");
     if (guesses[key]) return out(guesses[key], "guess");
     return out(fromProfile[key], "profile");
   });
+}
+
+/** An application from before per-application answers (no `fields` yet) keeps what it shows today: its call's own
+ *  questions are copied from the saved data once, so a later call answering them differently can't change it.
+ *  null when there is nothing to copy. */
+export function frozenFields(template: AppTemplate, answers: Answers, priv: Record<string, string>): Record<string, string> | null {
+  if (answers.fields) return null;
+  const keys = template.sections.flatMap((s) => (s.kind === "fields" ? s.fields.map((f) => f.key) : [])).filter((k) => k.startsWith("custom:") && priv[k]);
+  return keys.length ? Object.fromEntries(keys.map((k) => [k, priv[k]])) : null;
 }
 
 /** "PA - {LAST}, {FIRST}" filled from the legal name ("Surname, Names" or "Names Surname"); the profile name stands in. */
@@ -167,7 +188,8 @@ export function pickWorks(works: ArteWork[], sec: { max_images?: number; since_y
 /** A CV line's description stays short: the CV has to fit the call's one page. */
 export const CV_NOTE_MAX = 140;
 /** `notes` holds short descriptions printed under a link ("link:<label>") or a CV line ("cv:<item id>"). */
-export interface Answers { texts?: Record<string, string>; cv?: Partial<Record<CvGroup, string[]>>; works?: string[]; links?: Record<string, string>; notes?: Record<string, string> }
+/** `fields` holds this application's answers to call-specific (custom:) fields. */
+export interface Answers { fields?: Record<string, string>; texts?: Record<string, string>; cv?: Partial<Record<CvGroup, string[]>>; works?: string[]; links?: Record<string, string>; notes?: Record<string, string> }
 const strings = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : undefined);
 const stringMap = (x: unknown) => {
   const o = obj(x);
@@ -178,7 +200,7 @@ export function parseAnswers(raw: unknown): Answers {
   const a = obj(raw) || {};
   const cv = obj(a.cv);
   return {
-    texts: stringMap(a.texts), links: stringMap(a.links), works: strings(a.works), notes: stringMap(a.notes),
+    fields: stringMap(a.fields), texts: stringMap(a.texts), links: stringMap(a.links), works: strings(a.works), notes: stringMap(a.notes),
     cv: cv ? Object.fromEntries(Object.entries(cv).filter(([k]) => (CV_GROUPS as readonly string[]).includes(k)).map(([k, v]) => [k, strings(v) ?? []])) : undefined,
   };
 }
