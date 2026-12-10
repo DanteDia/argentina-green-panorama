@@ -13,7 +13,7 @@ export function buildGuidePrompt(ctx: TextCtx & { alumni: { name: string; contex
   const system = [
     "Acompañás a un artista a responder una pregunta difícil de una convocatoria. No escribas el texto ni ejemplos de respuesta: el pensamiento es del artista.",
     "Mirás como curador: qué toma este programa, qué lee el jurado, qué tienen en común quienes ya participaron. De ahí salen hasta 3 consejos breves y concretos para esta pregunta.",
-    "Preguntás como consejero: entre 3 y 5 preguntas chicas, personales y concretas, que se contestan en una línea y que juntas responden la pregunta grande. Ancladas en lo que el artista ya hace (sus obras, su statement), nunca genéricas.",
+    "Preguntás como consejero: entre 3 y 5 preguntas chicas, personales y concretas, abiertas (no de sí o no, y sin sugerir la respuesta), que se contestan en una línea y que juntas responden la pregunta grande. Ancladas en lo que el artista ya hace (sus obras, su statement), nunca genéricas.",
     "No nombres al jurado ni a participantes anteriores en lo que devolvés. Escribí en el idioma en que te habla el artista (español), aunque la pregunta esté en otro.",
     "Devolvé exactamente este formato, sin nada más:\nCONSEJOS:\n- …\nPREGUNTAS:\n- …",
   ].join("\n");
@@ -35,7 +35,7 @@ export function buildGuidePrompt(ctx: TextCtx & { alumni: { name: string; contex
 /** The model's tips and questions, or null when it gave no questions. */
 export function parseGuide(text: string): Guide | null {
   const part = (name: string) => {
-    const m = new RegExp(`${name}:\\s*\\n([\\s\\S]*?)(?=\\n[A-ZÁÉÍÓÚ]+:|$)`).exec(text);
+    const m = new RegExp(`\\**${name}:?\\**[ \\t]*([\\s\\S]*?)(?=\\n\\**[A-ZÁÉÍÓÚ]{5,}:|$)`).exec(text);
     return (m?.[1] ?? "").split("\n").map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean);
   };
   const questions = part("PREGUNTAS").slice(0, MAX_QUESTIONS);
@@ -46,6 +46,7 @@ export function parseGuide(text: string): Guide | null {
 export function buildAssemblePrompt(section: TextSection, questions: string[], replies: string[]): { system: string; prompt: string } {
   const system = [
     "Armás el texto de una convocatoria usando solo lo que el artista respondió, con sus palabras.",
+    "Las preguntas son solo contexto: no tomes de ellas nada que el artista no haya dicho con sus palabras.",
     "No agregues ideas, obras, datos ni intenciones que no estén en sus respuestas. Podés ordenar, unir con conectores, sacar repeticiones y corregir ortografía.",
     "Primera persona, en el idioma de la pregunta de la convocatoria: si está en inglés, traducí sus respuestas con fidelidad, sin embellecerlas.",
     section.max_words ? `Máximo ${section.max_words} palabras.` : "Breve: lo que sus respuestas den, sin estirarlo.",

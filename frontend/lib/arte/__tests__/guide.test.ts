@@ -31,6 +31,9 @@ describe("parseGuide", () => {
       questions: ["¿Qué querés que cambie para marzo?", "¿Qué no podés hacer solo?", "¿Con qué obra?", "q4", "q5"],
     });
   });
+  it("[caso:glogauair-online] reads markdown headings and questions on the heading line", () => {
+    expect(parseGuide("**CONSEJOS:**\n- x\n**PREGUNTAS:** ¿Uno?\n- ¿Dos?")?.questions).toEqual(["¿Uno?", "¿Dos?"]);
+  });
   it("is null without questions", () => {
     expect(parseGuide("CONSEJOS:\n- x")).toBeNull();
     expect(parseGuide("")).toBeNull();
@@ -43,6 +46,7 @@ describe("buildAssemblePrompt", () => {
     expect(system).toMatch(/solo lo que el artista respondió/i);
     expect(system).toMatch(/no agregues ideas/i);
     expect(system).toContain("100");
+    expect(system).toMatch(/preguntas son solo contexto/i);   // "sí" to an AI question must not put the AI's idea in the text
     expect(prompt).toContain("terminar la serie de viento");
     expect(prompt).not.toContain("¿Qué no podés hacer solo?");   // an unanswered question adds nothing
   });

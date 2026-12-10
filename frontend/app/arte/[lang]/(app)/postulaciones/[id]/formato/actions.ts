@@ -67,7 +67,8 @@ async function saveTemplate(supabase: Awaited<ReturnType<typeof requireUser>>["s
   // texts are keyed by section index: a re-read keeps each one only where the new template still has a text section
   const answers = parseAnswers(rawAnswers);
   const texts = Object.fromEntries(Object.entries(answers.texts ?? {}).filter(([i]) => template.sections[Number(i)]?.kind === "text"));
-  const { error } = await supabase.from("arte_applications").update({ template, answers: { ...answers, texts }, updated_at: new Date().toISOString() }).eq("id", applicationId);
+  const guide = Object.fromEntries(Object.entries(answers.guide ?? {}).filter(([i]) => template.sections[Number(i)]?.kind === "text"));
+  const { error } = await supabase.from("arte_applications").update({ template, answers: { ...answers, texts, guide }, updated_at: new Date().toISOString() }).eq("id", applicationId);
   if (error) throw new Error(error.message);
   revalidatePath("/arte/[lang]/(app)/postulaciones/[id]/formato", "page");
 }
@@ -108,8 +109,9 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
     if (v.trim()) fields[k] = v.trim(); else delete fields[k];
   }
   const guide = { ...now.guide };
-  for (const [k, g] of Object.entries(parseAnswers(patch).guide ?? {})) {
-    if (!/^\d{1,2}$/.test(k)) continue;
+  for (const [key, g] of Object.entries(parseAnswers(patch).guide ?? {})) {
+    if (!/^\d{1,2}$/.test(key)) continue;
+    const k = String(Number(key));
     const cut = (xs: string[], n: number, len: number) => xs.slice(0, n).map((x) => x.slice(0, len));
     guide[k] = { tips: cut(g.tips, 3, 400), questions: cut(g.questions, 5, 300), replies: cut(g.replies, 5, 600) };
   }
