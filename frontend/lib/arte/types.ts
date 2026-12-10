@@ -57,7 +57,7 @@ export interface CvItem {
   /** end year of a period (studies, a course); `year` is its start */
   until?: string | null;
   link: string | null;
-  source: "manual" | "import" | "graph" | "application";
+  source: "manual" | "import" | "graph" | "application" | "mcp";
   confirmed: boolean;
 }
 
