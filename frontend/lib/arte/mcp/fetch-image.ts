@@ -1,5 +1,4 @@
 import "server-only";
-import sharp from "sharp";
 import { safeFetch } from "../safe-fetch";
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
@@ -16,6 +15,8 @@ export async function fetchImage(url: string): Promise<Buffer> {
     accept: (type) => /^image\//i.test(type.trim()),
   });
   if (!got) throw new Error("Could not fetch an image from that URL (it must be a public http(s) link to an image under 15 MB)");
+  // loaded here, not at the top: pages that only import the MCP tools (the connect page's action) never load the native module
+  const { default: sharp } = await import("sharp");
   try {
     return await sharp(got.body, { limitInputPixels: 100_000_000 })
       .rotate()
