@@ -37,9 +37,9 @@ the application: the questionnaire only exists on the site, behind "Apply".
 |---|---|---|
 | The format reads the call's online form by itself when the artist opens it: from the call's page or one "Apply" link away, ranked so menu links and newsletter signups come last. Claude is called only when a form is found | #81 | `web-form.test.ts`: "reads a real application form (GlogauAIR, Gravity Forms)…", "puts the button before the menu's link…" |
 | Newsletter and contact forms are not taken as the application | #81 | `web-form.test.ts`: "skips search, login and newsletter forms" |
-| Only the address and the ID number are marked private; the rest says "guardado" | #84 | `template.test.ts`: "only the address and the ID number are private…" |
-| A call's own question is answered per application; another call's answer comes back only to confirm | #84 | `template.test.ts`: "a custom answer belongs to its application…" |
-| Artist name, country of residence, pronouns, second nationality and time zone have their own fields; the artist name and country come from the profile | #84 | `template.test.ts`: "the artist name, and the country of residence, come from the profile" |
+| Only the address and the ID number are marked private; the rest says "guardado" | #83 | `template.test.ts`: "only the address and the ID number are private…" |
+| A call's own question is answered per application; another call's answer comes back only to confirm | #83 | `template.test.ts`: "a custom answer belongs to its application…" |
+| Artist name, country of residence, pronouns, second nationality and time zone have their own fields; the artist name and country come from the profile | #83 | `template.test.ts`: "the artist name, and the country of residence, come from the profile" |
 
 | A text section offers the profile's texts and the other applications' texts, same kind of question first | #84 | `reuse.test.ts`: "offers texts written before…" |
 | A practice question is answered from the profile's disciplines and the works' techniques, to confirm | #84 | `reuse.test.ts`, `template.test.ts`: "a practice question is answered from the profile's disciplines…" |
