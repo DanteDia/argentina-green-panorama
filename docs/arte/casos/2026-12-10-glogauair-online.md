@@ -30,6 +30,9 @@ the application: the questionnaire only exists on the site, behind "Apply".
   questions. The platform could break them into easier questions or give tips, drawing on the program, past
   participants and the artist's context, behind a toggle, without making the artist feel the AI writes their
   thoughts.
+- "Escribir un borrador con IA" gave almost the same text for the artist statement and the project description, and
+  went one word over the limit (101 / 100). Dante: it should know what an artist statement is and what a project
+  description is supposed to be.
 - There is no "save for later" button while filling an application. Dante: that's really needed.
 
 ## What changed
@@ -46,6 +49,7 @@ the application: the questionnaire only exists on the site, behind "Apply".
 | A practice question is answered from the profile's disciplines and the works' techniques, to confirm | #84 | `reuse.test.ts`, `template.test.ts`: "a practice question is answered from the profile's disciplines…" |
 | Link fields offer the links on the artist's works, and still take any other | #84 | none (a native datalist) |
 | "Pensarlo conmigo" on text sections, off until opened: curator tips from the program, its jury and past participants; 3–5 small personal questions; the text is then joined from the artist's answers only | #85 | `guide.test.ts` |
+| Drafts know what each text is (statement: the practice as a whole; project: one concrete project, with what the material doesn't say left in brackets; motivation; bio in third person), see the application's other texts so they don't repeat them, and are cut at the last full sentence within the limit | #86 | `template-text.test.ts`: "tells an artist statement from a project description…", "says what a statement and a project are…", "passes the application's other texts…", "cuts an overlong text…" |
 | A "Guardar y seguir después" button in the form's sticky header: waits for the last field to save and goes back to the application, or stays and shows what didn't save | this PR | none (no component tests in the repo) |
 
 ## Still open

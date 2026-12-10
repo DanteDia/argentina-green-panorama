@@ -259,6 +259,7 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
         onText={(v) => { clearTimeout(timer.current); setText(v); last.current = v; }} />
       <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} readOnly={busy} onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => void store(v), 2000); }}
         onBlur={() => { clearTimeout(timer.current); void store(text); }} />
+      {/\[completar:/i.test(text) && <p role="status" className="mt-1 text-xs text-[var(--warn)]">{t("Hay partes entre corchetes [completar: …]: la IA no tenía ese dato. Completalas antes de enviar.", "There are parts in brackets [completar: …]: the AI didn't have that information. Fill them in before sending.")}</p>}
       <p className={`mt-1 text-right text-xs tabular-nums ${s.max_words && n > s.max_words ? "text-[var(--warn)]" : "muted"}`}>{n}{s.max_words ? ` / ${s.max_words}` : ""} {t("palabras", "words")}</p>
     </>
   );
@@ -440,7 +441,7 @@ function DownloadPdf({ applicationId, maxMb, fileName, settle, unsaved }: { appl
   const over = info && maxMb ? info.mb > maxMb * 0.98 : false;
   const gaps = info ? [
     info.fields ? t(`${info.fields} datos obligatorios vacíos`, `${info.fields} required fields blank`) : "",
-    info.texts ? t(`${info.texts} texto(s) sin escribir`, `${info.texts} text(s) not written`) : "",
+    info.texts ? t(`${info.texts} texto(s) sin escribir o con [completar: …]`, `${info.texts} text(s) not written or with [completar: …]`) : "",
     info.images ? t(`${info.images} obra(s) sin imagen: el archivo no se pudo leer o no entra en el peso; probá con menos obras o revisá la imagen`, `${info.images} work(s) without image: the file couldn't be read or doesn't fit the size; try fewer works or check the image`) : "",
     unsaved ? t("algo de lo que cambiaste no se guardó y no está en el PDF", "something you changed didn't save and isn't in the PDF") : "",
   ].filter(Boolean) : [];

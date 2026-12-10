@@ -82,7 +82,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       "x-formato-limit-bytes": template.max_mb ? String(template.max_mb * 1e6) : "",
       "x-formato-file-name": encodeURIComponent(fileName),
       "x-formato-missing-fields": String(sections.reduce((n, s, i) => n + (s.kind === "fields" ? missingFields[i] : 0), 0)),
-      "x-formato-empty-texts": String(sections.filter((s) => s.kind === "text" && !s.text.trim()).length),
+      // a draft's "[completar: …]" left in is as unfinished as an empty text
+      "x-formato-empty-texts": String(sections.filter((s) => s.kind === "text" && (!s.text.trim() || /\[completar:/i.test(s.text))).length),
       "x-formato-missing-images": String(images.filter((x) => !x).length),
       "cache-control": "private, no-store",
     },
