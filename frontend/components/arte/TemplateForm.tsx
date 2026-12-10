@@ -199,6 +199,8 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState("");
   const [writing, start] = useTransition();
+  const [assembling, setAssembling] = useState(false);
+  const busy = writing || assembling;
   const last = useRef(s.text);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);   // saves a pause after typing too, so closing the tab mid-text loses at most two seconds
   const store = async (v: string) => {
@@ -222,7 +224,7 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {text && <input className="input min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Indicación para otra versión: más corto, menos académico, hablá más del proceso…", "A note for another version: shorter, less academic, more about process…")} />}
         {s.past.length > 0 && (
-          <select className="input w-auto" value="" disabled={writing} aria-label={t("Usar un texto anterior", "Use an earlier text")}
+          <select className="input w-auto" value="" disabled={busy} aria-label={t("Usar un texto anterior", "Use an earlier text")}
             onChange={(e) => {
               const v = s.past[Number(e.target.value)]?.text;
               if (!v || (text.trim() && !window.confirm(t("¿Reemplazar lo que escribiste por ese texto?", "Replace what you wrote with that text?")))) return;
@@ -232,12 +234,13 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
             {s.past.map((p, i) => <option key={i} value={i}>{p.label}</option>)}
           </select>
         )}
-        <button type="button" className="btn btn-ghost" disabled={writing} aria-busy={writing} onClick={draft}>{writing ? t("Escribiendo…", "Writing…") : text ? t("Rehacer con IA", "Redo with AI") : t("Escribir un borrador con IA", "Write a draft with AI")}</button>
+        <button type="button" className="btn btn-ghost" disabled={busy} aria-busy={writing} onClick={draft}>{writing ? t("Escribiendo…", "Writing…") : text ? t("Rehacer con IA", "Redo with AI") : t("Escribir un borrador con IA", "Write a draft with AI")}</button>
       </div>
       {msg && <p className="mb-2 text-sm text-[var(--warn)]">{msg}</p>}
       <p className="mb-2 text-xs muted">{t("La IA parte de tu statement, tus obras, tu CV, el programa y lo que hace el jurado en otros lados. Es un borrador: el texto final es tuyo.", "The AI starts from your statement, works, CV, the program and what the jury does elsewhere. It's a draft: the final text is yours.")}</p>
-      <ThinkWith applicationId={applicationId} s={s} save={save} busy={writing} onText={(v) => { setText(v); last.current = v; }} />
-      <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} readOnly={writing} onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => void store(v), 2000); }}
+      <ThinkWith applicationId={applicationId} s={s} save={save} busy={writing} hasText={!!text.trim()} onBusy={setAssembling}
+        onText={(v) => { clearTimeout(timer.current); setText(v); last.current = v; }} />
+      <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} readOnly={busy} onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => void store(v), 2000); }}
         onBlur={() => { clearTimeout(timer.current); void store(text); }} />
       <p className={`mt-1 text-right text-xs tabular-nums ${s.max_words && n > s.max_words ? "text-[var(--warn)]" : "muted"}`}>{n}{s.max_words ? ` / ${s.max_words}` : ""} {t("palabras", "words")}</p>
     </>
@@ -246,7 +249,7 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
 
 /** "Pensarlo conmigo", off until the artist opens it: tips on what the program takes and small questions answered in a
  *  line; the text is then put together from those answers only. The AI asks and orders; the artist thinks. */
-function ThinkWith({ applicationId, s, save, busy, onText }: { applicationId: string; s: Extract<FormSection, { kind: "text" }>; save: Save; busy: boolean; onText: (v: string) => void }) {
+function ThinkWith({ applicationId, s, save, busy, hasText, onBusy, onText }: { applicationId: string; s: Extract<FormSection, { kind: "text" }>; save: Save; busy: boolean; hasText: boolean; onBusy: (b: boolean) => void; onText: (v: string) => void }) {
   const t = useTr();
   const [open, setOpen] = useState(!!s.guide);
   const [guide, setGuide] = useState<GuideState | null>(s.guide);
@@ -258,12 +261,18 @@ function ThinkWith({ applicationId, s, save, busy, onText }: { applicationId: st
     const r = await guideText(applicationId, s.index).catch(() => ({ ok: false as const, error: "ai" as const }));
     if (r.ok) setGuide(r.guide); else fail(r.error);
   });
-  const assemble = () => start(async () => {
-    setMsg("");
-    if (!guide || !(await save(saveAnswers(applicationId, { guide: { [s.index]: guide } }), `guide-${s.index}`))) return;   // the replies as typed, before reading them
-    const r = await assembleText(applicationId, s.index).catch(() => ({ ok: false as const, error: "ai" as const }));
-    if (r.ok) onText(r.text); else fail(r.error);
-  });
+  const assemble = () => {
+    if (hasText && !window.confirm(t("¿Reemplazar lo que escribiste por el texto armado con tus respuestas?", "Replace what you wrote with the text built from your answers?"))) return;
+    start(async () => {
+      setMsg("");
+      onBusy(true);   // the main text stays read-only meanwhile: a keystroke's delayed save would land after this one
+      try {
+        if (!guide || !(await save(saveAnswers(applicationId, { guide: { [s.index]: guide } }), `guide-${s.index}`))) return;   // the replies as typed, before reading them
+        const r = await assembleText(applicationId, s.index).catch(() => ({ ok: false as const, error: "ai" as const }));
+        if (r.ok) onText(r.text); else fail(r.error);
+      } finally { onBusy(false); }
+    });
+  };
   const reply = (i: number, v: string) => setGuide((g) => g && { ...g, replies: g.questions.map((_, j) => (j === i ? v : g.replies[j] ?? "")) });
   if (!open) return <button type="button" className="mb-3 text-sm underline muted" onClick={() => setOpen(true)}>{t("Pensarlo conmigo: consejos y preguntas más chicas", "Think it through: tips and smaller questions")}</button>;
   return (
@@ -279,10 +288,10 @@ function ThinkWith({ applicationId, s, save, busy, onText }: { applicationId: st
         </>
       ) : (
         <>
-          {guide.tips.length > 0 && <ul className="mt-2 list-disc pl-5 muted">{guide.tips.map((x) => <li key={x}>{x}</li>)}</ul>}
+          {guide.tips.length > 0 && <ul className="mt-2 list-disc pl-5 muted">{guide.tips.map((x, i) => <li key={i}>{x}</li>)}</ul>}
           <div className="mt-3 grid gap-2">
             {guide.questions.map((q, i) => (
-              <label key={q} className="grid gap-1">
+              <label key={i} className="grid gap-1">
                 <span>{q}</span>
                 <textarea className="input min-h-12 w-full" maxLength={600} value={guide.replies[i] ?? ""} onChange={(e) => reply(i, e.target.value)}
                   onBlur={() => void save(saveAnswers(applicationId, { guide: { [s.index]: guide } }), `guide-${s.index}`)} />
@@ -293,11 +302,12 @@ function ThinkWith({ applicationId, s, save, busy, onText }: { applicationId: st
             <button type="button" className="btn btn-ghost" disabled={working || busy || !guide.replies.some((r) => r.trim())} aria-busy={working} onClick={assemble}>
               {working ? t("Armando…", "Putting it together…") : t("Armar el texto con mis respuestas", "Build the text from my answers")}
             </button>
+            <button type="button" className="text-xs underline muted" disabled={working || busy} onClick={ask}>{t("Otras preguntas", "Other questions")}</button>
             <span className="text-xs muted">{t("Solo usa lo que respondiste, con tus palabras. Revisalo: el texto es tuyo.", "It only uses what you answered, in your words. Review it: the text is yours.")}</span>
           </div>
         </>
       )}
-      {msg && <p className="mt-2 text-[var(--warn)]">{msg}</p>}
+      {msg && <p role="status" className="mt-2 text-[var(--warn)]">{msg}</p>}
     </div>
   );
 }
