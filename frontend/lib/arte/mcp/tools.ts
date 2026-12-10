@@ -91,7 +91,8 @@ export async function updateProfile(db: SupabaseClient, userId: string, input: z
   if (!have) Object.assign(row, { name: "", mediums: [], themes: [] });
   if (input.name !== undefined) {
     const name = clean(input.name, TITLE_MAX);
-    if (name) { row.name = name; row.slug = slugify(name) || null; }
+    // a rename keeps the slug the artist already has: their public portfolio link must not change under them
+    if (name) { row.name = name; row.slug = (have?.slug as string | null) || slugify(name) || null; }
   }
   if (input.base_city !== undefined) row.base_city = prose(input.base_city, 120);
   if (input.birth_place !== undefined) row.birth_place = prose(input.birth_place, 120);
