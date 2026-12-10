@@ -12,6 +12,8 @@ import { loadStudio } from "@/lib/arte/data";
 import { loadHistory } from "@/lib/arte/history-data";
 import { complete } from "@/lib/arte/llm";
 import { buildTextPrompt } from "@/lib/arte/template-text";
+import { buildAssemblePrompt, buildGuidePrompt, parseGuide } from "@/lib/arte/guide";
+import type { GuideState } from "@/lib/arte/template";
 
 const MAX_PDF = 4 * 1024 * 1024;
 const MAX_TEXT = 30_000;
@@ -105,7 +107,14 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
     if (!k.startsWith("custom:") || fieldKey(k) !== k || v.length > MAX_VALUE) continue;
     if (v.trim()) fields[k] = v.trim(); else delete fields[k];
   }
+  const guide = { ...now.guide };
+  for (const [k, g] of Object.entries(parseAnswers(patch).guide ?? {})) {
+    if (!/^\d{1,2}$/.test(k)) continue;
+    const cut = (xs: string[], n: number, len: number) => xs.slice(0, n).map((x) => x.slice(0, len));
+    guide[k] = { tips: cut(g.tips, 3, 400), questions: cut(g.questions, 5, 300), replies: cut(g.replies, 5, 600) };
+  }
   const next: Answers = {
+    ...(Object.keys(guide).length ? { guide } : {}),
     // an application from before per-application answers keeps no `fields` until it has one, so the page can freeze it
     ...(now.fields || Object.keys(fields).length ? { fields } : {}), texts: { ...now.texts, ...texts }, links: { ...now.links, ...parseAnswers(patch).links },
     cv: { ...now.cv, ...parseAnswers(patch).cv }, works: parseAnswers(patch).works ?? now.works, notes: { ...now.notes, ...notes },
@@ -160,4 +169,49 @@ export async function draftText(applicationId: string, sectionIndex: number, cur
   if (!text) return { ok: false, error: "ai" };
   const { texts } = await saveAnswers(applicationId, { texts: { [sectionIndex]: text } });
   return { ok: true, text: texts[sectionIndex] ?? text };   // as stored, accents included
+}
+
+export type GuideResult = { ok: true; guide: GuideState } | { ok: false; error: "profile" | "limit" | "ai" };
+
+/** "Pensarlo conmigo": tips from the program, its jury and past participants, and small questions for the artist to
+ *  answer in a line. The AI writes no part of the text here. */
+export async function guideText(applicationId: string, sectionIndex: number): Promise<GuideResult> {
+  const { user, supabase } = await requireUser();
+  const [{ data: app }, studio] = await Promise.all([
+    supabase.from("arte_applications").select("template, answers, arte_programs(*)").eq("id", applicationId).single(),
+    loadStudio(supabase, user.id),
+  ]);
+  const section = parseTemplate(app?.template)?.sections[sectionIndex];
+  if (!app || !studio.profile || section?.kind !== "text") return { ok: false, error: "profile" };
+  const program = app.arte_programs as unknown as Program;
+  const { data: granted, error: capError } = await supabase.rpc("claim_arte_ai");
+  if (capError || granted !== true) return { ok: false, error: "limit" };
+  const history = await loadHistory(program.id, studio.profile).catch(() => null);
+  const jury = history?.editions.find((e) => e.year === history.latestJuryYear)?.jury ?? [];
+  const alumni = (history?.editions ?? []).flatMap((e) => [...e.selected, ...e.awarded]);
+  const { system, prompt } = buildGuidePrompt({
+    profile: studio.profile, works: studio.works, cv: studio.cv, texts: studio.texts, program, section,
+    jury: jury.map((p) => ({ name: p.name, context: p.context })), alumni: alumni.map((p) => ({ name: p.name, context: p.context })),
+  });
+  const g = parseGuide((await complete(prompt, { system, maxTokens: 1200 })) ?? "");
+  if (!g) return { ok: false, error: "ai" };
+  const guide = { ...g, replies: [] };
+  await saveAnswers(applicationId, { guide: { [sectionIndex]: guide } });
+  return { ok: true, guide };
+}
+
+/** Joins the artist's replies into the section's text, with their words and nothing added. */
+export async function assembleText(applicationId: string, sectionIndex: number): Promise<DraftResult> {
+  const { supabase } = await requireUser();
+  const { data: app } = await supabase.from("arte_applications").select("template, answers").eq("id", applicationId).single();
+  const section = parseTemplate(app?.template)?.sections[sectionIndex];
+  const g = parseAnswers(app?.answers).guide?.[sectionIndex];
+  if (!app || section?.kind !== "text" || !g?.replies.some((r) => r.trim())) return { ok: false, error: "profile" };
+  const { data: granted, error: capError } = await supabase.rpc("claim_arte_ai");
+  if (capError || granted !== true) return { ok: false, error: "limit" };
+  const { system, prompt } = buildAssemblePrompt(section, g.questions, g.replies);
+  const text = await complete(prompt, { system, maxTokens: Math.min(4000, Math.max(800, (section.max_words ?? 300) * 3)) });
+  if (!text) return { ok: false, error: "ai" };
+  const { texts } = await saveAnswers(applicationId, { texts: { [sectionIndex]: text } });
+  return { ok: true, text: texts[sectionIndex] ?? text };
 }

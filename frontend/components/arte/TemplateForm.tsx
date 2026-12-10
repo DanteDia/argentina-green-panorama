@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
-import { addCvItem, clearPrivate, draftText, moveCvItem, saveAnswers, saveField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
-import { CV_NOTE_MAX, GROUP_KINDS, SENSITIVE_KEYS, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
+import { addCvItem, assembleText, clearPrivate, draftText, guideText, moveCvItem, saveAnswers, saveField } from "@/app/arte/[lang]/(app)/postulaciones/[id]/formato/actions";
+import { CV_NOTE_MAX, GROUP_KINDS, SENSITIVE_KEYS, type GuideState, type CvGroup, type LinkItem, type ResolvedField } from "@/lib/arte/template";
 import { useLang, useTr } from "./LangProvider";
 import { cvKinds } from "@/lib/arte/cv";
 import type { CvKind } from "@/lib/arte/types";
@@ -12,7 +12,7 @@ export interface WorkCard { id: string; title: string; year: string | null; tech
 export type FormSection = { title: string } & (
   | { kind: "fields"; fields: ResolvedField[] }
   | { kind: "cv"; groups: { key: CvGroup; label: string; columns: string[]; rows: CvRow[] }[] }
-  | { kind: "text"; index: number; prompts: string[]; max_words?: number; text: string; past: { label: string; text: string }[] }
+  | { kind: "text"; index: number; prompts: string[]; max_words?: number; text: string; past: { label: string; text: string }[]; guide: GuideState | null }
   | { kind: "works"; max: number; since?: string; outsideWindow: boolean; chosen: WorkCard[]; others: WorkCard[] }
   | { kind: "links"; items: (LinkItem & { value: string; note?: string })[]; suggestions: { label: string; url: string }[] }
 );
@@ -236,10 +236,69 @@ function TextPart({ applicationId, s, save }: { applicationId: string; s: Extrac
       </div>
       {msg && <p className="mb-2 text-sm text-[var(--warn)]">{msg}</p>}
       <p className="mb-2 text-xs muted">{t("La IA parte de tu statement, tus obras, tu CV, el programa y lo que hace el jurado en otros lados. Es un borrador: el texto final es tuyo.", "The AI starts from your statement, works, CV, the program and what the jury does elsewhere. It's a draft: the final text is yours.")}</p>
+      <ThinkWith applicationId={applicationId} s={s} save={save} busy={writing} onText={(v) => { setText(v); last.current = v; }} />
       <textarea className="input min-h-64 w-full leading-relaxed" aria-label={s.title} value={text} readOnly={writing} onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => void store(v), 2000); }}
         onBlur={() => { clearTimeout(timer.current); void store(text); }} />
       <p className={`mt-1 text-right text-xs tabular-nums ${s.max_words && n > s.max_words ? "text-[var(--warn)]" : "muted"}`}>{n}{s.max_words ? ` / ${s.max_words}` : ""} {t("palabras", "words")}</p>
     </>
+  );
+}
+
+/** "Pensarlo conmigo", off until the artist opens it: tips on what the program takes and small questions answered in a
+ *  line; the text is then put together from those answers only. The AI asks and orders; the artist thinks. */
+function ThinkWith({ applicationId, s, save, busy, onText }: { applicationId: string; s: Extract<FormSection, { kind: "text" }>; save: Save; busy: boolean; onText: (v: string) => void }) {
+  const t = useTr();
+  const [open, setOpen] = useState(!!s.guide);
+  const [guide, setGuide] = useState<GuideState | null>(s.guide);
+  const [msg, setMsg] = useState("");
+  const [working, start] = useTransition();
+  const fail = (e: string) => setMsg(e === "limit" ? t("Llegaste al límite de ayudas de IA de hoy.", "You reached today's AI limit.") : t("No pudimos hacerlo ahora. Probá de nuevo en un momento.", "We couldn't do it now. Try again in a moment."));
+  const ask = () => start(async () => {
+    setMsg("");
+    const r = await guideText(applicationId, s.index).catch(() => ({ ok: false as const, error: "ai" as const }));
+    if (r.ok) setGuide(r.guide); else fail(r.error);
+  });
+  const assemble = () => start(async () => {
+    setMsg("");
+    if (!guide || !(await save(saveAnswers(applicationId, { guide: { [s.index]: guide } }), `guide-${s.index}`))) return;   // the replies as typed, before reading them
+    const r = await assembleText(applicationId, s.index).catch(() => ({ ok: false as const, error: "ai" as const }));
+    if (r.ok) onText(r.text); else fail(r.error);
+  });
+  const reply = (i: number, v: string) => setGuide((g) => g && { ...g, replies: g.questions.map((_, j) => (j === i ? v : g.replies[j] ?? "")) });
+  if (!open) return <button type="button" className="mb-3 text-sm underline muted" onClick={() => setOpen(true)}>{t("Pensarlo conmigo: consejos y preguntas más chicas", "Think it through: tips and smaller questions")}</button>;
+  return (
+    <div className="mb-3 rounded-lg border border-[var(--line)] p-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="eyebrow">{t("Pensarlo conmigo", "Think it through")}</p>
+        <button type="button" className="text-xs underline muted" onClick={() => setOpen(false)}>{t("Cerrar", "Close")}</button>
+      </div>
+      {!guide ? (
+        <>
+          <p className="mt-1 muted">{t("Te damos algunos consejos sobre qué busca este programa y preguntas más chicas para responder en una línea. La IA no escribe por vos: después ordena tus respuestas.", "We give you a few tips on what this program looks for and smaller questions to answer in a line. The AI doesn't write for you: it then orders your answers.")}</p>
+          <button type="button" className="btn btn-ghost mt-2" disabled={working || busy} aria-busy={working} onClick={ask}>{working ? t("Pensando…", "Thinking…") : t("Empezar", "Start")}</button>
+        </>
+      ) : (
+        <>
+          {guide.tips.length > 0 && <ul className="mt-2 list-disc pl-5 muted">{guide.tips.map((x) => <li key={x}>{x}</li>)}</ul>}
+          <div className="mt-3 grid gap-2">
+            {guide.questions.map((q, i) => (
+              <label key={q} className="grid gap-1">
+                <span>{q}</span>
+                <textarea className="input min-h-12 w-full" maxLength={600} value={guide.replies[i] ?? ""} onChange={(e) => reply(i, e.target.value)}
+                  onBlur={() => void save(saveAnswers(applicationId, { guide: { [s.index]: guide } }), `guide-${s.index}`)} />
+              </label>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" className="btn btn-ghost" disabled={working || busy || !guide.replies.some((r) => r.trim())} aria-busy={working} onClick={assemble}>
+              {working ? t("Armando…", "Putting it together…") : t("Armar el texto con mis respuestas", "Build the text from my answers")}
+            </button>
+            <span className="text-xs muted">{t("Solo usa lo que respondiste, con tus palabras. Revisalo: el texto es tuyo.", "It only uses what you answered, in your words. Review it: the text is yours.")}</span>
+          </div>
+        </>
+      )}
+      {msg && <p className="mt-2 text-[var(--warn)]">{msg}</p>}
+    </div>
   );
 }
 

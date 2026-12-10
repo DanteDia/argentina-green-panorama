@@ -39,9 +39,8 @@ done, move it into its case's "What changed" with the PR, and delete it here.
   label. Check this against the first real read.
 - **Closing dates carry no time** (utdt-2027). UTDT closed at 22:00, and only the date reached the platform. The
   pipeline would have to read the hour too.
-- **Guided help for hard questions, behind a toggle** (glogauair-online). Goals and motivation questions: break them
-  into easier questions or give tips from the program, past participants and the artist's work, without writing the
-  artist's thoughts for them.
+- **Check "Pensarlo conmigo" with a real application** (glogauair-online). Built in #85: are the questions small and
+  personal, does the joined text keep the artist's words?
 - **First end-to-end read with the model** (glogauair-online). Check that the questions come out complete and in
   order.
 - **MCP connector for chat assistants** (utdt-2027). Drafts #78–#80 are open.
