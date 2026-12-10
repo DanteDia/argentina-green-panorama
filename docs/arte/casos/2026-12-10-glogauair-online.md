@@ -10,6 +10,9 @@ the application: the questionnaire only exists on the site, behind "Apply".
 
 ## What worked
 
+- The call's stored link (`glogauair.net/residency/on-line/`, from Res Artis) reaches the form one "Apply" link away.
+  Checked live on 2026-12-10: 7,766 characters of questions.
+
 ## What failed or was missing
 
 - Escena gave the call's link, but its PDF had no questions. The real questionnaire, with 81 fields (statement and
