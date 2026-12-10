@@ -49,9 +49,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const base = { title: s.title, new_page: s.new_page };
     switch (s.kind) {
       case "fields": {
-        const fs = resolveFields(s.fields, { profile, priv, authEmail: auth.user!.email ?? null, closesAt: program.closes_at, app: answers.fields })
-          // another call's answer the artist hasn't confirmed here is not printed: it counts as missing
-          .map((f) => (f.source === "previous" ? { ...f, value: "" } : f));
+        const fs = resolveFields(s.fields, { profile, priv, authEmail: auth.user!.email ?? null, closesAt: program.closes_at, app: answers.fields, techniques: studio.works.map((w) => w.technique) })
+          // a call-specific answer the artist hasn't confirmed here (another call's, or a suggestion) is not printed
+          .map((f) => (f.source === "previous" || (f.source === "guess" && f.key.startsWith("custom:")) ? { ...f, value: "" } : f));
         missingFields[i] = fs.filter((f) => !f.value && !f.optional).length;
         return { ...base, kind: "fields", rows: fs.filter((f) => f.value || !f.optional).map((f) => [f.label, f.value]) };
       }

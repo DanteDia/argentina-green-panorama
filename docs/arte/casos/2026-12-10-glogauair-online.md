@@ -23,6 +23,13 @@ the application: the questionnaire only exists on the site, behind "Apply".
 - Answers to the call's own questions (scheduling conflicts, desired period, how you heard about it) were saved as
   the artist's data, so another call asking the same thing would have been filled with them silently.
 - "Artist Name for Representation" had no field to map to, although the profile has "Nombre artístico".
+- The artist statement started empty, a day after writing one for UTDT: there should be a way to reuse the latest.
+- "Fields of artistic practice (Painting / … / Other)" took time to answer although the profile already says it.
+- The video and sound link could only be typed, not picked from the links already on the works.
+- "What do you expect from the program, which are your goals?" is hard. Dante: every artist will struggle with these
+  questions. The platform could break them into easier questions or give tips, drawing on the program, past
+  participants and the artist's context, behind a toggle, without making the artist feel the AI writes their
+  thoughts.
 
 ## What changed
 
@@ -30,13 +37,20 @@ the application: the questionnaire only exists on the site, behind "Apply".
 |---|---|---|
 | The format reads the call's online form by itself when the artist opens it: from the call's page or one "Apply" link away, ranked so menu links and newsletter signups come last. Claude is called only when a form is found | #81 | `web-form.test.ts`: "reads a real application form (GlogauAIR, Gravity Forms)…", "puts the button before the menu's link…" |
 | Newsletter and contact forms are not taken as the application | #81 | `web-form.test.ts`: "skips search, login and newsletter forms" |
-| Only the address and the ID number are marked private; the rest says "guardado" | this PR | `template.test.ts`: "only the address and the ID number are private…" |
-| A call's own question is answered per application; another call's answer comes back only to confirm | this PR | `template.test.ts`: "a custom answer belongs to its application…" |
-| Artist name, country of residence, pronouns, second nationality and time zone have their own fields; the artist name and country come from the profile | this PR | `template.test.ts`: "the artist name, and the country of residence, come from the profile" |
+| Only the address and the ID number are marked private; the rest says "guardado" | #83 | `template.test.ts`: "only the address and the ID number are private…" |
+| A call's own question is answered per application; another call's answer comes back only to confirm | #83 | `template.test.ts`: "a custom answer belongs to its application…" |
+| Artist name, country of residence, pronouns, second nationality and time zone have their own fields; the artist name and country come from the profile | #83 | `template.test.ts`: "the artist name, and the country of residence, come from the profile" |
+
+| A text section offers the profile's texts and the other applications' texts, same kind of question first | #84 | `reuse.test.ts`: "offers texts written before…" |
+| A practice question is answered from the profile's disciplines and the works' techniques, to confirm | #84 | `reuse.test.ts`, `template.test.ts`: "a practice question is answered from the profile's disciplines…" |
+| Link fields offer the links on the artist's works, and still take any other | #84 | none (a native datalist) |
 
 ## Still open
 
 - The first end-to-end read with the model (the key is production-only): check that the questions come out complete
   and in order.
-- Choice questions (disciplines, English level, how you heard about it) have no kind of their own in the format.
+- Choice questions (English level, how you heard about it) have no kind of their own in the format; only practice
+  questions are answered for the artist.
+- Guided help for hard questions (goals, motivation), behind a toggle: easier sub-questions or tips, never the
+  artist's thoughts written for them.
 - A form two clicks from the stored link is not reached.
