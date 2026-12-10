@@ -18,19 +18,26 @@ export interface TextCtx {
 }
 
 export type TextGenre = "statement" | "project" | "motivation" | "bio" | "other";
-const GENRES: [Exclude<TextGenre, "other">, RegExp][] = [
-  ["bio", /\bbio\b|biograf/i],
+// bio and "project statement" / "statement of intent" settle it alone; otherwise exactly one of project, motivation or
+// statement must match, since a section asking for two ("your practice and the project") gets no genre-specific advice.
+const BIO = /\bbio\b|biogr[aá](f|ph)|semblanza|biodata/i;
+const PROJECT_STATEMENT = /project statement|statement (of|del|de) ?(the |el )?(project|proyecto)/i;
+const INTENT = /statement of intent|letter of intent|carta de intenci[oó]n/i;
+const GENRES: [Exclude<TextGenre, "other" | "bio">, RegExp][] = [
+  ["project", /\bproject\b|\bproyecto\b|\bpropos|\bpropuesta|plan de trabajo|work ?plan|fundamentaci/i],
+  ["motivation", /goals?\b|expect|motivat|why (do you|this|the)\b|objetivos?|motivaci|esper[aá]s|por qu[eé]|intenci[oó]n|\bintent\b/i],
   ["statement", /statement|declaraci[oó]n de artista|pr[aá]ctica|practice/i],
-  ["project", /\bproject\b|\bproyecto\b/i],
-  ["motivation", /goals?\b|expect|motivat|why (do )?you|objetivos?|motivaci|esper[aá]s|por qu[eé]/i],
 ];
+function genreOf(text: string): TextGenre | null {
+  if (BIO.test(text)) return "bio";
+  if (PROJECT_STATEMENT.test(text)) return "project";
+  if (INTENT.test(text)) return "motivation";
+  const hits = GENRES.filter(([, re]) => re.test(text));
+  return hits.length === 1 ? hits[0][0] : hits.length ? "other" : null;
+}
 /** What kind of text a section asks for: the title decides first, then its prompts. */
 export function textGenre(section: Pick<TextSection, "title" | "prompts">): TextGenre {
-  for (const text of [section.title, section.prompts.join(" ")]) {
-    const hit = GENRES.find(([, re]) => re.test(text));
-    if (hit) return hit[0];
-  }
-  return "other";
+  return genreOf(section.title) ?? genreOf(section.prompts.join(" ")) ?? "other";
 }
 
 const GENRE_GUIDE: Record<TextGenre, string> = {
@@ -41,17 +48,18 @@ const GENRE_GUIDE: Record<TextGenre, string> = {
   other: "",
 };
 
-/** Cuts a text to `max` words at the last full sentence that fits (or at `max` words if not even one does). */
+/** Cuts a text to `max` words at the last full sentence that fits (or at `max` words, with "…", if not even one does). */
 export function fitWords(text: string, max: number): string {
   const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
   if (words(text) <= max) return text;
+  const parts = text.split(/(?<=[.!?…])(\s+)/);   // sentences, with the space or paragraph break after each kept
   let out = "";
-  for (const sentence of text.split(/(?<=[.!?…])\s+/)) {
-    const next = out ? `${out} ${sentence}` : sentence;
-    if (words(next) > max) break;
-    out = next;
+  for (let i = 0; i < parts.length; i += 2) {
+    if (words(out + parts[i]) > max) break;
+    out += parts[i] + (parts[i + 1] ?? "");
   }
-  return out || text.split(/\s+/).filter(Boolean).slice(0, max).join(" ");
+  if (out.trim()) return out.trimEnd();
+  return `${text.split(/\s+/).filter(Boolean).slice(0, max).join(" ").replace(/\[[^\]]*$/, "").trimEnd()}…`;
 }
 
 const clip = (s: string | null | undefined, n: number) => (s && s.length > n ? `${s.slice(0, n)}…` : s || "");

@@ -44,6 +44,15 @@ describe("textGenre", () => {
     expect(textGenre(sec("2.ª página", ["Una breve descripción de tu práctica", "Proyecciones y deseos"]))).toBe("statement");
     expect(textGenre(sec("Anything else?"))).toBe("other");
   });
+  it.each([
+    ["Project statement", "project"], ["Statement del proyecto", "project"], ["Propuesta", "project"], ["Research proposal", "project"],
+    ["Plan de trabajo", "project"], ["Work plan", "project"], ["Fundamentación", "project"],
+    ["Statement of intent", "motivation"], ["Carta de intención", "motivation"], ["Letter of intent", "motivation"], ["Why this residency?", "motivation"],
+    ["Biography", "bio"], ["Short biography (150 words)", "bio"], ["Reseña biográfica", "bio"], ["Semblanza", "bio"],
+    ["Describe your practice and the project", "other"], ["Project: Practice of Listening", "other"],
+  ])("[caso:glogauair-online] reads %s as %s", (title, genre) => {
+    expect(textGenre(sec(title))).toBe(genre);
+  });
 });
 
 describe("buildTextPrompt by genre", () => {
@@ -54,6 +63,10 @@ describe("buildTextPrompt by genre", () => {
     expect(pr).toMatch(/un proyecto concreto/);
     expect(pr).toMatch(/\[/);   // what the material doesn't say is left in brackets for the artist
     expect(st).not.toBe(pr);
+  });
+  it("[caso:glogauair-online] the project and motivation guides ask for [completar: …] where the material is silent", () => {
+    const pr = buildTextPrompt({ ...ctx, section: { kind: "text", title: "Project description", prompts: [], new_page: false } }).system;
+    expect(pr).toContain("[completar:");
   });
   it("[caso:glogauair-online] passes the application's other texts so they are not repeated", () => {
     const { prompt, system } = buildTextPrompt({ ...ctx, others: [{ title: "Artist statement", text: "Investigo el cruce entre materia y datos." }] });
@@ -66,6 +79,7 @@ describe("fitWords", () => {
   it("[caso:glogauair-online] cuts an overlong text at the last full sentence inside the limit", () => {
     expect(fitWords("Uno dos tres. Cuatro cinco seis. Siete ocho.", 7)).toBe("Uno dos tres. Cuatro cinco seis.");
     expect(fitWords("Corto.", 100)).toBe("Corto.");
-    expect(fitWords("Una sola oración muy larga sin punto", 3)).toBe("Una sola oración");
+    expect(fitWords("Una sola oración muy larga sin punto", 3)).toBe("Una sola oración…");
+    expect(fitWords("Uno dos.\n\nTres cuatro.\n\nCinco seis.", 4)).toBe("Uno dos.\n\nTres cuatro.");   // paragraphs survive
   });
 });
