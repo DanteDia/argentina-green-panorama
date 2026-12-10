@@ -37,7 +37,7 @@ describe("TemplateDocument", () => {
     expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length).toBe(2);
   }, 20_000);
 
-  it("keeps a digital work's link clickable inside its note", async () => {
+  it("[caso:utdt-2027] keeps a digital work's link clickable inside its note", async () => {
     const pdf = await renderToBuffer(TemplateDocument({ title: "x", author: "x", sections: [
       { kind: "works", title: "Obras", new_page: true, works: [{ src: null, caption: "Nubes, 2024", link: "https://dantearola.com/artme/spatial-melty", experiential: true, memo: null }] },
     ] }));

@@ -33,7 +33,7 @@ const UTDT = {
 const profile = { name: "Dante Arola", instagram: "dantearola", website: null, email_public: null, nationality: "AR", birth_place: null, base_city: "Buenos Aires" } as unknown as ArteProfile;
 
 describe("parseTemplate", () => {
-  it("keeps a valid template as read", () => {
+  it("[caso:utdt-2027] keeps a valid template as read", () => {
     const t = parseTemplate(UTDT);
     expect(t?.sections.map((s) => s.kind)).toEqual(["fields", "cv", "text", "works", "links"]);
     expect(t?.file_name).toBe("PA - {LAST}, {FIRST}");
@@ -74,10 +74,10 @@ describe("resolveFields", () => {
     expect(resolveFields([f("age")], { ...src, priv: { birth_date: "09/12/1991" } })[0]).toMatchObject({ source: "missing" });
     expect(resolveFields([f("age")], { ...src, priv: { birth_date: "2030-01-01" } })[0]).toMatchObject({ source: "missing" });
   });
-  it("never guesses the chosen name from the artistic name", () => {
+  it("[caso:utdt-2027] never guesses the chosen name from the artistic name", () => {
     expect(resolveFields([f("chosen_name")], { ...src, priv: { legal_name: "Arola, Dante" } })[0]).toMatchObject({ source: "missing" });
   });
-  it("fills the obvious identity fields from the public profile, and private data still wins", () => {
+  it("[caso:utdt-2027] fills the obvious identity fields from the public profile, and private data still wins", () => {
     const keys = ["legal_name", "id_type", "birth_country", "birth_province", "province"];
     const r = by(resolveFields(keys.map((k) => f(k)), { ...src, priv: {}, profile: { ...profile, name: "Dante Arola", nationality: "AR", birth_place: "Buenos Aires, Argentina", base_city: "Buenos Aires" } }));
     expect(r.legal_name).toMatchObject({ value: "Dante Arola", source: "guess" });
@@ -88,7 +88,7 @@ describe("resolveFields", () => {
     expect(r.province).toMatchObject({ source: "missing" });
     expect(resolveFields([f("legal_name")], { ...src, priv: { legal_name: "Arola, Dante Ezequiel" } })[0]).toMatchObject({ value: "Arola, Dante Ezequiel", source: "private" });
   });
-  it("reads the province from a three-part birth place, and guesses no ID type abroad", () => {
+  it("[caso:utdt-2027] reads the province from a three-part birth place, and guesses no ID type abroad", () => {
     const r = by(resolveFields(["birth_province", "id_type"].map((k) => f(k)), { ...src, priv: {}, profile: { ...profile, nationality: "UY", birth_place: "Rosario, Santa Fe, Argentina" } }));
     expect(r.birth_province).toMatchObject({ value: "Santa Fe" });
     expect(r.id_type).toMatchObject({ source: "missing" });

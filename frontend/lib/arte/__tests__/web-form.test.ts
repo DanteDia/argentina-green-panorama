@@ -6,7 +6,7 @@ import { applyLinks, formText, formsIn } from "../web-form";
 const glogau = readFileSync(path.join(__dirname, "fixtures", "glogau-form.html"), "utf8");
 
 describe("formsIn", () => {
-  it("reads a real application form (GlogauAIR, Gravity Forms) with its questions, options and limits", () => {
+  it("[caso:glogauair-online] reads a real application form (GlogauAIR, Gravity Forms) with its questions, options and limits", () => {
     const t = formsIn(glogau)!;
     expect(t).toContain("Artist Name for Representation at GlogauAIR");
     expect(t).toContain("Artist statement");
@@ -17,7 +17,7 @@ describe("formsIn", () => {
     expect(t).not.toMatch(/<|gform_|input_168/);   // no markup or field ids reach the model
   });
 
-  it("skips search, login and newsletter forms", () => {
+  it("[caso:glogauair-online] skips search, login and newsletter forms", () => {
     expect(formsIn('<form><input type="search" name="s"><button>Go</button></form>')).toBeNull();
     expect(formsIn('<form><input name="u"><input type="password" name="p"><input name="x"></form>')).toBeNull();
     expect(formsIn('<form><input type="email"><input type="hidden"><input type="submit"></form>')).toBeNull();
@@ -55,7 +55,7 @@ describe("decode", () => {
 
 describe("applyLinks", () => {
   const base = "https://res.example.org/apply/programs/";
-  it("puts the button before the menu's link back to the section, and leaves the page itself out", () => {
+  it("[caso:glogauair-online] puts the button before the menu's link back to the section, and leaves the page itself out", () => {
     // GlogauAIR's programs page: the menu says APPLY (/apply/), the button says APPLY NOW (the form)
     const html = '<a href="/apply/">APPLY</a><a href="/apply/application-form/">sign up for notifications</a><a href="/apply/programs/">Apply</a><a href="/apply/on-line-application/">APPLY NOW</a>';
     expect(applyLinks(html, base)).toEqual(["https://res.example.org/apply/on-line-application/", "https://res.example.org/apply/application-form/", "https://res.example.org/apply/"]);
