@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cvRows, fileNameFor, parseAnswers, parseTemplate, pickWorks, resolveFields } from "../template";
+import { cvRows, fileNameFor, frozenFields, parseAnswers, parseTemplate, pickWorks, resolveFields } from "../template";
 import type { ArteProfile, ArteWork, CvItem } from "../types";
 
 const f = (key: string, label = key) => ({ key, label });
@@ -99,6 +99,13 @@ describe("resolveFields", () => {
     expect(resolveFields([f(k)], { ...src, priv: { [k]: "no" }, app: { [k]: "no" } })[0]).toMatchObject({ value: "no", source: "saved" });
     expect(resolveFields([f(k)], { ...src, priv: { [k]: "no" }, app: {} })[0]).toMatchObject({ value: "no", source: "previous" });
     expect(resolveFields([f(k)], { ...src, priv: {} })[0]).toMatchObject({ source: "missing" });
+  });
+  it("[caso:glogauair-online] an application from before per-application answers keeps its call's answers, once", () => {
+    const tpl = parseTemplate({ sections: [{ kind: "fields", title: "Data", fields: [{ key: "custom:referral", label: "Referral" }, { key: "custom:period", label: "Period" }, { key: "address", label: "Address" }] }] })!;
+    const priv = { "custom:referral": "industriesverified.com", address: "Calle 1" };
+    expect(frozenFields(tpl, {}, priv)).toEqual({ "custom:referral": "industriesverified.com" });
+    expect(frozenFields(tpl, { fields: {} }, priv), "an application that has its own answers is never touched").toBeNull();
+    expect(frozenFields(tpl, {}, {})).toBeNull();
   });
   it("[caso:glogauair-online] only the address and the ID number are private; the rest of an artist's data is just saved", () => {
     const r = by(resolveFields(["address", "id_number", "postal_code", "phone", "birth_date", "city"].map((k) => f(k)),

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/arte/supabase-server";
-import { cvRows, fileNameFor, parseAnswers, parseTemplate, pickWorks, resolveFields, type AppTemplate, type Answers, type CvGroup } from "@/lib/arte/template";
+import { frozenFields, cvRows, fileNameFor, parseAnswers, parseTemplate, pickWorks, resolveFields, type AppTemplate, type Answers, type CvGroup } from "@/lib/arte/template";
 import { loadStudio, signedUrls } from "@/lib/arte/data";
 import { loadPrivate } from "@/lib/arte/private-data";
 import { TemplateForm, type FormSection, type WorkCard } from "@/components/arte/TemplateForm";
@@ -26,8 +26,14 @@ export default async function Formato({ params }: { params: Promise<{ id: string
   if (!app) notFound();
   const program = app.arte_programs as unknown as { name: string; closes_at: string | null; url: string | null };
   const template = parseTemplate(app.template);
+  const answers = parseAnswers(app.answers);
+  const frozen = template && frozenFields(template, answers, priv);
+  if (frozen) {   // once per older application: its call's answers stop following the saved data
+    answers.fields = frozen;
+    await supabase.from("arte_applications").update({ answers }).eq("id", id);
+  }
   const sections = template && studio.profile
-    ? await formSections(template, parseAnswers(app.answers), { ...studio, profile: studio.profile }, priv, user.email ?? null, program.closes_at, supabase)
+    ? await formSections(template, answers, { ...studio, profile: studio.profile }, priv, user.email ?? null, program.closes_at, supabase)
     : null;
 
   return (

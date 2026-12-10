@@ -43,7 +43,7 @@ export function TemplateForm({ applicationId, sections, maxMb, fileName }: { app
     } finally { inFlight.current.delete(p); setPending((n) => n - 1); }
   };
   const clear = async () => {
-    if (!window.confirm(t("¿Borrar tus datos privados (DNI, dirección, teléfonos, fecha de nacimiento…)? No se puede deshacer.", "Delete your private data (ID, address, phones, birth date…)? This can't be undone."))) return;
+    if (!window.confirm(t("¿Borrar tus datos guardados (DNI, dirección, teléfonos, fecha de nacimiento…)? Las respuestas propias de cada convocatoria quedan en su postulación. No se puede deshacer.", "Delete your saved data (ID, address, phones, birth date…)? Each call's own answers stay in its application. This can't be undone."))) return;
     if (await save(clearPrivate(), "clear")) setVersion((v) => v + 1);
   };
   return (

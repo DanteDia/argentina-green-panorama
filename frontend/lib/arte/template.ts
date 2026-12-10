@@ -137,6 +137,15 @@ export function resolveFields(fields: TemplateField[], src: FieldSources): Resol
   });
 }
 
+/** An application from before per-application answers (no `fields` yet) keeps what it shows today: its call's own
+ *  questions are copied from the saved data once, so a later call answering them differently can't change it.
+ *  null when there is nothing to copy. */
+export function frozenFields(template: AppTemplate, answers: Answers, priv: Record<string, string>): Record<string, string> | null {
+  if (answers.fields) return null;
+  const keys = template.sections.flatMap((s) => (s.kind === "fields" ? s.fields.map((f) => f.key) : [])).filter((k) => k.startsWith("custom:") && priv[k]);
+  return keys.length ? Object.fromEntries(keys.map((k) => [k, priv[k]])) : null;
+}
+
 /** "PA - {LAST}, {FIRST}" filled from the legal name ("Surname, Names" or "Names Surname"); the profile name stands in. */
 export function fileNameFor(pattern: string | undefined, legalName: string | undefined, fallback: string): string {
   const clean = (s: string) => s.replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();

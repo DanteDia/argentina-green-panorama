@@ -73,14 +73,15 @@ async function saveTemplate(supabase: Awaited<ReturnType<typeof requireUser>>["s
 const MAX_VALUE = 2_000;   // a field is a line; a text section is a page or two
 const MAX_ANSWER = 12_000;
 
-/** Save one personal datum the template asked for, once and for every later application. */
 /** Save one field. The artist's data is kept for later applications; a call's own question (custom:) is also this
  *  application's answer, so another call asking the same thing shows it only to confirm. */
 export async function saveField(applicationId: string, key: string, value: string) {
+  value = value.trim();
   if (fieldKey(key) !== key || value.length > MAX_VALUE) throw new Error("Dato inválido");
   const { user, supabase } = await requireUser();
-  await savePrivate(supabase, user.id, { [key]: value });
+  // the application first: one that isn't this artist's throws before anything is saved
   if (key.startsWith("custom:")) await saveAnswers(applicationId, { fields: { [key]: value } });
+  await savePrivate(supabase, user.id, { [key]: value });
 }
 
 export async function clearPrivate() {
@@ -105,7 +106,8 @@ export async function saveAnswers(applicationId: string, patch: Answers) {
     if (v.trim()) fields[k] = v.trim(); else delete fields[k];
   }
   const next: Answers = {
-    fields, texts: { ...now.texts, ...texts }, links: { ...now.links, ...parseAnswers(patch).links },
+    // an application from before per-application answers keeps no `fields` until it has one, so the page can freeze it
+    ...(now.fields || Object.keys(fields).length ? { fields } : {}), texts: { ...now.texts, ...texts }, links: { ...now.links, ...parseAnswers(patch).links },
     cv: { ...now.cv, ...parseAnswers(patch).cv }, works: parseAnswers(patch).works ?? now.works, notes: { ...now.notes, ...notes },
   };
   const { error } = await supabase.from("arte_applications").update({ answers: next, updated_at: new Date().toISOString() }).eq("id", applicationId);
