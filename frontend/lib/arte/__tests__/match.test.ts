@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkEligibility } from "../eligibility";
-import { fitsDiscipline, matchesSearch, needsStatement, rankPrograms, scoreProgram, type MatchContext } from "../match";
+import { amongCalls, fitsDiscipline, matchesSearch, needsStatement, rankPrograms, scoreProgram, type MatchContext } from "../match";
 import { en } from "../en";
 import { tier } from "../tiers";
 import { perfil, programa } from "./fixtures";
@@ -190,6 +190,19 @@ describe("ranking", () => {
     const guessed = programa({ id: "guessed", closes_at: "2026-03-09", window_text: "anual; convocatoria ~ene–mar" });
     const s = (p: typeof told) => scoreProgram(ctx(), p).score;
     expect(s(told)).toBeGreaterThan(s(guessed));
+  });
+
+  it("a call with many past artists gains little from one who is alike: anybody finds one there", () => {
+    const crowd = Array.from({ length: 40 }, (_, i) => `x${i}`);
+    const salon = programa({ id: "salon", alumni_node_ids: ["Ana", ...crowd] }), small = programa({ id: "small", alumni_node_ids: ["Ana", "x1"] });
+    const others = Array.from({ length: 10 }, (_, i) => programa({ id: `o${i}`, alumni_node_ids: [`Z${i}`] }));
+    const c = ctx({ similar: close(["Ana", 0.6], ["Z1", 0.5], ["Z2", 0.5]), read: new Set(["Ana", ...crowd, ...others.flatMap((o) => o.alumni_node_ids)]) });
+    const r = new Map(rankPrograms(c, [salon, small, ...others]).map((x) => [x.program.id, x]));
+    const plain = scoreProgram(ctx(), programa()).score;
+    expect(r.get("small")!.score).toBeGreaterThanOrEqual(plain + 18);
+    expect(r.get("salon")!.score).toBeLessThanOrEqual(plain + 10);
+    expect(r.get("salon")!.similar.map((a) => a.name)).toEqual(["Ana"]);   // still true, so still said
+    expect(scoreProgram(amongCalls(c, [salon, small, ...others]), salon).score).toBe(r.get("salon")!.score);   // the call's page shows the list's score
   });
 
   describe("calls for some disciplines only", () => {
