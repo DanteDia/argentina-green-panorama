@@ -28,7 +28,7 @@ export async function loadHistory(programId: string, profile: ArteProfile | null
     // context read from a page or a cited source (>= 0.75), never a guess from an Instagram caption or a roster scrape;
     // 25 people per page keeps each under the 1000-row cap
     Promise.all(chunks(people, 25).map((c) => db.from("edges").select(EDGE_COLS).in("source_id", c).in("relationship_type", [...CONTEXT_TYPES, "representado_por"]).gte("confidence", 0.75).limit(1000))),
-    artistNodeId ? db.from("edges").select("target_id, relationship_type, confidence, discovery_method").eq("source_id", artistNodeId).in("relationship_type", SHOWN_TYPES).gte("confidence", 0.75).limit(300) : null,
+    artistNodeId ? db.from("edges").select("source_id, target_id, relationship_type, confidence, discovery_method").eq("source_id", artistNodeId).in("relationship_type", SHOWN_TYPES).gte("confidence", 0.75).limit(300) : null,
   ]);
   const context = shownEdges(ctxPages.flatMap((r) => (r.data || []) as (HistoryEdge & { discovery_method: string | null })[]));
   const ids = [...new Set([...people, ...context.map((c) => c.target_id)])];

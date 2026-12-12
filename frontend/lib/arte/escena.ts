@@ -48,17 +48,18 @@ const OWNERSHIP = new Set(TYPES.slice(TYPES.findIndex(([t]) => t === "adquirio_o
 const READ = new Set(["lectura-ig", "lectura-web"]);
 const READ_TOO_OFTEN_WRONG = new Set(["expuso_en", "representado_por"]);
 /** The ties a public page may show. Who owns whose work needs a source that said it (>= 0.75), never a scraped bio.
- *  Who someone curated holds when the other end is a person, and where someone teaches when it is a place: without
- *  `categories` (node id -> category) neither is shown. */
-export const shownEdges = <E extends { target_id: string; relationship_type: string; confidence?: number | null; discovery_method?: string | null }>(edges: E[], categories?: Map<string, string | null>) =>
+ *  "Curated" (curo_a, curado_por) holds when its target is a person, and where someone teaches when it is a place: without `categories` (node id -> category) none is shown. A place "curated by" someone comes back as that
+ *  person curating there (curo), so their page says "Curó", not "Curó a". */
+export const shownEdges = <E extends { target_id: string; relationship_type: string; confidence?: number | null; discovery_method?: string | null; source_id: string }>(edges: E[], categories?: Map<string, string | null>) =>
   edges.filter((e) => {
     const type = e.relationship_type, target = categories?.get(e.target_id);
     if (OWNERSHIP.has(type)) return (e.confidence ?? 0) >= 0.75;
     if (READ_TOO_OFTEN_WRONG.has(type)) return !READ.has(e.discovery_method ?? "");
-    if (type === "curo_a") return !!target && PEOPLE.has(target);
+    if (type === "curo_a" || type === "curado_por") return !!target && PEOPLE.has(target);
     if (type === "docente_de") return !!target && !PEOPLE.has(target);
     return true;
-  });
+  }).map((e) => e.relationship_type === "curado_por" && !PEOPLE.has(categories?.get(e.source_id) ?? "")
+    ? { ...e, source_id: e.target_id, target_id: e.source_id, relationship_type: "curo" } : e);
 
 /** The relationship types a public page shows; the query asks only for these. */
 export const SHOWN_TYPES = TYPES.map(([t]) => t);

@@ -96,6 +96,14 @@ describe("what a public page never shows", () => {
       expect(kept([tie("curo_a"), tie("curo_a", "p"), tie("docente_de"), tie("docente_de", "p"), tie("docente_de", "unknown")])).toEqual(["curo_a:p", "docente_de:x"]);
       expect(kept([tie("curo_a", "p"), tie("docente_de")], new Map())).toEqual([]);
     });
+    it("reads a place 'curated by' someone as that person curating there, and never a place as the curator", () => {
+      const all = new Map([["x", "Museo"], ["p", "Pía"], ["a", "Ana"]]);
+      const there = { ...tie("curado_por", "p"), source_id: "x" };
+      const titles = (id: string, edges: ReturnType<typeof tie>[]) => relationSections(id, shownEdges(edges, cat), all).map((s) => `${s.title}: ${s.items.map((i) => i.name)}`);
+      expect(titles("p", [there, tie("curado_por", "p")])).toEqual(["Curó: Museo", "Curó a: Ana"]);
+      expect(titles("x", [there])).toEqual(["Curado por: Pía"]);
+      expect(kept([tie("curado_por", "x"), tie("curado_por", "unknown")])).toEqual([]);
+    });
     it("never asks for the kinds that were wrong too often, nor for tags and mentions", () => {
       for (const t of ["expuso_con", "premiado_por", "coautor", "menciona", "etiquetado"]) expect(SHOWN_TYPES).not.toContain(t);
       for (const t of ["comparte_taller", "curado_por", "alumno_de", "residencia_en", "colaboro_con", "curo_a", "docente_de"]) expect(SHOWN_TYPES).toContain(t);
