@@ -13,7 +13,7 @@ export function Career({ lines, lang }: { lines: LinkedLine[]; lang: Lang }) {
         <li key={i} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3">
           <span className="muted tabular-nums">{l.year === some[i - 1]?.year ? "" : l.year || <abbr title={t("sin fecha", "no date")} className="no-underline">{t("s/f", "n.d.")}</abbr>}</span>
           <span className="min-w-0 break-words"><span className="muted">{l.label} · </span>
-            {l.pieces.map((x, k) => typeof x === "string" ? x : <Link key={k} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{x.name}</Link>)}
+            <span lang="es">{l.pieces.map((x, k) => typeof x === "string" ? x : <Link key={k} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{x.name}</Link>)}</span>
             {" "}<a href={l.href} target="_blank" rel="noopener noreferrer nofollow" className="ml-1 text-[11px] muted underline">{t("fuente", "source")}</a></span>
         </li>
       ))}
