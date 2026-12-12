@@ -8,11 +8,11 @@ describe("relationSections", () => {
   it("names each relationship from the side of the page's node, in both directions", () => {
     const s = relationSections("gal", [e("a1", "gal", "representado_por"), e("a2", "gal", "representado_por"), e("gal", "mus", "participo_en")], names);
     expect(s).toEqual([
-      { title: "Representa a", type: "representado_por", items: [{ id: "a1", name: "Ana" }, { id: "a2", name: "Beto" }] },
-      { title: "Participó en", type: "participo_en", items: [{ id: "mus", name: "Museo Norte" }] },
+      { title: "Representa a", items: [{ id: "a1", name: "Ana", type: "representado_por" }, { id: "a2", name: "Beto", type: "representado_por" }] },
+      { title: "Participó en", items: [{ id: "mus", name: "Museo Norte", type: "participo_en" }] },
     ]);
     expect(relationSections("a1", [e("a1", "gal", "representado_por")], names)).toEqual([
-      { title: "Representado por", type: "representado_por", items: [{ id: "gal", name: "Galería Sur" }] },
+      { title: "Representado por", items: [{ id: "gal", name: "Galería Sur", type: "representado_por" }] },
     ]);
   });
 
@@ -21,12 +21,32 @@ describe("relationSections", () => {
       e("ig", "gal", "etiquetado_en"), e("ig", "gal", "mencionado_con"),
       e("zz", "gal", "expuso_en"), e("a1", "gal", "expuso_en"), e("a1", "gal", "expuso_en"),
     ], names);
-    expect(s).toEqual([{ title: "Expusieron acá", type: "expuso_en", items: [{ id: "a1", name: "Ana" }] }]);
+    expect(s).toEqual([{ title: "Expusieron acá", items: [{ id: "a1", name: "Ana", type: "expuso_en" }] }]);
   });
 
   it("orders sections by how much they say about a space: who it represents and shows first", () => {
     const s = relationSections("gal", [e("gal", "mus", "participo_en"), e("a1", "gal", "expuso_en"), e("a2", "gal", "representado_por")], names);
     expect(s.map((x) => x.title)).toEqual(["Representa a", "Expusieron acá", "Participó en"]);
+  });
+
+  it("puts every way of working together in one section, each person once, with the type its details are kept under", () => {
+    const edges = [e("a1", "a2", "colaboro_con"), e("a2", "a1", "comparte_taller"), e("mus", "a1", "comparte_taller"), e("a1", "gal", "colabora_con")];
+    expect(relationSections("a1", edges, names)).toEqual([
+      { title: "Trabajó con", items: [{ id: "gal", name: "Galería Sur", type: "colabora_con" }, { id: "a2", name: "Beto", type: "colaboro_con" }, { id: "mus", name: "Museo Norte", type: "comparte_taller" }] },
+    ]);
+    expect(relationSections("a1", edges, names, "en").map((s) => s.title)).toEqual(["Worked with"]);
+  });
+
+  it("reads 'curated' the same whichever of the two told it", () => {
+    const edges = [e("a1", "a2", "curo_a"), e("a2", "a1", "curado_por")];
+    expect(relationSections("a1", edges, names).map((s) => [s.title, s.items.length])).toEqual([["Curó a", 1]]);
+    expect(relationSections("a2", edges, names).map((s) => [s.title, s.items.length])).toEqual([["Curado por", 1]]);
+  });
+
+  it("names studies, residencies and teaching from each side", () => {
+    const edges = [e("a1", "a2", "alumno_de"), e("a1", "mus", "residencia_en"), e("a1", "gal", "docente_de")];
+    expect(relationSections("a1", edges, names).map((s) => s.title)).toEqual(["Residencia en", "Estudió con", "Dio clases en"]);
+    expect(["a2", "mus", "gal"].map((id) => relationSections(id, edges, names)[0].title)).toEqual(["Alumnos", "Hicieron residencia acá", "Dieron clases acá"]);
   });
 });
 
@@ -61,6 +81,25 @@ describe("what a public page never shows", () => {
     for (const t of ["adquirio_obra_de", "dono_a", "miembro_comite_adquisiciones"]) expect(SHOWN_TYPES).toContain(t);
     const e = (relationship_type: string, confidence: number) => ({ source_id: "a", target_id: "b", relationship_type, confidence });
     expect(shownEdges([e("en_coleccion_de", 0.6), e("vendio_obra_de", 0.6), e("es_titular_de", 0.6), e("adquirio_obra_de", 1), e("expuso_en", 0.6)]).map((x) => x.relationship_type)).toEqual(["adquirio_obra_de", "expuso_en"]);
+  });
+
+  // measured by hand on 2026-12-12 (escena-arte docs/casos): a kind of tie under 90% right is not shown
+  describe("ties read from an artist's posts", () => {
+    const tie = (relationship_type: string, target_id = "x", discovery_method = "lectura-ig") => ({ source_id: "a", target_id, relationship_type, confidence: 0.9, discovery_method });
+    const cat = new Map<string, string | null>([["a", "artista"], ["x", "galeria"], ["p", "curador"]]);
+    const kept = (edges: ReturnType<typeof tie>[], c: Map<string, string | null> | undefined = cat) => shownEdges(edges, c).map((x) => `${x.relationship_type}:${x.target_id}`);
+    it("leaves out shows and representation, which other sources still give", () => {
+      expect(kept([tie("expuso_en"), tie("representado_por", "x", "lectura-web"), tie("expuso_en", "x", "perfil-investigado"), tie("representado_por", "x", "lectura-manual")])).toEqual(["expuso_en:x", "representado_por:x"]);
+      expect(shownEdges([tie("expuso_en"), tie("expuso_en", "x", "bio")], cat)[0].discovery_method).toBe("bio");
+    });
+    it("shows who someone curated only when it is a person, and where someone teaches only when it is a place", () => {
+      expect(kept([tie("curo_a"), tie("curo_a", "p"), tie("docente_de"), tie("docente_de", "p"), tie("docente_de", "unknown")])).toEqual(["curo_a:p", "docente_de:x"]);
+      expect(kept([tie("curo_a", "p"), tie("docente_de")], new Map())).toEqual([]);
+    });
+    it("never asks for the kinds that were wrong too often, nor for tags and mentions", () => {
+      for (const t of ["expuso_con", "premiado_por", "coautor", "menciona", "etiquetado"]) expect(SHOWN_TYPES).not.toContain(t);
+      for (const t of ["comparte_taller", "curado_por", "alumno_de", "residencia_en", "colaboro_con", "curo_a", "docente_de"]) expect(SHOWN_TYPES).toContain(t);
+    });
   });
 });
 

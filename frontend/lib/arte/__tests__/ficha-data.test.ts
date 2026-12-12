@@ -19,7 +19,7 @@ describe("desdeR2", () => {
   it("keeps the edge types the page reads and only public neighbours linked by them", () => {
     const f = desdeR2(file)!;
     expect(f.edges.map((e) => e.relationship_type)).toEqual(["representado_por", "mencionado_con", "representado_por"]);
-    expect(f.vecinos).toEqual([{ id: "b", nombre: "Artista B", rel: { "a|b|representado_por": "Represents" } }, { id: "c", nombre: "Curadora C", rel: null }]);
+    expect(f.vecinos).toEqual([{ id: "b", nombre: "Artista B", categoria: "artista", rel: { "a|b|representado_por": "Represents" } }, { id: "c", nombre: "Curadora C", categoria: "curador", rel: null }]);
     expect(f.events).toHaveLength(1);
   });
   it("has no page for a node outside the public categories", () => {

@@ -40,10 +40,11 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   const names = new Map<string, string>();
   const relEn = new Map<string, Record<string, string>>([[id, n.extra?.en?.rel ?? {}]]);
   for (const v of f.vecinos) { names.set(v.id, decodeEntities(v.nombre)); if (v.rel) relEn.set(v.id, v.rel); }
-  const sections = relationSections(id, shownEdges(edges || []), names, lang);
+  const ties = shownEdges(edges || [], new Map([[id, n.categoria], ...f.vecinos.map((v) => [v.id, v.categoria] as const)]));
+  const sections = relationSections(id, ties, names, lang);
   // what each tie is ("Directora artística (2015)", the show's name) and the page it was read from
   const detail = new Map<string, { desc: string | null; src: string | null }>();
-  const shown = shownEdges(edges || []).filter((e) => SHOWN_TYPES.includes(e.relationship_type) && names.has(e.source_id === id ? e.target_id : e.source_id));
+  const shown = ties.filter((e) => SHOWN_TYPES.includes(e.relationship_type) && names.has(e.source_id === id ? e.target_id : e.source_id));
   for (const e of shown) {
     const other = e.source_id === id ? e.target_id : e.source_id;
     const src = e.source?.split(" | ").find((u: string) => /^https?:\/\//.test(u)) ?? null;
@@ -126,10 +127,10 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
           {sections.map((s) => (
             <section key={s.title} className="card p-5">
               <h2 className="eyebrow">{s.title} · {s.items.length}</h2>
-              {s.items.some((i) => detail.get(`${s.type}:${i.id}`)?.desc) ? (
+              {s.items.some((i) => detail.get(`${i.type}:${i.id}`)?.desc) ? (
                 <ul className="mt-3 space-y-1.5 text-sm">
                   {s.items.slice(0, SHOW).map((i) => {
-                    const d = detail.get(`${s.type}:${i.id}`);
+                    const d = detail.get(`${i.type}:${i.id}`);
                     return (
                       <li key={i.id}><Link href={`/arte/escena/${i.id}`} className="font-medium underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{i.name}</Link>
                         {d?.desc && <span className="muted"> · {d.desc}</span>}
