@@ -3,28 +3,35 @@ import type { Lang } from "./i18n";
 // Instagram tags and press mentions are left out: they say someone posted together, not that they work together.
 
 type Edge = { source_id: string; target_id: string; relationship_type: string };
-export type Section = { title: string; type: string; items: { id: string; name: string }[] };
+export type Section = { title: string; items: { id: string; name: string; type: string }[] };
 
 // Collectors are public actors of the scene: who acquired, sold or donated whose work, read from museums' and fairs'
 // announcements. A collection guessed from a scraped bio ("en_coleccion_de", 0.6) is not shown: see shownEdges.
 // [type, title when the page's node is the source, title when it is the target, the same two in English], in the order
-// they are shown
+// they are shown. Types with the same title make one section ("Trabajó con")
 const TYPES: [string, string, string, string, string][] = [
   ["representado_por", "Representado por", "Representa a", "Represented by", "Represents"],
   ["expuso_en", "Expuso en", "Expusieron acá", "Exhibited at", "Exhibited here"],
   ["premiado_en", "Premiado en", "Premiados", "Awarded at", "Award winners"],
   ["curo", "Curó", "Curado por", "Curated", "Curated by"],
+  ["curo_a", "Curó a", "Curado por", "Curated the work of", "Curated by"],
+  ["curado_por", "Curado por", "Curó a", "Curated by", "Curated the work of"],
   ["organiza", "Organiza", "Organizado por", "Organizes", "Organized by"],
   ["dirige", "Dirige", "Dirigido por", "Directs", "Directed by"],
   ["fundo", "Fundó", "Fundado por", "Founded", "Founded by"],
   ["participo_en", "Participó en", "Participaron", "Took part in", "Participants"],
   ["participa_en", "Participa en", "Participan", "Takes part in", "Current participants"],
+  ["residencia_en", "Residencia en", "Hicieron residencia acá", "Residency at", "Residents"],
   ["vende_en", "Vende en", "Venden acá", "Sells at", "Sell here"],
   ["formado_en", "Se formó en", "Se formaron acá", "Trained at", "Trained here"],
+  ["alumno_de", "Estudió con", "Alumnos", "Studied with", "Students"],
+  ["docente_de", "Dio clases en", "Dieron clases acá", "Taught at", "Taught here"],
   ["trabaja_en", "Trabaja en", "Trabajan acá", "Works at", "Work here"],
   ["miembro_de", "Miembro de", "Miembros", "Member of", "Members"],
   ["jurado_de", "Jurado de", "Jurados", "Juror of", "Jurors"],
-  ["colabora_con", "Colabora con", "Colabora con", "Works with", "Works with"],
+  ["colabora_con", "Trabajó con", "Trabajó con", "Worked with", "Worked with"],
+  ["colaboro_con", "Trabajó con", "Trabajó con", "Worked with", "Worked with"],
+  ["comparte_taller", "Trabajó con", "Trabajó con", "Worked with", "Worked with"],
   ["escribio_sobre", "Escribió sobre", "Escribieron sobre", "Wrote about", "Written about by"],
   ["adquirio_obra_de", "Adquirió obra de", "Obra adquirida por", "Acquired work by", "Work acquired by"],
   ["vendio_obra_de", "Vendió obra de", "Obra vendida por", "Sold work by", "Work sold by"],
@@ -36,9 +43,23 @@ const TYPES: [string, string, string, string, string][] = [
 ];
 
 const OWNERSHIP = new Set(TYPES.slice(TYPES.findIndex(([t]) => t === "adquirio_obra_de")).map(([t]) => t));   // the last rows of TYPES
-/** Who owns whose work is shown only when a source said it (>= 0.75), never guessed from a scraped bio. */
-export const shownEdges = <E extends { relationship_type: string; confidence?: number | null }>(edges: E[]) =>
-  edges.filter((e) => !OWNERSHIP.has(e.relationship_type) || (e.confidence ?? 0) >= 0.75);
+// Ties a model read in posts and web pages. 660 were judged by hand on 2026-12-12 (escena-arte, docs/casos): shows (82%) and
+// representation (80%) fell under the 90% a public page asks for, so those two come only from the other sources.
+const READ = new Set(["lectura-ig", "lectura-web"]);
+const READ_TOO_OFTEN_WRONG = new Set(["expuso_en", "representado_por"]);
+/** The ties a public page may show. Who owns whose work needs a source that said it (>= 0.75), never a scraped bio.
+ *  "Curated" (curo_a, curado_por) holds when its target is a person, and where someone teaches when it is a place: without `categories` (node id -> category) none is shown. A place "curated by" someone comes back as that
+ *  person curating there (curo), so their page says "Curó", not "Curó a". */
+export const shownEdges = <E extends { target_id: string; relationship_type: string; confidence?: number | null; discovery_method?: string | null; source_id: string }>(edges: E[], categories?: Map<string, string | null>) =>
+  edges.filter((e) => {
+    const type = e.relationship_type, target = categories?.get(e.target_id);
+    if (OWNERSHIP.has(type)) return (e.confidence ?? 0) >= 0.75;
+    if (READ_TOO_OFTEN_WRONG.has(type)) return !READ.has(e.discovery_method ?? "");
+    if (type === "curo_a" || type === "curado_por") return !!target && PEOPLE.has(target);
+    if (type === "docente_de") return !!target && !PEOPLE.has(target);
+    return true;
+  }).map((e) => e.relationship_type === "curado_por" && !PEOPLE.has(categories?.get(e.source_id) ?? "")
+    ? { ...e, source_id: e.target_id, target_id: e.source_id, relationship_type: "curo" } : e);
 
 /** The relationship types a public page shows; the query asks only for these. */
 export const SHOWN_TYPES = TYPES.map(([t]) => t);
@@ -53,11 +74,11 @@ export function relationSections(nodeId: string, edges: Edge[], names: Map<strin
         .filter((e) => e.relationship_type === type && e[mine] === nodeId)
         .map((e) => e[other])
         .filter((id) => names.has(id) && !seen.has(id) && seen.add(id))
-        .map((id) => ({ id, name: names.get(id)! }));
+        .map((id) => ({ id, name: names.get(id)!, type }));
       if (items.length) {
-        const same = out.find((s) => s.title === title);   // "Colabora con" reads the same from both sides
+        const same = out.find((s) => s.title === title);   // "Trabajó con" reads the same from both sides
         if (same) same.items.push(...items.filter((i) => !same.items.some((x) => x.id === i.id)));
-        else out.push({ title, type, items });
+        else out.push({ title, items });
       }
     }
   }
@@ -78,6 +99,7 @@ export const decodeEntities = (s: string) =>
 /** Public pages of private people: shown with their sourced relationships, not their contact data. */
 // gestores are often staff scraped from a venue's team page or patrons: a public page, but only Instagram as contact
 export const PRIVATE_PEOPLE = new Set(["coleccionista", "critico", "gestor"]);
+const PEOPLE = new Set(["artista", "curador", ...PRIVATE_PEOPLE]);
 
 /** Where an artist or a place works, as its own profile says ("Rosario", "Madrid, España"). A city a reading inferred from
  *  posts is not shown: it is often where a show was. Nor is the map's `region`, which defaulted to CABA for everyone. */
