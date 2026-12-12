@@ -1,7 +1,7 @@
 // The scene directory: one list of the map's public nodes, by type or by name.
 import Link from "next/link";
 import { cityLabel, decodeEntities, SEARCH_CAP } from "@/lib/arte/escena";
-import { DISCIPLINES } from "@/lib/arte/career";
+import { DISCIPLINES } from "@/lib/arte/disciplines";
 import type { Filters, Options, Row } from "@/lib/arte/directorio";
 import { clusterName, tr, type Lang } from "@/lib/arte/i18n";
 export { DEFAULT_TIPO, isTipo } from "@/lib/arte/escena";

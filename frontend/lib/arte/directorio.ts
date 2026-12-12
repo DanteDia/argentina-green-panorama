@@ -1,7 +1,7 @@
 import "server-only";
 import { supabase } from "@/lib/supabase";
 import { escapeLike } from "./guards";
-import { DISCIPLINES } from "./career";
+import { DISCIPLINES } from "./disciplines";
 import { cityLabel, PUBLIC_CATEGORIES, SEARCH_CAP } from "./escena";
 import type { Lang } from "./i18n";
 import { readR2 } from "./r2";
