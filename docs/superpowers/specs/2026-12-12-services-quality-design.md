@@ -11,7 +11,7 @@ No new tools, pages or systems. No HikerAPI spend.
 
 | Service | What we know | What the service does today |
 |---|---|---|
-| Public profiles | 27,436 ties from readings between published people and places, confidence 0.6 or more | Shows 7,044. The page's list of tie types lacks shared shows, collaborations, curators, residencies, teachers |
+| Public profiles | 27,436 ties from readings between published people and places, confidence 0.6 or more | Shows 6,817. The page's list of tie types lacks shared shows, collaborations, curators, residencies, teachers |
 | Public profiles | 2,572 profiles carry a reading: disciplines, themes, materials, career, city | No page uses any of it. Only 2,127 of 16,669 published artists have a description |
 | Discover | 877 independent spaces and cultural centres | Never recommends one: they are missing from its list of venue types |
 | Discover | Disciplines and themes per artist, 137,605 follows between known accounts | Matches theme words inside descriptions, which most artists lack |
