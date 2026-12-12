@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { checkEligibility } from "../eligibility";
-import { matchesSearch, needsStatement, rankPrograms, scoreProgram, type MatchContext } from "../match";
+import { fitsDiscipline, matchesSearch, needsStatement, rankPrograms, scoreProgram, type MatchContext } from "../match";
+import { en } from "../en";
 import { tier } from "../tiers";
 import { perfil, programa } from "./fixtures";
 
 const NOW = new Date("2026-11-01T13:00:00Z");
 const ctx = (o: Partial<MatchContext> = {}): MatchContext => ({
   profile: perfil(), works: [], cv: [], statement: "Investigo el umbral donde la materia se vuelve dato: identidad, verificación facial, el cuerpo frente a la máquina.",
-  appliedProgramIds: new Set(), similarArtistNodeIds: new Set(), now: NOW, ...o,
+  appliedProgramIds: new Set(), now: NOW, ...o,
 });
 
 describe("checkEligibility", () => {
@@ -31,6 +32,8 @@ describe("checkEligibility", () => {
     expect(r.reasons.join(" ")).toMatch(/confirm/i);
   });
 });
+
+const close = (...xs: [string, number][]) => new Map(xs.map(([name, score]) => [name, { id: name, name, score, disciplines: ["pintura"] }]));
 
 describe("ranking", () => {
   const tecnosis = programa({ id: "hangar", name: "Hangar — Residencias", type: "Residencia", digital_focus: true, discipline: "Artes Visuales · Arte y tecnología",
@@ -142,19 +145,80 @@ describe("ranking", () => {
       expect(scoreProgram(ctx({ sceneNames: new Set(["Arte"]) }), q).score).toBe(scoreProgram(ctx(), q).score);
     });
 
-    it("shares its 10 points with 'artists like you went through it': knowing the scene is counted once", () => {
-      const p = programa({ id: "m2", organizer: "Acéfala Galería", closes_at: "2026-12-06", type: "Formación", alumni_node_ids: ["n1"] });
-      const both = scoreProgram(ctx({ sceneNames: new Set(["Acéfala Galería"]), similarArtistNodeIds: new Set(["n1"]) }), p).score;
-      expect(both).toBe(scoreProgram(ctx(), { ...p, alumni_node_ids: [] }).score + 10);
+    it("counts with the similar artists who got in, and gives both reasons", () => {
+      const p = programa({ id: "m2", organizer: "Acéfala Galería", closes_at: "2026-12-06", type: "Formación", alumni_node_ids: ["Ana"] });
+      const both = scoreProgram(ctx({ sceneNames: new Set(["Acéfala Galería"]), similar: close(["Ana", 0.5]) }), p);
+      expect(both.score).toBeGreaterThan(scoreProgram(ctx({ similar: close(["Ana", 0.5]) }), p).score);
+      expect(both.reasons.join(" ")).toMatch(/práctica parecida.*tu escena/);
     });
   });
 
-  it("artists similar to you who went through the program raise its score", () => {
-    const p = programa({ alumni_node_ids: ["n1"] });
-    const sin = scoreProgram(ctx(), p).score;
-    const con = scoreProgram(ctx({ similarArtistNodeIds: new Set(["n1"]) }), p);
-    expect(con.score).toBeGreaterThan(sin);
-    expect(con.reasons.join(" ")).toMatch(/afines/);
+  it("names up to three artists like you who got in, closest first, and says it before anything else", () => {
+    const p = programa({ alumni_node_ids: ["Beto", "Ana", "Nadie", "Caro", "Dora"] });
+    const r = scoreProgram(ctx({ similar: close(["Ana", 0.9], ["Beto", 0.4], ["Caro", 0.6], ["Dora", 0.5], ["Otra", 1]) }), p);
+    expect(r.similar.map((x) => x.name)).toEqual(["Ana", "Caro", "Dora"]);
+    expect(r.reasons[0]).toBe("Pasaron por acá artistas de práctica parecida a la tuya: Ana, Caro, Dora");
+    expect(scoreProgram(ctx({ similar: close(["Beto", 0.4]) }), p).reasons[0]).toBe("Pasó por acá alguien de práctica parecida a la tuya: Beto");
+    expect(scoreProgram(ctx(), p)).toMatchObject({ similar: [] });
+  });
+
+  it("the closer the artists who got in, the higher the call", () => {
+    const p = programa({ alumni_node_ids: ["Ana"] });
+    const at = (n: number) => scoreProgram(ctx({ similar: close(["Ana", n]) }), p).score;
+    expect(at(0.4)).toBeGreaterThan(scoreProgram(ctx(), p).score);
+    expect(at(0.9)).toBeGreaterThan(at(0.4));
+  });
+
+  it("a call nobody can enter now stays below an open reference, even when artists like you got in", () => {
+    const omi = programa({ id: "omi", name: "Art Omi: Artists", organizer: "Art Omi", type: "Residencia", closes_at: "2026-09-14", window_text: "anual; convocatoria ~ago–sep", alumni_node_ids: ["Ana"] });
+    const yaddo = programa({ id: "yaddo", name: "Yaddo", organizer: "Yaddo", type: "Residencia", closes_at: "2026-12-20" });
+    expect(rankPrograms(ctx({ similar: close(["Ana", 0.6]) }), [omi, yaddo])[0].program.id).toBe("yaddo");
+    // the order changes, not the fit: the season plan takes these calls by their score
+    expect(scoreProgram(ctx({ similar: close(["Ana", 0.6]) }), omi).score).toBeGreaterThanOrEqual(80);
+  });
+
+  it("an open Argentine call that artists like you got into comes before an international reference that says nothing about your work", () => {
+    const yaddo = programa({ id: "yaddo", name: "Yaddo", organizer: "Yaddo", type: "Residencia", closes_at: "2026-12-20", cost: "free" });
+    const andreani = programa({ id: "andreani", name: "Premio Fundación Andreani", organizer: "Fundación Andreani", type: "Premio", closes_at: "2026-12-30", alumni_node_ids: ["Ana"] });
+    expect(rankPrograms(ctx({ similar: close(["Ana", 0.6]) }), [yaddo, andreani])[0].program.id).toBe("andreani");
+    expect(rankPrograms(ctx(), [yaddo, andreani])[0].program.id).toBe("yaddo");
+  });
+
+  it("an announced date counts more than one estimated from past editions", () => {
+    const told = programa({ id: "told", opens_at: "2026-12-01", closes_at: "2027-01-30" });
+    const guessed = programa({ id: "guessed", closes_at: "2026-03-09", window_text: "anual; convocatoria ~ene–mar" });
+    const s = (p: typeof told) => scoreProgram(ctx(), p).score;
+    expect(s(told)).toBeGreaterThan(s(guessed));
+  });
+
+  describe("calls for some disciplines only", () => {
+    const foto = programa({ id: "foto", name: "Premio X", discipline: "Fotografía" });
+    const score = (disciplines: string[], p = foto) => scoreProgram(ctx({ disciplines }), p);
+
+    it("rise for an artist who works in one of them and fall for one who does not, saying which", () => {
+      expect(score(["pintura", "fotografia"]).score).toBeGreaterThan(score([]).score);
+      expect(score(["pintura", "fotografia"]).reasons).toContain("Es para tu disciplina: fotografía");
+      expect(score(["ceramica"]).score).toBeLessThan(score([]).score);
+      expect(score(["ceramica"]).reasons).toContain("Pide fotografía, que no vemos en tu obra");
+      expect(fitsDiscipline(score(["ceramica"]))).toBe(false);
+      expect(fitsDiscipline(score(["fotografia"]))).toBe(true);
+    });
+
+    it("reads them from the call's rules too, and says nothing when the call takes nearly everything or the artist's work is unknown", () => {
+      const rules = (disciplines: string[]) => programa({ eligibility: { disciplines } });
+      expect(score(["ceramica"], rules(["grabado", "dibujo"])).reasons).toContain("Pide grabado o dibujo, que no vemos en tu obra");
+      const none = (xs: string[]) => expect(xs.join(" ")).not.toMatch(/Pide|Es para tu disciplina/);
+      none(score(["joyeria_contemporanea"], rules(["pintura", "dibujo", "grabado", "escultura", "instalacion", "fotografia", "video"])).reasons);
+      none(score(["ceramica"], rules(["otra"])).reasons);
+      none(score(["ceramica"], programa({ discipline: "Artes Visuales · Arte y tecnología" })).reasons);
+      none(score([]).reasons);
+    });
+  });
+
+  it("a reference programme with no known date does not outrank an open call of the Argentine scene", () => {
+    const sinFecha = programa({ id: "delfina", name: "Delfina Foundation Residencies", organizer: "Delfina Foundation", type: "Residencia", closes_at: null });
+    const klemm = programa({ id: "klemm", name: "Premio Klemm", organizer: "Fundación Federico Jorge Klemm", type: "Premio", closes_at: "2026-12-06" });
+    expect(rankPrograms(ctx(), [sinFecha, klemm])[0].program.id).toBe("klemm");
   });
 
   it("estimates more preparation days for a call that asks for a project, budget and video", () => {
@@ -188,6 +252,15 @@ describe("match reasons", () => {
     expect(reasons(undeclared, "p0")).not.toMatch(/fotografia/);                      // 6% of calls and not declared: counts, but isn't named
     expect(reasons(ctx({ profile: perfil({ mediums: ["fotografía"], themes: [] }), statement: st }), "p0")).toMatch(/Conecta con tu obra: fotografia/);
   });
+});
+
+describe("the new reasons in English", () => {
+  it.each([
+    ["Pasaron por acá artistas de práctica parecida a la tuya: Ana Ruiz, Museo Pérez", "Artists with a practice like yours have been here: Ana Ruiz, Museo Pérez"],
+    ["Pasó por acá alguien de práctica parecida a la tuya: Ana Ruiz", "Someone with a practice like yours has been here: Ana Ruiz"],
+    ["Es para tu disciplina: fotografía", "It is for your discipline: photography"],
+    ["Pide grabado, dibujo o arte y tecnología, que no vemos en tu obra", "It asks for printmaking, drawing or art and technology, which we do not see in your work"],
+  ])("%s", (es, english) => expect(en(es)).toBe(english));
 });
 
 describe("what a residency costs", () => {
@@ -232,7 +305,7 @@ describe("reference programmes stay on top of bulk listings", () => {
   it("the score never passes 100", () => {
     const todo = programa({ id: "mac", name: "MacDowell Fellowship", organizer: "MacDowell", type: "Residencia", closes_at: "2026-12-20", cost: "funded", digital_focus: true,
       discipline: "Artes Visuales · Arte y tecnología", description: "identidad verificación facial cuerpo máquina dato materia umbral", alumni_node_ids: ["n1"] });
-    expect(scoreProgram(ctx({ similarArtistNodeIds: new Set(["n1"]) }), todo).score).toBeLessThanOrEqual(100);
+    expect(scoreProgram(ctx({ similar: close(["n1", 1]) }), todo).score).toBeLessThanOrEqual(100);
   });
 });
 

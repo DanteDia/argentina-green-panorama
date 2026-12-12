@@ -1,8 +1,10 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { loadStudio } from "@/lib/arte/data";
 import { buildMatchContext, loadPrograms } from "@/lib/arte/context";
+import { DISCIPLINES } from "@/lib/arte/disciplines";
 import { needsStatement, scoreProgram, wordShare } from "@/lib/arte/match";
 import { StatementNotice } from "@/components/arte/StatementNotice";
 import { checkEligibility } from "@/lib/arte/eligibility";
@@ -59,7 +61,15 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
 
       <section className="card mt-4 p-5">
         <h2 className="display text-xl">{t("Por qué te la recomendamos", "Why we recommend it")}</h2>
-        {s.reasons.length > 0 && <ul className="mt-2 space-y-1 text-sm">{s.reasons.map((r) => <li key={r}>→ {L(r)}</li>)}</ul>}
+        {s.reasons.length > 0 && (
+          <ul className="mt-2 space-y-1 text-sm">
+            {/* the first reason names these artists (scoreProgram): here each name opens their page, with the disciplines you share */}
+            {s.similar.length > 0 && <li>→ {t("Pasaron por acá, con una práctica parecida a la tuya:", "They have been here, with a practice like yours:")} {s.similar.map((a, i) => (
+              <Fragment key={a.id}>{i > 0 && ", "}<Link href={`/arte/escena/${a.id}`} className="underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{a.name}</Link> ({a.disciplines.map((d) => DISCIPLINES[d][lang === "en" ? 1 : 0]).join(", ")})</Fragment>
+            ))}</li>}
+            {s.reasons.slice(s.similar.length ? 1 : 0).map((r) => <li key={r}>→ {L(r)}</li>)}
+          </ul>
+        )}
         {thin ? <StatementNotice className="mt-2 text-[var(--ink-2)]" lang={lang} /> : s.reasons.length === 0 && <p className="mt-2 text-sm muted">{t("Podés aplicar, pero no encontramos una conexión particular con tu obra.", "You can apply, but we found no particular connection with your work.")}</p>}
         {!el.ok && <p className="mt-3 text-sm text-[var(--warn)]">{t("No sos elegible:", "You are not eligible:")} {el.reasons.map(L).join(" · ")}</p>}
         {el.ok && el.reasons.length > 0 && <p className="mt-3 text-sm text-[var(--warn)]">{el.reasons.map(L).join(" · ")}</p>}

@@ -8,7 +8,7 @@ import { programState } from "../dates";
 const NOW = new Date("2026-11-01T13:00:00Z");
 const r = (id: string, closes_at: string | null, score: number, window_text: string | null = null): Ranked => {
   const program = programa({ id, closes_at, window_text });
-  return { program, score, reasons: [], effortDays: 4, state: programState(program, NOW), eligibilityNotes: [] };
+  return { program, score, reasons: [], similar: [], effortDays: 4, state: programState(program, NOW), eligibilityNotes: [] };
 };
 
 describe("buildChecklist", () => {

@@ -1,6 +1,7 @@
 // The sentences the matching, date and checklist code builds are written in Spanish (lib/arte/dates.ts, match.ts,
 // eligibility.ts, completeness.ts). Rather than thread a language through every function and its tests, the page
 // translates them when it shows them in English. A sentence with no rule here stays in Spanish: the test lists them all.
+import { DISCIPLINES } from "./disciplines";
 import type { Lang } from "./i18n";
 
 const MON: Record<string, string> = { ene: "Jan", feb: "Feb", mar: "Mar", abr: "Apr", may: "May", jun: "Jun", jul: "Jul", ago: "Aug", sep: "Sep", sept: "Sep", set: "Sep", oct: "Oct", nov: "Nov", dic: "Dec" };
@@ -36,7 +37,8 @@ const RULES: [RegExp, string, boolean?][] = [
   [/^Programa de referencia internacional$/, "An international reference program"],
   [/^Referencia en la escena argentina$/, "A reference in the Argentine scene"],
   [/^La organiza (.+), que ya es parte de tu escena$/, "Organized by $1, already part of your scene"],
-  [/^Artistas afines a vos pasaron por acá$/, "Artists close to you have been here"],
+  [/^Pasaron por acá artistas de práctica parecida a la tuya: (.+)$/, "Artists with a practice like yours have been here: $1"],
+  [/^Pasó por acá alguien de práctica parecida a la tuya: (.+)$/, "Someone with a practice like yours has been here: $1"],
   [/^Con apoyo económico: te pagan o te cubren el viaje$/, "Funded: they pay you or cover your travel"],
   [/^Sin costo de residencia$/, "No residency fee"],
   [/^Llegás justo: necesitás ~(\d+) días$/, "Tight timing: you need ~$1 days"],
@@ -102,10 +104,16 @@ const RULES: [RegExp, string, boolean?][] = [
   [/^programa$/i, "program"], [/^taller$/i, "workshop"], [/^feria$/i, "fair"], [/^bienal$/i, "biennial"], [/^muestra$/i, "exhibition"],
 ];
 
+// "dibujo, grabado o arte y tecnología" -> "drawing, printmaking or art and technology"
+const NAMES = Object.values(DISCIPLINES);
+const disciplines = (s: string) => s.split(", ").map((part) => part.split(" o ").map((d) => NAMES.find(([es]) => es === d)?.[1] ?? d).join(" or ")).join(", ");
+
 /** The English for a sentence built in Spanish by the app's own code, or the sentence as is. */
 export function en(s: string): string {
   const gap = /^Completar perfil: (.+)$/.exec(s);
   if (gap) return `Complete profile: ${en(gap[1])}`;
+  const asks = /^(Es para tu disciplina: |Pide )(.+?)(, que no vemos en tu obra)?$/.exec(s);
+  if (asks && (asks[3] || asks[1] !== "Pide ")) return `${asks[3] ? "It asks for" : "It is for your discipline:"} ${disciplines(asks[2])}${asks[3] ? ", which we do not see in your work" : ""}`;
   for (const [re, to, date] of RULES) {
     if (!re.test(s)) continue;
     // §k marks the kind of place in the two discover rules: the place's own name after it is left alone
