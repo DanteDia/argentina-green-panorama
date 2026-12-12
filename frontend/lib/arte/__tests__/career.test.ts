@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { careerLines, mergeTies, practice } from "@/lib/arte/career";
+
+// shapes as the readings store them; names are invented
+const node = (lectura: object | null, over = {}) => ({ categoria: "artista", link: "https://ejemplo.invalid", contact_info: { instagram: "artista.ejemplo" }, extra: lectura && { lectura }, ...over });
+const entry = (tipo: string, nombre: string, lugar: string | null = null, fecha: string | null = "2025-06", post: string | null = "DAbc123_-x") => ({ tipo, nombre, lugar, fecha, post });
+const career = (es: object[], over = {}, lang: "es" | "en" = "es") => careerLines(node({ trayectoria: es }, over), lang);
+const texts = (es: object[], over = {}) => career(es, over).map((l) => l.text);
+
+describe("practice", () => {
+  it("is empty without a reading, with empty lists, and on a place's page", () => {
+    const none = { disciplines: [], themes: [] };
+    expect(practice(node(null), "es")).toEqual(none);
+    expect(practice(node({ disciplinas: [], temas: [] }), "es")).toEqual(none);
+    expect(practice(node({ disciplinas: ["pintura"], temas: ["la luz"] }, { categoria: "galeria" }), "es")).toEqual(none);
+    expect(practice(node({ disciplinas: ["pintura"] }, { categoria: "coleccionista" }), "es")).toEqual(none);
+  });
+  it("names the first three disciplines in words, in both languages, without 'otra'", () => {
+    const n = node({ disciplinas: ["otra", "arte_textil", "instalacion", "diseno", "video"] });
+    expect(practice(n, "es").disciplines).toEqual(["arte textil", "instalación", "diseño"]);
+    expect(practice(n, "en").disciplines).toEqual(["textile art", "installation", "design"]);
+  });
+  it("shows up to six short themes", () => {
+    const temas = ["montañas", "memoria de los objetos de la casa familiar", "Montañas.", "la luz", "perros callejeros", "ruinas", "el río", "autorretrato", "escritura"];
+    expect(practice(node({ temas }), "es").themes).toEqual(["montañas", "la luz", "perros callejeros", "ruinas", "el río", "autorretrato"]);
+  });
+  it("leaves out themes that name a personal trait, and only those", () => {
+    const personal = ["identidad trans", "deseo queer", "activismo LGTBIQ+", "feminismo", "salud mental", "fe", "espiritualidad", "peronismo", "pueblos originarios", "migración y memoria", "historia queer y negra", "ecofeminismo", "memoria y alcoholismo", "cuerpo y rehabilitación", "cosmovisión wichí", "mártires y San Sebastián"];
+    const fine = ["transformación de la materia", "transporte público", "transmisión oral", "duelo", "café", "blanco y negro"];
+    expect(practice(node({ temas: personal }), "es").themes).toEqual([]);
+    expect(practice(node({ temas: fine }), "es").themes).toEqual(fine);
+  });
+});
+
+describe("careerLines", () => {
+  it("lists the checked kinds newest first with their year, label and source, undated last", () => {
+    const es = [entry("premio", "Premio Ejemplo", null, null), entry("residencia", "Residencia Monte", "Salta", "2019-2021", "web"), entry("muestra_individual", "Lluvia", "Museo Sur", "2026"),
+      entry("feria", "Feria Norte", "Rosario", "2026-03", "perfil"), entry("publicacion", "Una nota"), entry("otro", "Un taller"), entry("formacion", "Una carrera")];
+    expect(career(es)).toEqual([
+      { type: "feria", label: "Feria", year: "2026", text: "Feria Norte · Rosario", href: "https://instagram.com/artista.ejemplo" },
+      { type: "muestra_individual", label: "Muestra individual", year: "2026", text: "Lluvia · Museo Sur", href: "https://instagram.com/p/DAbc123_-x" },
+      { type: "residencia", label: "Residencia", year: "2019–2021", text: "Residencia Monte · Salta", href: "https://ejemplo.invalid" },
+      { type: "premio", label: "Premio", year: "", text: "Premio Ejemplo", href: "https://instagram.com/p/DAbc123_-x" },
+    ]);
+    expect(career(es, {}, "en").map((l) => l.label)).toEqual(["Fair", "Solo show", "Residency", "Prize"]);
+  });
+  it("is empty without a reading, with an empty or broken one, and on a place's page", () => {
+    expect(careerLines(node(null), "es")).toEqual([]);
+    expect(career([])).toEqual([]);
+    expect(careerLines(node({ trayectoria: [null, { tipo: "premio" }, { tipo: "toString", nombre: "x", post: "web" }] }), "es")).toEqual([]);
+    expect(career([entry("premio", "Premio Ejemplo")], { categoria: "galeria" })).toEqual([]);
+  });
+  it("leaves out a line with no public source", () => {
+    expect(texts([entry("premio", "Uno", null, "2025", null)])).toEqual([]);
+    expect(texts([entry("premio", "Uno", null, "2025", "web")], { link: "https://wa.me/123" })).toEqual([]);
+    expect(texts([entry("premio", "Uno", null, "2025", "perfil")], { contact_info: null })).toEqual([]);
+  });
+  it("never calls a show someone curated their own", () => {
+    const es = [entry("muestra_individual", "Lluvia, de Otra Persona (curaduría)", null, "2026"), entry("muestra_colectiva", "Coro (curadora)", null, "2025"), entry("muestra_colectiva", "Río", null, "2024")];
+    expect(career(es).map((l) => [l.label, l.text])).toEqual([["Muestra", "Coro (curadora)"], ["Muestra colectiva", "Río"]]);
+    expect(career(es, { categoria: "curador" }).map((l) => l.label)).toEqual(["Muestra", "Muestra", "Muestra"]);
+  });
+  it("says the venue once, names an untitled show by its venue, and shows no handle", () => {
+    expect(texts([entry("muestra_colectiva", "Coro en Galería Sur", "Galería Sur", "2026"), entry("muestra_individual", "Muestra individual", "Museo Norte", "2025"), entry("muestra_individual", "Muestra individual", null, "2024"),
+      entry("muestra_colectiva", "Eco", "Casa Ejemplo (@casaejemplo)", "2023"), entry("coleccion", "Obra adquirida por @alguien", null, "2022")]))
+      .toEqual(["Coro en Galería Sur", "Museo Norte", "Eco · Casa Ejemplo"]);
+  });
+  it("joins two readings of one fact, not two editions, two volumes or two venues", () => {
+    expect(texts([entry("feria", "arteBA", null, "2026"), entry("feria", "arteBA 2026", "La Rural", "2026-10")])).toEqual(["arteBA 2026 · La Rural"]);
+    expect(texts([entry("muestra_colectiva", "Talleres Abiertos", "El Patio", "2026-03"), entry("muestra_individual", "Talleres abiertos", "El Patio, Salta", "2026-10")])).toEqual(["Talleres abiertos · El Patio, Salta"]);
+    expect(texts([entry("feria", "arteBA", null, "2026"), entry("feria", "arteBA", null, "2025")])).toHaveLength(2);
+    expect(texts([entry("muestra_colectiva", "Episodio II"), entry("muestra_colectiva", "Episodio I")])).toHaveLength(2);
+    expect(texts([entry("muestra_colectiva", "Polvareda", "Museo Uno"), entry("muestra_colectiva", "Polvareda", "Museo Dos")])).toHaveLength(2);
+  });
+});
+
+describe("mergeTies", () => {
+  const names = [{ id: "m", name: "Museo Norte" }, { id: "r", name: "Residencia Monte" }, { id: "g", name: "Galería Sur" }];
+  const item = (type: string, id: string) => ({ type, id, name: names.find((n) => n.id === id)!.name });
+  const sections = [{ title: "Expuso en", items: [item("expuso_en", "m"), item("expuso_en", "g")] }, { title: "Residencia en", items: [item("residencia_en", "r")] }, { title: "Trabaja en", items: [item("trabaja_en", "m")] }];
+  const lines = career([entry("muestra_colectiva", "Eco", "Museo Norte", "2025"), entry("residencia", "Residencia Monte", null, "2024")]);
+
+  it("links the names with a page and drops the tie the line already tells, and a section left empty", () => {
+    const r = mergeTies(lines, sections, names, () => null);
+    expect(r.career.map((l) => l.pieces)).toEqual([["Eco · ", { id: "m", name: "Museo Norte" }], [{ id: "r", name: "Residencia Monte" }]]);
+    expect(r.sections.map((s) => [s.title, s.items.map((i) => i.id)])).toEqual([["Expuso en", ["g"]], ["Trabaja en", ["m"]]]);
+  });
+  it("keeps a tie with its own cited text, and drops the line only when that text has its year", () => {
+    const cited = (year: string) => (type: string, id: string) => (type === "residencia_en" && id === "r" ? `Becario (${year})` : null);
+    expect(mergeTies(lines, sections, names, cited("2024")).career).toHaveLength(1);
+    const other = mergeTies(lines, sections, names, cited("2018"));
+    expect(other.career).toHaveLength(2);
+    expect(other.sections.map((s) => s.title)).toContain("Residencia en");
+  });
+  it("changes nothing without a career", () => {
+    expect(mergeTies([], sections, names, () => null)).toEqual({ career: [], sections });
+  });
+});

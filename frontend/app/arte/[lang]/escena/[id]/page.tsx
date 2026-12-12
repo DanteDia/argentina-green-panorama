@@ -6,9 +6,11 @@ import { asLang, clusterName, tr } from "@/lib/arte/i18n";
 import { notFound } from "next/navigation";
 import { loadFicha } from "@/lib/arte/ficha-data";
 import { baseCity, contactLines, decodeEntities, PRIVATE_PEOPLE, publicLink, linkNames, redactContacts, relationSections, shownEdges, SHOWN_TYPES } from "@/lib/arte/escena";
+import { careerLines, mergeTies, practice } from "@/lib/arte/career";
 import { formatDay, todayAR } from "@/lib/arte/dates";
 import { showTitle, venueShows } from "@/lib/arte/hoy";
 import { Suspense } from "react";
+import { Career } from "./Career";
 import { ClaimForm, ClaimFormView } from "./ClaimForm";
 
 type Diderot = { url: string; trayectoria?: string | null; visto?: string; obras?: { url: string; titulo: string; precio?: string | null; disponible?: boolean; fuente: string; credito?: string }[] };
@@ -43,7 +45,6 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   const relEn = new Map<string, Record<string, string>>([[id, n.extra?.en?.rel ?? {}]]);
   for (const v of f.vecinos) { names.set(v.id, decodeEntities(v.nombre)); if (v.rel) relEn.set(v.id, v.rel); }
   const ties = shownEdges(edges || [], new Map([[id, n.categoria], ...f.vecinos.map((v) => [v.id, v.categoria] as const)]));
-  const sections = relationSections(id, ties, names, lang);
   // what each tie is ("Directora artística (2015)", the show's name) and the page it was read from
   const detail = new Map<string, { desc: string | null; src: string | null }>();
   const shown = ties.filter((e) => SHOWN_TYPES.includes(e.relationship_type) && names.has(e.source_id === id ? e.target_id : e.source_id));
@@ -57,6 +58,8 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   }
   const perfil = n.extra?.perfil;
   const linked = [...names].map(([nid, name]) => ({ id: nid, name }));
+  const { career, sections } = mergeTies(careerLines(n, lang), relationSections(id, ties, names, lang), linked, (type, other) => detail.get(`${type}:${other}`)?.desc);
+  const { disciplines, themes } = practice(n, lang);
   const fuentes = [...new Set([...(perfil?.fuentes || []), ...(n.extra?.diderot?.url ? [n.extra.diderot.url] : []), ...shown.flatMap((e) => (e.source || "").split(" | "))].filter((u) => /^https?:\/\//.test(u)))];
   const privado = PRIVATE_PEOPLE.has(n.categoria || "");
   const obras = (n.extra?.diderot?.obras || []).filter((o) => /^https:\/\//.test(o.url) && /^https:\/\//.test(o.fuente));
@@ -78,6 +81,8 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
       <h1 className="display mt-1 text-4xl md:text-5xl">{nombre}</h1>
       {bio && <p className="mt-3 max-w-2xl text-[var(--ink-2)]">{linkNames(bio, linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{x.name}</Link>)}</p>}
       {linea && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">{t("Su línea", "Their line")}</span>{linkNames(redactContacts(linea), linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2">{x.name}</Link>)}</p>}
+      {!!disciplines.length && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">{t("Disciplinas", "Disciplines")}</span>{disciplines.join(", ")}</p>}
+      {!!themes.length && <p className="mt-1.5 max-w-2xl text-sm"><span className="eyebrow mr-2">{t("Temas", "Themes")}</span><span lang="es">{themes.join(" · ")}</span></p>}
       {!!imagenes.length && (
         <div className="mt-6 flex snap-x gap-3 overflow-x-auto pb-2">
           {imagenes.map((im, k) => (
@@ -127,6 +132,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
               <p className="mt-3 text-xs muted">{t("¿Son tus datos?", "Is this your data?")} <Link href={`/arte/datos?ficha=${n.id}#pedido`} className="underline">{t("Pedí que los corrijamos o los saquemos", "Ask us to correct or remove it")}</Link>.</p>
             </section>
           )}
+          {!!career.length && <Career lines={career} lang={lang} />}
           {sections.map((s) => (
             <section key={s.title} className="card p-5">
               <h2 className="eyebrow">{s.title} · {s.items.length}</h2>
@@ -150,7 +156,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
               )}
             </section>
           ))}
-          {!sections.length && <p className="card p-5 muted">{t("Todavía no tenemos vínculos cargados para esta ficha.", "We have no ties loaded for this page yet.")}</p>}
+          {!sections.length && !career.length && <p className="card p-5 muted">{t("Todavía no tenemos vínculos cargados para esta ficha.", "We have no ties loaded for this page yet.")}</p>}
           {!!shows.length && (
             <section className="card p-5">
               <h2 className="eyebrow">{t("Muestras y actividades", "Shows and events")}</h2>
