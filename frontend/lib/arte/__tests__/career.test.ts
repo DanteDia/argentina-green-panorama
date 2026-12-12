@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { careerLines, mergeTies, practice } from "@/lib/arte/career";
+import { careerLines, entryRole, mergeTies, practice } from "@/lib/arte/career";
 
 // shapes as the readings store them; names are invented
 const node = (lectura: object | null, over = {}) => ({ categoria: "artista", link: "https://ejemplo.invalid", contact_info: { instagram: "artista.ejemplo" }, extra: lectura && { lectura }, ...over });
@@ -123,5 +123,16 @@ describe("mergeTies", () => {
   });
   it("changes nothing without a career", () => {
     expect(mergeTies([], sections, names, () => null)).toEqual({ career: [], sections });
+  });
+});
+
+describe("entryRole", () => {
+  it("says what happened and when, in the page's language", () => {
+    expect(entryRole("Premio (2025) · Mención (2021)", "es")).toBe("Premio (2025) · Mención (2021)");
+    expect(entryRole("Premio (2025) · Mención (2021)", "en")).toBe("Award (2025) · Honourable mention (2021)");
+    expect(entryRole("Residente", "en")).toBe("Resident");
+  });
+  it("prints nothing but the pipeline's own words", () => {
+    for (const x of [null, "", "Gané! escribime al mail", "Premio (2025) · cualquier cosa", "constructor (2020)"]) expect(entryRole(x, "es")).toBeNull();
   });
 });
