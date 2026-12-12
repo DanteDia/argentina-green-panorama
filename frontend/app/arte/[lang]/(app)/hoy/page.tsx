@@ -6,6 +6,8 @@ import { buildMatchContext, loadPrograms } from "@/lib/arte/context";
 import { fitsDiscipline, rankPrograms, needsStatement } from "@/lib/arte/match";
 import { completeness } from "@/lib/arte/completeness";
 import { formatDay, lastCallsFirst, todayAR } from "@/lib/arte/dates";
+import { showDates, showsForToday, showTitle } from "@/lib/arte/hoy";
+import { venuePlaces } from "@/lib/arte/hoy-data";
 import { ProgramCard } from "@/components/arte/ProgramCard";
 import { Meter } from "@/components/arte/ProfileTabs";
 import type { ArteEvent } from "@/lib/arte/types";
@@ -17,21 +19,21 @@ export default async function Hoy({ params }: { params: Promise<{ lang: string }
   const lang = asLang((await params).lang);
   const t = tr(lang);
   const { user, supabase } = await requireUser();
+  const today = todayAR(new Date());
   const studio = await loadStudio(supabase, user.id);
   const [programs, ctx, apps, events] = await Promise.all([
     loadPrograms(supabase),
     buildMatchContext(supabase, user.id, studio),
     supabase.from("arte_applications").select("id, status, due_at, program_id, arte_programs(name)").eq("user_id", user.id).in("status", ["idea", "preparing"]).order("due_at"),
-    supabase.from("arte_events").select("*").gte("starts_on", daysFrom(-21)).order("starts_on", { ascending: false }).limit(18),
+    supabase.from("arte_events").select("*").or(`ends_on.gte.${today},starts_on.gte.${today}`).order("id").limit(1000),
   ]);
-  const today = todayAR(new Date());
   // a call closing within 3 days comes first, whatever its fit
   const top = lastCallsFirst(rankPrograms(ctx, programs).filter((r) => ["abierta", "próxima", "cierra hoy"].includes(r.state.label)), today, 3, fitsDiscipline).slice(0, 3);
   const c = completeness(ctx.profile, studio.works, studio.cv, studio.texts);
   const enSemana = (apps.data || []).filter((a) => a.due_at && a.due_at >= today && a.due_at <= daysFrom(8));
   const nombre = ctx.profile.name?.split(" ")[0];
-  // a caption that is only a tag like "[REGISTROS/@cuenta]" says nothing: skip it
-  const shown = ((events.data || []) as ArteEvent[]).filter((e) => !/^\[[^\]]*\]$/.test(e.title.trim())).slice(0, 6);
+  const current = (events.data || []) as ArteEvent[];
+  const shown = showsForToday(current, { scene: ctx.sceneNames ?? new Set(), city: ctx.profile.base_city }, await venuePlaces(current), today);
 
   return (
     <div className="max-w-5xl">
@@ -69,8 +71,8 @@ export default async function Hoy({ params }: { params: Promise<{ lang: string }
           <div className="mt-3 grid gap-3 md:grid-cols-3">
             {shown.map((e) => (
               <a key={e.id} href={e.url || "#"} target="_blank" rel="noreferrer" className="card block p-4 hover:shadow-sm">
-                <p className="text-xs muted">{e.venue_name} · {e.starts_on ? formatDay(e.starts_on, lang) : ""}</p>
-                <p className="mt-1 line-clamp-3 text-sm">{e.title}</p>
+                <p className="text-xs muted">{e.venue_name} · {showDates(e, today, lang)}</p>
+                <p className="mt-1 line-clamp-3 text-sm">{showTitle(e, lang)}</p>
                 {e.artists.length > 0 && <p className="mt-2 text-xs text-[var(--ink-2)]">{e.artists.slice(0, 3).join(", ")}</p>}
               </a>
             ))}
