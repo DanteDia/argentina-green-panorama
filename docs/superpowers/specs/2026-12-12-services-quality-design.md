@@ -24,9 +24,7 @@ No new tools, pages or systems. No HikerAPI spend.
 
 Two facts that shape the order:
 
-- Production has one artist profile, Dante's. It is not linked to the map, no map entry has its Instagram handle, and 8 of
-  its 500 stored follows are matched. A further 30 could match against what the pipeline knows now, but matching only
-  runs at import.
+- Stored follows are matched to the map only at import, so most stay unmatched as the map grows.
 - Outside evidence supports the focus. A study of about half a million careers (Science, 2018) found that the venues of
   an artist's first five shows predict later access, and Artquest names application time as a main barrier. So: show
   the next reachable venue, and cut the work of applying.
@@ -73,7 +71,7 @@ Two facts that shape the order:
 
 ## How we will know it worked
 
-With one real user, clicks prove nothing. Take 20 read artists at different career stages, run each service as if they
+Clicks prove nothing yet. Take 20 read artists at different career stages, run each service as if they
 were the user, and score before and after:
 
 - share of the top 10 calls the artist can apply to and that fit their practice
