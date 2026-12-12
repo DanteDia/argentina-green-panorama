@@ -112,6 +112,13 @@ describe("mergeTies", () => {
     const fair = career([entry("feria", "Feria Sur 2026", null, "2026")]);
     for (const type of ["participo_en", "participa_en"]) expect(mergeTies(fair, [{ title: "Participa en", items: [item(type, "f")] }], names, () => null).sections).toEqual([]);
   });
+  it("says a residency or a prize once when the tie goes to the open call", () => {
+    const told = career([entry("residencia", "Residencia Monte", null, "2024"), entry("premio", "Premio Río 2023 (seleccionada)", null, "2023")]);
+    const calls = [{ id: "r", name: "Residencia Monte" }, { id: "p", name: "Premio Río" }];
+    const r = mergeTies(told, [{ title: "Participó en", items: calls.map((c) => ({ type: "participo_en", ...c })) }], calls, () => null);
+    expect(r.career).toHaveLength(2);
+    expect(r.sections).toEqual([]);
+  });
   it("changes nothing without a career", () => {
     expect(mergeTies([], sections, names, () => null)).toEqual({ career: [], sections });
   });

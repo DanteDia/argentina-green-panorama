@@ -101,7 +101,7 @@ export function careerLines(n: Node, lang: Lang): CareerLine[] {
 }
 
 const SHOWN = ["expuso_en"];
-const TIES_OF: Record<string, string[]> = { muestra_individual: SHOWN, muestra_colectiva: SHOWN, muestra: SHOWN, premio: ["premiado_en"], residencia: ["residencia_en"], feria: ["participo_en", "participa_en", "expuso_en"], coleccion: ["en_coleccion_de"] };
+const TIES_OF: Record<string, string[]> = { muestra_individual: SHOWN, muestra_colectiva: SHOWN, muestra: SHOWN, premio: ["premiado_en", "participo_en"], residencia: ["residencia_en", "participo_en"], feria: ["participo_en", "participa_en", "expuso_en"], coleccion: ["en_coleccion_de"] };
 
 /** Career and ties without saying a thing twice: names with a page are linked inside the line, and the tie the line tells
  *  leaves its section. A tie with a cited text of its own stays, and the line goes only when that text says the same: its title and year. */
