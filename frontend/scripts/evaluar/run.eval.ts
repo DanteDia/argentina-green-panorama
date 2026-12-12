@@ -20,6 +20,7 @@ const OUT = process.env.EVAL_OUT, DB = process.env.EVAL_DB;
 // the day of the first run, kept on later ones so the same calls are open
 const NOW = new Date(`${process.env.EVAL_DAY ?? "2026-12-12"}T15:00:00Z`);
 const SEED = 20261212;
+const REPO = path.resolve(import.meta.dirname, "../../..");
 const EMAIL = "evaluacion@example.invalid";
 
 type Reading = { base?: { ciudad?: string | null; pais?: string | null } | null; disciplinas?: string[]; trayectoria?: CareerEntry[] };
@@ -50,10 +51,16 @@ function candidate(n: Read): Candidate | null {
   return { id: n.id, city: l.base.ciudad, since: Math.min(...dated) };
 }
 
+/** Deletes the user; their rows go with them. */
+async function forget(db: Db, id: string) {
+  const { error } = await db.auth.admin.deleteUser(id);
+  if (error) throw error;
+}
+
 async function localUser(db: Db): Promise<string> {
   const { data } = await db.auth.admin.listUsers({ perPage: 1000 });
   const old = data.users.find((u) => u.email === EMAIL);
-  if (old) await db.auth.admin.deleteUser(old.id);   // their rows go with them
+  if (old) await forget(db, old.id);
   const { data: made, error } = await db.auth.admin.createUser({ email: EMAIL, email_confirm: true });
   if (error) throw error;
   return made.user.id;
@@ -76,9 +83,10 @@ async function onboard(db: Db, userId: string, n: Read, following: string[]) {
   return { draft, inMap: byHandle.size };
 }
 
-it("answers for 20 artists", async () => {
+it.skipIf(OUT && existsSync(`${OUT}.json`))("answers for 20 artists", async () => {
   if (!OUT || !DB) throw new Error("set EVAL_OUT and EVAL_DB");
-  expect(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "http://unset").hostname, "local database only").toBe("127.0.0.1");
+  expect(path.relative(REPO, path.resolve(OUT)).startsWith(".."), "EVAL_OUT names real people: keep it outside this public repo").toBe(true);
+  expect(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "http://unset").host, "Escena's local database only").toBe("127.0.0.1:54421");
   const db = createAdminSupabase();
   const follows = new DatabaseSync(DB, { readOnly: true }).prepare("SELECT otro FROM ig_relaciones WHERE handle = lower(?) AND tipo = 'sigue' ORDER BY otro");
   const everyone = await readArtists(db);
@@ -94,22 +102,25 @@ it("answers for 20 artists", async () => {
     const n = everyone.get(c.id);
     if (!n) throw new Error(`${c.id} is no longer published or read`);
     const userId = await localUser(db);
-    const following = (follows.all(n.contact_info.instagram!) as { otro: string }[]).map((r) => r.otro.toLowerCase());
-    const { draft, inMap } = await onboard(db, userId, n, following);
-    const studio = await loadStudio(db, userId);
-    const calls = rankPrograms(await buildMatchContext(db, userId, studio, NOW), programs).slice(0, TOP);
-    const ctx = await loadDiscover(db, userId, studio.profile!, studio.cv);
-    const seen = new Set(ctx.follows);
-    const near = (xs: ReturnType<typeof affineVenues>) => xs.slice(0, TOP).map((a) => ({ id: a.nodeId, name: a.name, detail: `${a.kind} · ${a.score} · ${a.reasons.join(" / ")}`, followed: seen.has(a.nodeId) }));
-    const answer: Answer = {
-      id: c.id, known: distinctCareer(n.extra.lectura.trayectoria ?? []).length,
-      calls: calls.map((r) => ({ id: r.program.id, name: r.program.name, detail: `${r.score} · ${r.state.label} ${r.program.closes_at ?? ""} · ${r.reasons.join(" / ")}` })),
-      venues: near(affineVenues(ctx)), artists: near(affineArtists(ctx)),
-      cv: draft.cv.map((l) => ({ id: `${l.kind}:${l.title}`, name: l.title, detail: `${l.kind} ${l.year ?? "no year"}`, dated: !!l.year })),
-    };
-    run.artists.push(answer);
-    run.people[c.id] = { nombre: n.nombre, instagram: n.contact_info.instagram, city: c.city, since: c.since, follows: following.length, followsInMap: inMap, reading: n.extra.lectura };
-    await db.auth.admin.deleteUser(userId);
+    try {
+      const following = (follows.all(n.contact_info.instagram!) as { otro: string }[]).map((r) => r.otro.toLowerCase());
+      const { draft, inMap } = await onboard(db, userId, n, following);
+      const studio = await loadStudio(db, userId);
+      const calls = rankPrograms(await buildMatchContext(db, userId, studio, NOW), programs).slice(0, TOP);
+      const ctx = await loadDiscover(db, userId, studio.profile!, studio.cv);
+      const seen = new Set(ctx.follows);
+      const near = (xs: ReturnType<typeof affineVenues>) => xs.slice(0, TOP).map((a) => ({ id: a.nodeId, name: a.name, detail: `${a.kind} · ${a.score} · ${a.reasons.join(" / ")}`, followed: seen.has(a.nodeId) }));
+      const answer: Answer = {
+        id: c.id, known: distinctCareer(n.extra.lectura.trayectoria ?? []).length,
+        calls: calls.map((r) => ({ id: r.program.id, name: r.program.name, detail: `${r.score} · ${r.state.label} ${r.program.closes_at ?? ""} · ${r.reasons.join(" / ")}` })),
+        venues: near(affineVenues(ctx)), artists: near(affineArtists(ctx)),
+        cv: draft.cv.map((l) => ({ id: `${l.kind}:${l.title}:${l.year ?? ""}`, name: l.title, detail: `${l.kind} ${l.year ?? "no year"}`, dated: !!l.year })),
+      };
+      run.artists.push(answer);
+      run.people[c.id] = { nombre: n.nombre, instagram: n.contact_info.instagram, city: c.city, since: c.since, follows: following.length, followsInMap: inMap, reading: n.extra.lectura };
+    } finally {
+      await forget(db, userId);
+    }
   }
   writeFileSync(`${OUT}.json`, JSON.stringify(run, null, 1));
   expect(run.artists).toHaveLength(sample.length);

@@ -22,13 +22,15 @@ export const inCapital = (city: string) => /^(ciudad (autónoma )?de )?buenos ai
 export interface CareerEntry { tipo: string; fecha: string | null; nombre: string; lugar: string | null; post?: string | null }
 // readings' types that are CV lines: a book launch or "otro" is not something the import could have drafted
 const CV_TYPES = new Set(["muestra_individual", "muestra_colectiva", "premio", "residencia", "feria", "coleccion", "formacion"]);
-const words = (s: string): string[] => s.toLowerCase().match(/\p{L}{5,}/gu) ?? [];
+// words many different career lines share: on their own they do not make two lines the same
+const GENERIC = new Set("artes visuales salón nacional provincial bienal premio museo muestra universidad escuela bellas galería residencia programa licenciatura argentina buenos aires".split(" "));
+const words = (s: string): string[] => (s.toLowerCase().match(/\p{L}{5,}/gu) ?? []).filter((w) => !GENERIC.has(w));
 
 /** Career lines a CV could hold, each once: an account read twice repeats its entries with slightly other names. */
 export function distinctCareer(entries: CareerEntry[]): CareerEntry[] {
   const out: CareerEntry[] = [];
   for (const e of entries) {
-    const same = (o: CareerEntry) => o.tipo === e.tipo && o.post === e.post && o.fecha?.slice(0, 4) === e.fecha?.slice(0, 4) && words(o.nombre).some((w) => words(e.nombre).includes(w));
+    const same = (o: CareerEntry) => o.tipo === e.tipo && o.post === e.post && o.fecha?.slice(0, 4) === e.fecha?.slice(0, 4) && (o.nombre.toLowerCase() === e.nombre.toLowerCase() || words(o.nombre).some((w) => words(e.nombre).includes(w)));
     if (CV_TYPES.has(e.tipo) && !out.some(same)) out.push(e);
   }
   return out;

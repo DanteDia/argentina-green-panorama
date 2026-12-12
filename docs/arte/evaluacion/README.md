@@ -14,7 +14,8 @@ scores what they get. Everything runs on the local database; nothing calls a pai
    It writes `antes.json`, and `muestra.json` with the 20 artists: later runs in the same folder measure the same people.
    `EVAL_DAY` is the day the calls are judged on; it stays 2026-12-12 so both runs see the same calls open.
 3. Judge every item in `antes-veredictos.json` (`"artist|list|item": { "ok": true | false | null, "why": "" }`; null is doubtful)
-   and run it again: it prints the totals and refuses if an item was not judged.
+   and run it again: it keeps the lists it already has, prints the totals, and refuses if an item was not judged.
+   To measure again, use another name (`EVAL_OUT=<private folder>/despues`).
 
 What goes in this folder is the totals and what they mean. Never names, ids or who follows whom.
 

@@ -36,9 +36,10 @@ describe("evaluation ground truth", () => {
     expect(distinctCareer([
       t("muestra_colectiva", "2026-01", "Reglas de Juego", "P1"), t("muestra_colectiva", "2026-01", "Reglas De Juego", "P1"),
       t("premio", "2018", "Beca del Fondo", "CV"), t("premio", "2014", "Beca del Fondo", "CV"),                    // same post, two years
-      t("formacion", null, "Escuela de Bellas Artes", "web"), t("formacion", null, "Serigrafía con un maestro", "web"),   // same page, two studies
+      t("formacion", null, "Universidad del Norte", "web"), t("formacion", null, "Universidad del Sur", "web"),            // same page, two studies
+      t("muestra_colectiva", "2023", "Salón Nacional de Artes Visuales", "web"), t("muestra_colectiva", "2023", "Premio Río de Artes Visuales", "web"),
       t("otro", "2026", "Charla", "P2"), t("publicacion", "2026", "Libro", "P3"),                                   // not CV lines of the import
-    ])).toHaveLength(5);
+    ])).toHaveLength(7);
   });
 });
 
