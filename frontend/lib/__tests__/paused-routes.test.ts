@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: unknown) => { touched.push(`fetch ${url}`); throw new Error("touched"); });
 });
 
-// enough for the old code of every route to get past its own checks
+// a complete body for every route
 const BODY = {
   nodeId: "1", txHash: "0x0", nombre: "A", platform: "website", socialUrl: "https://a.example.invalid", edgeId: "1", nodeAName: "A", nodeBName: "B",
   count: 1, message: "hi", messages: [{ role: "user", content: "hi" }], companyUrl: "https://a.example.invalid",

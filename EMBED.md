@@ -15,7 +15,7 @@ Paste this into any page. Works on Webflow, WordPress, Squarespace, plain HTML, 
 <script src="https://verifiableindustries.com/embed/v1.js" async></script>
 ```
 
-That's it. The container div becomes the event map — interactive graph, AI chat, and opportunity matcher, rendered at 720px tall.
+That's it. The container div becomes the event map — interactive graph, filters and details (AI chat and the opportunity matcher are paused), rendered at 720px tall.
 
 ### Multiple widgets on one page
 
