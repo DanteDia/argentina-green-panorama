@@ -115,9 +115,11 @@ describe("mergeTies", () => {
   it("says a residency or a prize once when the tie goes to the open call", () => {
     const told = career([entry("residencia", "Residencia Monte", null, "2024"), entry("premio", "Premio Río 2023 (seleccionada)", null, "2023")]);
     const calls = [{ id: "r", name: "Residencia Monte" }, { id: "p", name: "Premio Río" }];
-    const r = mergeTies(told, [{ title: "Participó en", items: calls.map((c) => ({ type: "participo_en", ...c })) }], calls, () => null);
+    const tied = [{ title: "Participó en", items: calls.map((c) => ({ type: "participo_en", ...c })) }];
+    const r = mergeTies(told, tied, calls.map((c) => ({ ...c, call: true })), () => null);
     expect(r.career).toHaveLength(2);
     expect(r.sections).toEqual([]);
+    expect(mergeTies(told, tied, calls, () => null).sections).toEqual(tied);   // a venue, not a call: they took part in something else there
   });
   it("changes nothing without a career", () => {
     expect(mergeTies([], sections, names, () => null)).toEqual({ career: [], sections });

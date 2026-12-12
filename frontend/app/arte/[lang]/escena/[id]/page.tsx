@@ -57,7 +57,8 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
     if (!detail.has(`${e.relationship_type}:${other}`)) detail.set(`${e.relationship_type}:${other}`, { desc, src });
   }
   const perfil = n.extra?.perfil;
-  const linked = [...names].map(([nid, name]) => ({ id: nid, name }));
+  const calls = new Set(f.vecinos.filter((v) => v.categoria === "convocatoria" || v.categoria === "premio").map((v) => v.id));
+  const linked = [...names].map(([nid, name]) => ({ id: nid, name, call: calls.has(nid) }));
   const { career, sections } = mergeTies(careerLines(n, lang), relationSections(id, ties, names, lang), linked, (type, other) => detail.get(`${type}:${other}`)?.desc);
   const { disciplines, themes } = practice(n, lang);
   const fuentes = [...new Set([...(perfil?.fuentes || []), ...(n.extra?.diderot?.url ? [n.extra.diderot.url] : []), ...shown.flatMap((e) => (e.source || "").split(" | "))].filter((u) => /^https?:\/\//.test(u)))];
