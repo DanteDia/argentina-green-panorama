@@ -6,7 +6,7 @@ import { asLang, clusterName, tr } from "@/lib/arte/i18n";
 import { notFound } from "next/navigation";
 import { loadFicha } from "@/lib/arte/ficha-data";
 import { baseCity, contactLines, decodeEntities, PRIVATE_PEOPLE, publicLink, linkNames, redactContacts, relationSections, shownEdges, SHOWN_TYPES } from "@/lib/arte/escena";
-import { careerLines, mergeTies, practice } from "@/lib/arte/career";
+import { careerLines, entryRole, mergeTies, practice } from "@/lib/arte/career";
 import { formatDay, todayAR } from "@/lib/arte/dates";
 import { showTitle, venueShows } from "@/lib/arte/hoy";
 import { Suspense } from "react";
@@ -46,20 +46,21 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   for (const v of f.vecinos) { names.set(v.id, decodeEntities(v.nombre)); if (v.rel) relEn.set(v.id, v.rel); }
   const ties = shownEdges(edges || [], new Map([[id, n.categoria], ...f.vecinos.map((v) => [v.id, v.categoria] as const)]));
   // what each tie is ("Directora artística (2015)", the show's name) and the page it was read from
-  const detail = new Map<string, { desc: string | null; src: string | null }>();
+  const detail = new Map<string, { desc: string | null; cited: string | null; src: string | null }>();
   const shown = ties.filter((e) => SHOWN_TYPES.includes(e.relationship_type) && names.has(e.source_id === id ? e.target_id : e.source_id));
   for (const e of shown) {
     const other = e.source_id === id ? e.target_id : e.source_id;
     const src = e.source?.split(" | ").find((u: string) => /^https?:\/\//.test(u)) ?? null;
     // only text a person read and cited (a hand-read list, a researched profile); scraped captions and snippets stay out
     const text = (lang === "en" && relEn.get(e.source_id)?.[`${e.target_id}|${e.relationship_type}`]) || e.description;
-    const desc = CITED.has(e.discovery_method ?? "") && text ? redactContacts(decodeEntities(text)) : null;
-    if (!detail.has(`${e.relationship_type}:${other}`)) detail.set(`${e.relationship_type}:${other}`, { desc, src });
+    const cited = CITED.has(e.discovery_method ?? "") && text ? redactContacts(decodeEntities(text)) : null;
+    const desc = cited ?? (e.discovery_method === "trayectoria" ? entryRole(e.description, lang) : null);   // not `cited`: the career already tells it
+    if (!detail.has(`${e.relationship_type}:${other}`)) detail.set(`${e.relationship_type}:${other}`, { desc, cited, src });
   }
   const perfil = n.extra?.perfil;
   const calls = new Set(f.vecinos.filter((v) => v.categoria === "convocatoria" || v.categoria === "premio").map((v) => v.id));
   const linked = [...names].map(([nid, name]) => ({ id: nid, name, call: calls.has(nid) }));
-  const { career, sections } = mergeTies(careerLines(n, lang), relationSections(id, ties, names, lang), linked, (type, other) => detail.get(`${type}:${other}`)?.desc);
+  const { career, sections } = mergeTies(careerLines(n, lang), relationSections(id, ties, names, lang), linked, (type, other) => detail.get(`${type}:${other}`)?.cited);
   const { disciplines, themes } = practice(n, lang);
   const fuentes = [...new Set([...(perfil?.fuentes || []), ...(n.extra?.diderot?.url ? [n.extra.diderot.url] : []), ...shown.flatMap((e) => (e.source || "").split(" | "))].filter((u) => /^https?:\/\//.test(u)))];
   const privado = PRIVATE_PEOPLE.has(n.categoria || "");
