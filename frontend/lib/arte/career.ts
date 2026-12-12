@@ -124,6 +124,6 @@ const ROLES: Record<string, string> = { Premio: "Award", "Mención": "Honourable
 /** What a tie read from a career says happened ("Premio (2025) · Mención (2021)"): the pipeline's own words only, never text from a post. */
 export function entryRole(description: string | null, lang: Lang): string | null {
   const parts = (description || "").split(" · ").map((p) => p.match(/^(.+?)( \((?:19|20)\d\d\))?$/));
-  if (!parts.every((m) => m && ROLES[m[1]])) return null;
+  if (!parts.every((m) => m && Object.hasOwn(ROLES, m[1]))) return null;
   return parts.map((m) => `${lang === "en" ? ROLES[m![1]] : m![1]}${m![2] ?? ""}`).join(" · ");
 }

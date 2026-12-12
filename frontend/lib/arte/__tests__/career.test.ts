@@ -133,6 +133,6 @@ describe("entryRole", () => {
     expect(entryRole("Residente", "en")).toBe("Resident");
   });
   it("prints nothing but the pipeline's own words", () => {
-    for (const x of [null, "", "Gané! escribime al mail", "Premio (2025) · cualquier cosa"]) expect(entryRole(x, "es")).toBeNull();
+    for (const x of [null, "", "Gané! escribime al mail", "Premio (2025) · cualquier cosa", "constructor (2020)"]) expect(entryRole(x, "es")).toBeNull();
   });
 });
