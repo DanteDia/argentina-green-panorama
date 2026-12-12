@@ -240,7 +240,7 @@ describe("ranking", () => {
   it("estimates more preparation days for a call that asks for a project, budget and video", () => {
     const simple = scoreProgram(ctx(), programa({ requirements: { cv: true } })).effortDays;
     const pesado = scoreProgram(ctx(), programa({ requirements: { cv: true, letter: true, project: true, budget: true, video: true } })).effortDays;
-    expect(pesado).toBeGreaterThan(simple);
+    expect(pesado).toBeGreaterThan(simple!);
   });
 });
 

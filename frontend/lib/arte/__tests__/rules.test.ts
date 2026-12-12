@@ -12,12 +12,13 @@ describe("what a call does not say", () => {
     expect(unknownText(programa({ evidence: read }), "en")).toBe("We did not find it on its page: check the official guidelines.");
   });
 
-  it("gives the preparation time as a minimum when the rules were not read, and as unknown when nothing is", () => {
+  it("gives the preparation time as a minimum when the rules were not read, and as unknown when nothing is known", () => {
     expect(effortText(5, programa({ evidence: read }), "es")).toBe("~5 días");
     expect(effortText(5, programa(), "es")).toBe("al menos ~5 días");
     expect(effortText(5, programa(), "en")).toBe("at least ~5 days");
     expect(effortText(null, programa({ evidence: read }), "es")).toBe("no lo dice");
-    expect(effortText(null, programa(), "en")).toBe("not stated");
+    expect(effortText(null, programa({ evidence: read }), "en")).toBe("not stated");
+    expect(effortText(null, programa(), "es")).toBe("sin leer todavía");   // nobody looked: the call may well say it
   });
 });
 
@@ -38,6 +39,11 @@ describe("who can apply", () => {
     expect(lines({ residence: ["AR", "BR"] }, {}, "en")[0].text).toBe("Living in: Argentina, Brazil");
     expect(lines({ residence: ["DZ", "EG", "JO", "LB", "MA", "PS", "AR"] })[0].text).toBe("Residencia en: Argentina y 6 países más");
     expect(lines({ age_min: 21 })[0].text).toBe("Desde 21 años");
+  });
+
+  it("does not close a list that also takes other disciplines", () => {
+    expect(lines({ disciplines: ["ceramica", "otra"] })[0].text).toBe("Disciplinas: cerámica y otras");
+    expect(lines({ disciplines: ["ceramica", "otra"] }, {}, "en")[0].text).toBe("Disciplines: ceramics and others");
   });
 
   it("is empty when the call says nothing about it", () => {
