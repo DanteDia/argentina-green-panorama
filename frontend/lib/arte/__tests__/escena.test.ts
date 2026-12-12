@@ -8,11 +8,11 @@ describe("relationSections", () => {
   it("names each relationship from the side of the page's node, in both directions", () => {
     const s = relationSections("gal", [e("a1", "gal", "representado_por"), e("a2", "gal", "representado_por"), e("gal", "mus", "participo_en")], names);
     expect(s).toEqual([
-      { title: "Representa a", items: [{ id: "a1", name: "Ana" }, { id: "a2", name: "Beto" }] },
-      { title: "Participó en", items: [{ id: "mus", name: "Museo Norte" }] },
+      { title: "Representa a", type: "representado_por", items: [{ id: "a1", name: "Ana" }, { id: "a2", name: "Beto" }] },
+      { title: "Participó en", type: "participo_en", items: [{ id: "mus", name: "Museo Norte" }] },
     ]);
     expect(relationSections("a1", [e("a1", "gal", "representado_por")], names)).toEqual([
-      { title: "Representado por", items: [{ id: "gal", name: "Galería Sur" }] },
+      { title: "Representado por", type: "representado_por", items: [{ id: "gal", name: "Galería Sur" }] },
     ]);
   });
 
@@ -21,7 +21,7 @@ describe("relationSections", () => {
       e("ig", "gal", "etiquetado_en"), e("ig", "gal", "mencionado_con"),
       e("zz", "gal", "expuso_en"), e("a1", "gal", "expuso_en"), e("a1", "gal", "expuso_en"),
     ], names);
-    expect(s).toEqual([{ title: "Expusieron acá", items: [{ id: "a1", name: "Ana" }] }]);
+    expect(s).toEqual([{ title: "Expusieron acá", type: "expuso_en", items: [{ id: "a1", name: "Ana" }] }]);
   });
 
   it("orders sections by how much they say about a space: who it represents and shows first", () => {

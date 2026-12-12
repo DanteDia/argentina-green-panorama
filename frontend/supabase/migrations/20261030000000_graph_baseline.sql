@@ -30,6 +30,12 @@ alter table nodes add column if not exists industries text[] not null default ar
 -- stable id from the producing pipeline (e.g. escena-arte slug 'org:barro'); lets syncs upsert
 alter table nodes add column if not exists external_id text;
 alter table nodes add column if not exists extra jsonb default '{}';
+-- on-chain verification: production got these from backend/seed/schema.sql and by hand; graph_scope() selects them
+alter table nodes add column if not exists verification_tx text;
+alter table nodes add column if not exists verification_date timestamptz;
+alter table nodes add column if not exists verification_attempts integer default 0;
+alter table nodes add column if not exists verification_failure_reason text;
+alter table nodes add column if not exists verification_details jsonb;
 create unique index if not exists idx_nodes_external_id on nodes (external_id) where external_id is not null;
 create index if not exists idx_nodes_industries_gin on nodes using gin (industries);
 
@@ -46,6 +52,8 @@ create table if not exists edges (
 );
 alter table edges add column if not exists discovery_method text default 'manual';
 alter table edges add column if not exists fecha text;
+-- the pipeline's sync reads it: a tie verified on chain is never undone
+alter table edges add column if not exists verification_tx text;
 create unique index if not exists idx_edges_triple on edges (source_id, target_id, relationship_type);
 create index if not exists idx_edges_source on edges (source_id);
 create index if not exists idx_edges_target on edges (target_id);
