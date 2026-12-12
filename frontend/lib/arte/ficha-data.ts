@@ -7,7 +7,7 @@ import { PUBLIC_CATEGORIES, SHOWN_TYPES, UUID } from "./escena";
 export type FichaNode = { id: string; nombre: string; cluster: string | null; categoria: string | null; link: string | null; descripcion: string | null; contact_info: Record<string, unknown> | null; extra: Record<string, unknown> | null };
 export type FichaEdge = { source_id: string; target_id: string; relationship_type: string; confidence: number | null; description: string | null; source: string | null; discovery_method: string | null };
 export type Vecino = { id: string; nombre: string; categoria: string | null; rel: Record<string, string> | null };
-export type FichaEvent = { id: string; title: string; starts_on: string | null; url: string | null };
+export type FichaEvent = { id: string; title: string; starts_on: string | null; ends_on?: string | null; url: string | null };
 export type Ficha = { node: FichaNode; edges: FichaEdge[]; vecinos: Vecino[]; events: FichaEvent[] };
 /** What publicar_r2.py writes: every edge and art-map neighbour; the page's filters apply here, as its queries did. */
 type Published = { node: FichaNode; edges: FichaEdge[]; vecinos: Vecino[]; events: FichaEvent[] };
@@ -30,7 +30,7 @@ async function desdeSupabase(id: string): Promise<Ficha | null> {
   if (!node) return null;
   const [{ data: edges }, { data: events }] = await Promise.all([
     supabase.from("edges").select("source_id, target_id, relationship_type, confidence, description, source, discovery_method").or(`source_id.eq.${id},target_id.eq.${id}`).in("relationship_type", TYPES).limit(2000),
-    supabase.from("arte_events").select("id, title, starts_on, url").eq("venue_node_id", id).order("starts_on", { ascending: false }).limit(8),
+    supabase.from("arte_events").select("id, title, starts_on, ends_on, url").eq("venue_node_id", id).like("source", "%leída del texto%").order("id").limit(200),
   ]);
   const ids = [...new Set((edges || []).flatMap((e) => [e.source_id, e.target_id]))].filter((x) => x !== id);
   const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));   // a long id list overflows the URL

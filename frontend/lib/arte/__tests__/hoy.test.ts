@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { showDates, showsForToday, showTitle, type Place } from "../hoy";
+import { showDates, showsForToday, showTitle, venueShows, type Place } from "../hoy";
 import type { ArteEvent } from "../types";
 
 const today = "2026-12-12";
@@ -59,5 +59,22 @@ describe("shows in Today", () => {
     expect(showDates({ starts_on: today, ends_on: null }, today, "en")).toBe("Opens today");
     expect(showTitle({ title: "Muestra en Sala X", venue_name: "Sala X" }, "en")).toBe("Show at Sala X");
     expect(showTitle({ title: "Bordes", venue_name: "Sala X" }, "en")).toBe("Bordes");
+  });
+});
+
+describe("shows on a venue's page", () => {
+  const show = (id: string, starts_on: string | null, ends_on?: string | null) => ({ id, title: id, starts_on, ends_on });
+  it("lists what is on or coming first, nearest date first, then what is over, latest first", () => {
+    const events = [show("no-dates", null, null), show("old", "2026-06-01", "2026-07-01"), show("opened", "2026-12-01", null), show("ended", null, "2026-12-11"),
+      show("coming", "2026-12-20", "2027-03-01"), show("last-day", null, today), show("opens-today", today, null), show("published-before-ends-on", "2026-11-20")];
+    expect(venueShows(events, today, "es").map((e) => [e.id, e.when])).toEqual([
+      ["last-day", "Hasta 12 dic"], ["opens-today", "Inaugura 12 dic"], ["coming", "Inaugura 20 dic · hasta 1 mar"], ["ended", "Terminó 11 dic"], ["opened", "Inauguró 1 dic"],
+      ["published-before-ends-on", "20 nov"], ["old", "Terminó 1 jul"], ["no-dates", ""],
+    ]);
+    expect(venueShows(events, today, "en").map((e) => e.when).slice(3, 5)).toEqual(["Ended Dec 11", "Opened Dec 1"]);
+  });
+  it("lists once a show two posts announced, and at most eight", () => {
+    expect(venueShows([show("a", null, today), { ...show("b", null, today), title: "a" }], today, "es")).toHaveLength(1);
+    expect(venueShows(Array.from({ length: 12 }, (_, i) => show(`s${i}`, null, today)), today, "es")).toHaveLength(8);
   });
 });
