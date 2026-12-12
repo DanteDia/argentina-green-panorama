@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { CLUSTER_COLORS, CLUSTER_LABELS_ES, CLUSTER_LABELS_EN, EDGE_COLORS, GreenNode } from "@/lib/types";
 import ActivityFeed from "./ActivityFeed";
+import { OLD_PRODUCTS_PAUSED } from "@/lib/paused";
 
 interface FilterSidebarProps {
   clusters: string[];
@@ -281,10 +282,12 @@ export default function FilterSidebar({
           </button>
         )}
 
-        <div className="mt-3 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#1a6b4a] animate-pulse" />
-          <span className="text-xs text-zinc-600">{labels.agentStatus}</span>
-        </div>
+        {!OLD_PRODUCTS_PAUSED && (
+          <div className="mt-3 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#1a6b4a] animate-pulse" />
+            <span className="text-xs text-zinc-600">{labels.agentStatus}</span>
+          </div>
+        )}
 
         {!hideVerification && (
           <div className="mt-2 text-xs text-zinc-600">

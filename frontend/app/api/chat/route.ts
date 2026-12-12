@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import seedData from "@/lib/seed_data.json";
+import { pausedAnswer } from "@/lib/paused";
 
 const OPENROUTER_KEY = process.env.OPENROUTER_API_KEY || "";
 
@@ -91,6 +92,9 @@ INSTRUCTIONS:
 }
 
 export async function POST(request: NextRequest) {
+  const paused = pausedAnswer();
+  if (paused) return paused;
+
   try {
     const { message, lang = "es", context, graphData } = await request.json();
 

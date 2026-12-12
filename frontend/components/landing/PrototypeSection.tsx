@@ -8,6 +8,7 @@ import AIChatPanel from "@/components/AIChatPanel";
 import { GreenNode, GreenEdge, NodeVerificationState } from "@/lib/types";
 import { fetchGraph } from "@/lib/api";
 import { edgeTypesToShow, mapClusters } from "@/lib/clusters";
+import { OLD_PRODUCTS_PAUSED } from "@/lib/paused";
 
 const GREEN_EDGE_TYPES = ["funds", "partners_with", "client_of", "portfolio", "regulates"];
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -437,18 +438,20 @@ export default function PrototypeSection({
               onNodeNavigate={handleNodeNavigate}
               lang={lang}
               verificationState={verificationStates[selectedNode.id]}
-              onVerify={handleVerify}
-              onSocialAudit={handleSocialAudit}
+              onVerify={OLD_PRODUCTS_PAUSED ? undefined : handleVerify}
+              onSocialAudit={OLD_PRODUCTS_PAUSED ? undefined : handleSocialAudit}
               isMobile={isMobile}
             />
           )}
 
-          <AIChatPanel
-            lang={lang}
-            onHighlightNodes={handleHighlightNodes}
-            onNodeSelect={handleChatNodeSelect}
-            isMobile={isMobile}
-          />
+          {!OLD_PRODUCTS_PAUSED && (
+            <AIChatPanel
+              lang={lang}
+              onHighlightNodes={handleHighlightNodes}
+              onNodeSelect={handleChatNodeSelect}
+              isMobile={isMobile}
+            />
+          )}
         </>
       )}
     </section>

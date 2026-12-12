@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { pausedAnswer } from "@/lib/paused";
 
 export async function POST(request: NextRequest) {
+  const paused = pausedAnswer();
+  if (paused) return paused;
+
   try {
     const { nodeId, txHash, details } = await request.json();
 
