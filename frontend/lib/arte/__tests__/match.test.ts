@@ -3,6 +3,7 @@ import { checkEligibility } from "../eligibility";
 import { fitsDiscipline, matchesSearch, needsStatement, rankPrograms, scoreProgram, type MatchContext } from "../match";
 import { en } from "../en";
 import { tier } from "../tiers";
+import type { Program } from "../types";
 import { perfil, programa } from "./fixtures";
 
 const NOW = new Date("2026-11-01T13:00:00Z");
@@ -219,6 +220,15 @@ describe("ranking", () => {
     const sinFecha = programa({ id: "delfina", name: "Delfina Foundation Residencies", organizer: "Delfina Foundation", type: "Residencia", closes_at: null });
     const klemm = programa({ id: "klemm", name: "Premio Klemm", organizer: "Fundación Federico Jorge Klemm", type: "Premio", closes_at: "2026-12-06" });
     expect(rankPrograms(ctx(), [sinFecha, klemm])[0].program.id).toBe("klemm");
+  });
+
+  it("a call whose requirements are unknown has no preparation estimate, and nothing is guessed from it", () => {
+    const closing = (requirements: Program["requirements"]) => scoreProgram(ctx(), programa({ requirements, closes_at: "2026-11-02" }));
+    expect(closing({}).effortDays).toBeNull();
+    expect(closing({ fee: { amount: 30, currency: "USD" }, pdf_mb_max: 10 }).effortDays).toBeNull();   // a fee says nothing about the work
+    expect(closing({}).reasons.join(" ")).not.toMatch(/Llegás justo/);
+    expect(closing({ project: true }).reasons).toContain("Llegás justo: necesitás ~5 días");
+    expect(closing({ cv: true }).effortDays).toBe(2);
   });
 
   it("estimates more preparation days for a call that asks for a project, budget and video", () => {

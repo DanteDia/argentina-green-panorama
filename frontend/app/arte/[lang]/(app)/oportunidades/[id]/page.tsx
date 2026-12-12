@@ -12,6 +12,7 @@ import { programState } from "@/lib/arte/dates";
 import { createApplication } from "../../postulaciones/actions";
 import { loadHistory } from "@/lib/arte/history-data";
 import { ProgramHistory } from "@/components/arte/ProgramHistory";
+import { effortText, unknownText, whoCanApply } from "@/lib/arte/rules";
 import type { Program, Requirements } from "@/lib/arte/types";
 import { asLang, tr, type Lang } from "@/lib/arte/i18n";
 import { say } from "@/lib/arte/en";
@@ -43,6 +44,7 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
   const el = checkEligibility(ctx.profile, p, ctx.now);
   const st = programState(p, ctx.now);
   const ya = ctx.appliedProgramIds.has(p.id);
+  const who = whoCanApply(p, lang);
   const reqs = REQ(lang).filter(([k]) => p.requirements?.[k]);
   // a short summary written for the artist from the call's own text (pipeline resumir.py); the pasted listing otherwise
   const about = (lang === "en" && p.evidence?.resumen_en) || p.evidence?.resumen || p.description;
@@ -56,7 +58,7 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
       <div className="mt-5 grid gap-4 md:grid-cols-3">
         <div className="card p-4"><p className="eyebrow">{t("Estado", "Status")}</p><p className="mt-1 font-medium">{L(st.text)}</p></div>
         <div className="card p-4"><p className="eyebrow">{t("Afinidad", "Fit")}</p><p className="display mt-1 text-3xl">{s.score}</p></div>
-        <div className="card p-4"><p className="eyebrow">{t("Preparación", "Preparation")}</p><p className="mt-1 font-medium">~{s.effortDays} {t("días", "days")}</p></div>
+        <div className="card p-4"><p className="eyebrow">{t("Preparación", "Preparation")}</p><p className="mt-1 font-medium">{effortText(s.effortDays, p, lang)}</p></div>
       </div>
 
       <section className="card mt-4 p-5">
@@ -79,6 +81,15 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
       {benefit && <section className="mt-4"><h2 className="eyebrow">{t("Qué ofrece", "What it offers")}</h2><p className="mt-2 text-[var(--ink-2)]">{benefit}</p></section>}
 
       <section className="mt-4">
+        <h2 className="eyebrow">{t("Quién puede presentarse", "Who can apply")}</h2>
+        {who.length ? (
+          <ul className="mt-2 space-y-2">
+            {who.map((c) => <li key={c.key} className="card p-3 text-sm"><span className="font-medium">{c.text}</span>{c.quote && <span className="mt-1 block text-xs muted">“{c.quote}”</span>}</li>)}
+          </ul>
+        ) : <p className="mt-2 text-sm muted">{unknownText(p, lang)}</p>}
+      </section>
+
+      <section className="mt-4">
         <h2 className="eyebrow">{t("Qué piden", "What they ask for")}</h2>
         {reqs.length ? (
           <ul className="mt-2 space-y-2">
@@ -89,7 +100,7 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
               </li>
             ))}
           </ul>
-        ) : <p className="mt-2 text-sm muted">{t("Requisitos a confirmar en las bases oficiales.", "Requirements to be confirmed in the official guidelines.")}</p>}
+        ) : <p className="mt-2 text-sm muted">{unknownText(p, lang)}</p>}
       </section>
 
       {history ? <ProgramHistory h={history} now={ctx.now} lang={lang} /> : (

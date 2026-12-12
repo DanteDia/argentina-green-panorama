@@ -1,0 +1,48 @@
+// A call's rules in words, and how the pages say that a rule is unknown: never a guess, never "it has no conditions".
+import { DISCIPLINES } from "./disciplines";
+import { tr, type Lang } from "./i18n";
+import type { CareerStage, Program } from "./types";
+
+type Rules = Pick<Program, "eligibility" | "evidence">;
+export type Condition = { key: "nationality" | "residence" | "age" | "disciplines" | "career_stage"; text: string; quote?: string };
+
+/** The pipeline read the call's own page (escena-arte, bases.py): what is missing was looked for there. */
+const pageRead = (p: Pick<Program, "evidence">) => !!p.evidence?.bases_leidas;
+
+export function unknownText(p: Pick<Program, "evidence">, lang: Lang): string {
+  const t = tr(lang);
+  return `${pageRead(p) ? t("No lo encontramos en su página", "We did not find it on its page") : t("Todavía no leímos sus bases", "We have not read its guidelines yet")}${t(": confirmalo en las bases oficiales.", ": check the official guidelines.")}`;
+}
+
+/** How long it takes to prepare. A minimum while nobody read the whole rules: there may be more to send. */
+export function effortText(days: number | null, p: Pick<Program, "evidence">, lang: Lang): string {
+  const t = tr(lang);
+  if (days === null) return t("no lo dice", "not stated");
+  return pageRead(p) ? t(`~${days} días`, `~${days} days`) : t(`al menos ~${days} días`, `at least ~${days} days`);
+}
+
+const STAGES: Record<CareerStage, [string, string]> = { emerging: ["emergente", "emerging"], mid: ["media carrera", "mid-career"], established: ["consolidada", "established"] };
+const MANY = 4;
+
+/** Who can apply, one line per condition the call states, with the sentence that says it. */
+export function whoCanApply(p: Rules, lang: Lang): Condition[] {
+  const t = tr(lang), e = p.eligibility || {}, out: Condition[] = [];
+  const add = (key: Condition["key"], text: string, quote: string | undefined = p.evidence?.[key]) => out.push({ key, text, quote });
+  const names = new Intl.DisplayNames([lang], { type: "region", fallback: "code" });
+  const country = (c: string) => (c === "LATAM" ? t("América Latina y el Caribe", "Latin America and the Caribbean") : /^[A-Z]{2}$/.test(c) ? names.of(c) ?? c : c);
+  // Argentina first: it is what most readers look for in a list of forty
+  const countries = (cs: string[]) => {
+    const list = [...cs].sort((a, b) => Number(b === "AR") - Number(a === "AR")).map(country);
+    if (list.length <= MANY) return list.join(", ");
+    const shown = cs.includes("AR") ? 1 : 3, rest = list.length - shown;
+    return `${list.slice(0, shown).join(", ")} ${t(`y ${rest} países más`, `and ${rest} more countries`)}`;
+  };
+  if (e.nationality?.length) add("nationality", e.nationality.includes("ANY") ? t("Cualquier nacionalidad", "Any nationality") : `${t("Nacionalidad", "Nationality")}: ${countries(e.nationality)}`);
+  if (e.residence?.length) add("residence", `${t("Residencia en", "Living in")}: ${countries(e.residence)}`);
+  if (e.age_min || e.age_max) add("age", e.age_min && e.age_max ? t(`De ${e.age_min} a ${e.age_max} años`, `${e.age_min} to ${e.age_max} years old`)
+    : e.age_min ? t(`Desde ${e.age_min} años`, `From ${e.age_min} years old`) : t(`Hasta ${e.age_max} años`, `Up to ${e.age_max} years old`), p.evidence?.age_max ?? p.evidence?.age_min);
+  const kinds = (e.disciplines ?? []).flatMap((d) => (Object.hasOwn(DISCIPLINES, d) ? [DISCIPLINES[d][lang === "en" ? 1 : 0]] : []));
+  if (kinds.length) add("disciplines", `${t("Disciplinas", "Disciplines")}: ${kinds.join(", ")}`);
+  if (e.career_stage?.length) add("career_stage", `${t("Momento de carrera", "Career stage")}: ${e.career_stage.map((s) => STAGES[s]?.[lang === "en" ? 1 : 0] ?? s).join(", ")}`);
+  return out;
+}

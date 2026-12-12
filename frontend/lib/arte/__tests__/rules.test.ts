@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { effortText, unknownText, whoCanApply } from "../rules";
+import type { Eligibility } from "../types";
+import { programa } from "./fixtures";
+
+const read = { bases_leidas: "2026-12-12" };
+
+describe("what a call does not say", () => {
+  it("tells a page that was read and does not say it from one nobody read yet", () => {
+    expect(unknownText(programa({ evidence: read }), "es")).toBe("No lo encontramos en su página: confirmalo en las bases oficiales.");
+    expect(unknownText(programa(), "es")).toBe("Todavía no leímos sus bases: confirmalo en las bases oficiales.");
+    expect(unknownText(programa({ evidence: read }), "en")).toBe("We did not find it on its page: check the official guidelines.");
+  });
+
+  it("gives the preparation time as a minimum when the rules were not read, and as unknown when nothing is", () => {
+    expect(effortText(5, programa({ evidence: read }), "es")).toBe("~5 días");
+    expect(effortText(5, programa(), "es")).toBe("al menos ~5 días");
+    expect(effortText(5, programa(), "en")).toBe("at least ~5 days");
+    expect(effortText(null, programa({ evidence: read }), "es")).toBe("no lo dice");
+    expect(effortText(null, programa(), "en")).toBe("not stated");
+  });
+});
+
+describe("who can apply", () => {
+  const lines = (eligibility: Eligibility, evidence = {}, lang: "es" | "en" = "es") => whoCanApply(programa({ eligibility, evidence }), lang);
+
+  it("says each condition in words, with the call's own sentence", () => {
+    expect(lines({ nationality: ["LATAM"], age_min: 18, age_max: 35, disciplines: ["grabado", "dibujo"], career_stage: ["emerging"] }, { age_max: "hasta 35 años" })).toEqual([
+      { key: "nationality", text: "Nacionalidad: América Latina y el Caribe", quote: undefined },
+      { key: "age", text: "De 18 a 35 años", quote: "hasta 35 años" },
+      { key: "disciplines", text: "Disciplinas: grabado, dibujo", quote: undefined },
+      { key: "career_stage", text: "Momento de carrera: emergente", quote: undefined },
+    ]);
+  });
+
+  it("names countries in the page's language, shortens a long list, and says when any nationality can apply", () => {
+    expect(lines({ nationality: ["ANY"] })[0].text).toBe("Cualquier nacionalidad");
+    expect(lines({ residence: ["AR", "BR"] }, {}, "en")[0].text).toBe("Living in: Argentina, Brazil");
+    expect(lines({ residence: ["DZ", "EG", "JO", "LB", "MA", "PS", "AR"] })[0].text).toBe("Residencia en: Argentina y 6 países más");
+    expect(lines({ age_min: 21 })[0].text).toBe("Desde 21 años");
+  });
+
+  it("is empty when the call says nothing about it", () => {
+    expect(lines({})).toEqual([]);
+    expect(lines({ nationality: [], disciplines: ["otra"] })).toEqual([]);
+  });
+});

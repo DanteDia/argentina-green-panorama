@@ -2,6 +2,7 @@ import { say } from "@/lib/arte/en";
 import { tr, type Lang } from "@/lib/arte/i18n";
 import Link from "next/link";
 import type { Ranked } from "@/lib/arte/match";
+import { effortText } from "@/lib/arte/rules";
 import { COST_LABEL } from "@/lib/arte/types";
 
 const TONO: Record<string, string> = {
@@ -37,7 +38,7 @@ export function ProgramCard({ r, compact = false, lang = "es" }: { r: Ranked; co
       <ul className="mt-3 space-y-1 text-sm">
         {r.reasons.slice(0, compact ? 2 : 3).map((x) => <li key={x} className="flex gap-2"><span className="text-[var(--accent)]">→</span><span>{L(x)}</span></li>)}
       </ul>
-      {!compact && <p className="mt-3 text-xs muted">{t(`~${r.effortDays} días de preparación`, `~${r.effortDays} days to prepare`)} · {t("Fuente", "Source")}: {(p.source || "—").replace(/\s*\(https?:[^)]*\)/, "")}{p.verified_at ? ` · ${t("verificado", "verified")} ${p.verified_at}` : ""}</p>}
+      {!compact && <p className="mt-3 text-xs muted">{t("Preparación", "Preparation")}: {effortText(r.effortDays, p, lang)} · {t("Fuente", "Source")}: {(p.source || "—").replace(/\s*\(https?:[^)]*\)/, "")}{p.verified_at ? ` · ${t("verificado", "verified")} ${p.verified_at}` : ""}</p>}
     </Link>
   );
 }
