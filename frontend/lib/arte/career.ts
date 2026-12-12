@@ -102,14 +102,17 @@ export function careerLines(n: Node, lang: Lang): CareerLine[] {
 
 const SHOWN = ["expuso_en"];
 const TIES_OF: Record<string, string[]> = { muestra_individual: SHOWN, muestra_colectiva: SHOWN, muestra: SHOWN, premio: ["premiado_en"], residencia: ["residencia_en"], feria: ["participo_en", "participa_en", "expuso_en"], coleccion: ["en_coleccion_de"] };
+/** Getting into the open call a line names. Only a call: taking part in something else at the same venue is another fact. */
+const ENTERED = ["premiado_en", "participo_en"], GRANTED = new Set(["premio", "residencia"]);
 
 /** Career and ties without saying a thing twice: names with a page are linked inside the line, and the tie the line tells
  *  leaves its section. A tie with a cited text of its own stays, and the line goes only when that text says the same: its title and year. */
-export function mergeTies(lines: CareerLine[], sections: Section[], names: { id: string; name: string }[], cited: (type: string, id: string) => string | null | undefined): { career: LinkedLine[]; sections: Section[] } {
+export function mergeTies(lines: CareerLine[], sections: Section[], names: { id: string; name: string; call?: boolean }[], cited: (type: string, id: string) => string | null | undefined): { career: LinkedLine[]; sections: Section[] } {
+  const calls = new Set(names.filter((n) => n.call).map((n) => n.id));
   const told = new Set<string>(), ties = new Set(sections.flatMap((s) => s.items.map((i) => `${i.type}:${i.id}`)));
   const career = lines.flatMap(({ text, name, ...l }) => {
     const pieces = linkNames(text, names);
-    const mine = pieces.flatMap((p) => (typeof p === "string" ? [] : TIES_OF[l.type].map((type) => ({ type, id: p.id })))).filter((x) => ties.has(`${x.type}:${x.id}`));
+    const mine = pieces.flatMap((p) => (typeof p === "string" ? [] : [...TIES_OF[l.type], ...(GRANTED.has(l.type) && calls.has(p.id) ? ENTERED : [])].map((type) => ({ type, id: p.id })))).filter((x) => ties.has(`${x.type}:${x.id}`));
     if (mine.some((x) => { const c = cited(x.type, x.id); return !!c && !!l.year && c.includes(l.year) && within(name, fold(c)); })) return [];
     for (const x of mine) if (!cited(x.type, x.id)) told.add(`${x.type}:${x.id}`);
     return [{ ...l, pieces }];
