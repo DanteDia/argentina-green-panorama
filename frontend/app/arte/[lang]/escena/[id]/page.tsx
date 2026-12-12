@@ -6,7 +6,8 @@ import { asLang, clusterName, tr } from "@/lib/arte/i18n";
 import { notFound } from "next/navigation";
 import { loadFicha } from "@/lib/arte/ficha-data";
 import { baseCity, contactLines, decodeEntities, PRIVATE_PEOPLE, publicLink, linkNames, redactContacts, relationSections, shownEdges, SHOWN_TYPES } from "@/lib/arte/escena";
-import { formatDay } from "@/lib/arte/dates";
+import { formatDay, todayAR } from "@/lib/arte/dates";
+import { showTitle, venueShows } from "@/lib/arte/hoy";
 import { Suspense } from "react";
 import { ClaimForm, ClaimFormView } from "./ClaimForm";
 
@@ -37,6 +38,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   const f = await loadFicha(id);
   if (!f) notFound();
   const n = f.node as Node, { edges, events } = f;
+  const shows = venueShows(events || [], todayAR(new Date()), lang);
   const names = new Map<string, string>();
   const relEn = new Map<string, Record<string, string>>([[id, n.extra?.en?.rel ?? {}]]);
   for (const v of f.vecinos) { names.set(v.id, decodeEntities(v.nombre)); if (v.rel) relEn.set(v.id, v.rel); }
@@ -66,6 +68,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   const en = lang === "en" ? n.extra?.en : undefined;
   const descripcion = en?.descripcion || n.descripcion;
   const linea = en?.linea || perfil?.linea;
+  const title = (e: { title: string }) => showTitle({ title: e.title, venue_name: nombre }, lang);
   const bio = descripcion ? redactContacts(decodeEntities(descripcion)) : "";
 
   return (
@@ -148,13 +151,13 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
             </section>
           ))}
           {!sections.length && <p className="card p-5 muted">{t("Todavía no tenemos vínculos cargados para esta ficha.", "We have no ties loaded for this page yet.")}</p>}
-          {!!events?.length && (
+          {!!shows.length && (
             <section className="card p-5">
               <h2 className="eyebrow">{t("Muestras y actividades", "Shows and events")}</h2>
               <ul className="mt-3 space-y-2 text-sm">
-                {events.map((e) => (
-                  <li key={e.id}>{e.starts_on && <span className="muted">{formatDay(e.starts_on, lang)} · </span>}
-                    {e.url ? <a href={e.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{e.title}</a> : e.title}</li>
+                {shows.map((e) => (
+                  <li key={e.id}>{e.when && <span className="muted">{e.when} · </span>}
+                    {e.url ? <a href={e.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{title(e)}</a> : title(e)}</li>
                 ))}
               </ul>
             </section>

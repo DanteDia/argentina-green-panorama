@@ -17,8 +17,12 @@ const inArgentina = ({ city, region }: Place) =>
 // rows from before the pipeline read captions carry the post's date as if it were the show's
 const readFromCaption = (e: ArteEvent) => !!e.source?.includes("leída del texto");
 
+type Dates = { starts_on: string | null; ends_on?: string | null };
 /** Open today or opening later. A show that opened before today with no known end may be over: it does not count. */
-const isOnOrComing = (e: ArteEvent, today: string) => (e.ends_on ? e.ends_on >= today : !!e.starts_on && e.starts_on >= today);
+const isOnOrComing = (e: Dates, today: string) => (e.ends_on ? e.ends_on >= today : !!e.starts_on && e.starts_on >= today);
+
+// what comes first on the calendar: the opening if it is still to come, else the closing
+const nextDate = (e: Dates, today: string) => (e.starts_on && e.starts_on >= today ? e.starts_on : e.ends_on) ?? "";
 
 /** The shows for Today: venues in the artist's scene, then in their city, then in the rest of Argentina. */
 export function showsForToday(events: ArteEvent[], me: { scene: Set<string>; city: string | null }, places: Map<string, Place>, today: string, max = 6, perVenue = 2): ArteEvent[] {
@@ -33,12 +37,10 @@ export function showsForToday(events: ArteEvent[], me: { scene: Set<string>; cit
     if (mine && where && cityKey(where) === mine && (here || !home)) return 1; // San Juan is not San Juan, Puerto Rico
     return here ? 2 : 3;
   };
-  // what comes first on the calendar: the opening if it is still to come, else the closing
-  const next = (e: ArteEvent) => (e.starts_on && e.starts_on >= today ? e.starts_on : e.ends_on) ?? "";
   const seen = new Set<string>(), shown = new Map<string, number>();
   return events.filter((e) => readFromCaption(e) && isOnOrComing(e, today))
     .map((e) => ({ e, t: tier(e) })).filter((x) => x.t < 3)
-    .sort((a, b) => a.t - b.t || next(a.e).localeCompare(next(b.e)) || a.e.id.localeCompare(b.e.id))
+    .sort((a, b) => a.t - b.t || nextDate(a.e, today).localeCompare(nextDate(b.e, today)) || a.e.id.localeCompare(b.e.id))
     .map((x) => x.e)
     // the same show under two posts looks the same on a card, even when each post tags other artists
     .filter((e) => { const k = [e.venue_name, e.title, e.starts_on, e.ends_on].join("|"); return !seen.has(k) && !!seen.add(k); })
@@ -47,10 +49,27 @@ export function showsForToday(events: ArteEvent[], me: { scene: Set<string>; cit
     .slice(0, max);
 }
 
+/** A venue's own list: what is on or coming first, then what is over, latest first, each with its dates in words. Two
+ *  posts about one show are one line. The page is kept for days, so it never says "today"; a file from before the pipeline
+ *  published ends_on may carry a post's date, so there the date stands alone. */
+export function venueShows<E extends Dates & { title: string }>(events: E[], today: string, lang: Lang, max = 8): (E & { when: string })[] {
+  const t = tr(lang), last = (e: Dates) => e.ends_on ?? e.starts_on ?? "";
+  const seen = new Set<string>();
+  return events.map((e) => ({ e, on: isOnOrComing(e, today) }))
+    .sort((a, b) => Number(b.on) - Number(a.on) || (a.on ? nextDate(a.e, today).localeCompare(nextDate(b.e, today)) : last(b.e).localeCompare(last(a.e))))
+    .filter(({ e }) => { const k = [e.title, e.starts_on, e.ends_on].join("|"); return !seen.has(k) && !!seen.add(k); })
+    .slice(0, max)
+    .map(({ e, on }) => {
+      const day = last(e) && formatDay(last(e), lang);
+      const when = e.ends_on === undefined || !day ? day : on ? showDates(e, today, lang, false) : `${e.ends_on ? t("Terminó", "Ended") : t("Inauguró", "Opened")} ${day}`;
+      return { ...e, when };
+    });
+}
+
 /** "Inaugura 17 dic · hasta 28 feb", "Hasta 19 dic". */
-export function showDates(e: Pick<ArteEvent, "starts_on" | "ends_on">, today: string, lang: Lang): string {
+export function showDates(e: Dates, today: string, lang: Lang, sayToday = true): string {
   const t = tr(lang);
-  const opens = !e.starts_on || e.starts_on < today ? "" : e.starts_on === today ? t("Inaugura hoy", "Opens today") : `${t("Inaugura", "Opens")} ${formatDay(e.starts_on, lang)}`;
+  const opens = !e.starts_on || e.starts_on < today ? "" : sayToday && e.starts_on === today ? t("Inaugura hoy", "Opens today") : `${t("Inaugura", "Opens")} ${formatDay(e.starts_on, lang)}`;
   const until = e.ends_on ? `${t("hasta", "until")} ${formatDay(e.ends_on, lang)}` : "";
   const s = [opens, until].filter(Boolean).join(" · ");
   return s.charAt(0).toUpperCase() + s.slice(1);
