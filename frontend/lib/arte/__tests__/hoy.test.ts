@@ -25,6 +25,14 @@ describe("shows in Today", () => {
     expect(ids(showsForToday(events, { ...nobody, city: "Buenos Aires" }, places, today))).toEqual(["caba", "salta"]);
   });
 
+  it("reads the ways a profile writes an Argentine city", () => {
+    const cities = ["Rosario, Argentina", "Rosario, Santa Fe", "La Plata, Buenos Aires", "City Bell", "Santa Fe, New Mexico", "San Juan, Puerto Rico", "Lima, Peru"];
+    const events = cities.map((c) => ev(c));
+    const places = at(Object.fromEntries(cities.map((c) => [c, { city: c, region: "CABA" }])));
+    expect(ids(showsForToday(events, { ...nobody, city: "San Juan" }, places, today)).sort()).toEqual(["City Bell", "La Plata, Buenos Aires", "Rosario, Argentina", "Rosario, Santa Fe"]);
+    expect(ids(showsForToday(events, { ...nobody, city: "Lima, Peru" }, places, today))[0]).toBe("Lima, Peru");
+  });
+
   it("shows only what is open or to come, by date", () => {
     const events = [
       ev("ended", { ends_on: "2026-12-11" }), ev("opened-no-end", { starts_on: "2026-12-11", ends_on: null }), ev("no-dates", { ends_on: null }),
@@ -39,8 +47,10 @@ describe("shows in Today", () => {
     const places = at({ x: { region: "CABA" } });
     const old = caba("old", { source: "Instagram de la sede (fecha de publicación)", starts_on: today });
     const a = caba("a");
-    expect(ids(showsForToday([old, a, { ...a, id: "b" }], nobody, places, today))).toEqual(["a"]);
-    expect(showsForToday(Array.from({ length: 9 }, (_, i) => caba(`n${i}`)), nobody, places, today)).toHaveLength(6);
+    expect(ids(showsForToday([old, a, { ...a, id: "b" }, { ...a, id: "c", artists: ["Another"] }], nobody, places, today))).toEqual(["a"]);
+    const many = Array.from({ length: 9 }, (_, i) => ev(`n${i}`)), all = at(Object.fromEntries(many.map((e) => [e.id, { region: "CABA" }])));
+    expect(showsForToday(many, nobody, all, today)).toHaveLength(6);
+    expect(showsForToday(Array.from({ length: 9 }, (_, i) => caba(`m${i}`)), nobody, places, today)).toHaveLength(2);
   });
 
   it("says when it opens, until when, and its name", () => {

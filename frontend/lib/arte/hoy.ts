@@ -8,9 +8,12 @@ export type Place = { city?: string | null; region?: string | null };
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const CABA = new Set(["caba", "caba/amba", "buenos aires", "ciudad de buenos aires", "capital federal", "ciudad autonoma de buenos aires"]);
 const cityKey = (s: string) => { const c = fold(s.split(",")[0]); return CABA.has(c) ? "caba" : c; };
+// Instagram writes "Rosario, Argentina", "Rosario, Santa Fe" or just "Rosario"
+const PROVINCES = "buenos aires|catamarca|chaco|chubut|cordoba|corrientes|entre rios|formosa|jujuy|la pampa|la rioja|mendoza|misiones|neuquen|rio negro|salta|san juan|san luis|santa cruz|santa fe|santiago del estero|tierra del fuego|tucuman";
+const ARGENTINE = new RegExp(`(?:^|,\\s*)argentina$|,\\s*(?:${PROVINCES})$|^(?:buenos aires|caba|la plata|city bell|rosario|mar del plata|bahia blanca|san miguel de tucuman|san martin de los andes|cafayate|bariloche|trenque lauquen|coronel suarez)$`);
 // the profile's city wins: some galleries on the map are the branch or the namesake of one abroad
 const inArgentina = ({ city, region }: Place) =>
-  city?.trim() ? /,\s*argentina\s*$/.test(fold(city)) : !!region && region !== "Internacional" && !region.includes(",");
+  city?.trim() ? ARGENTINE.test(fold(city)) : !!region && region !== "Internacional" && !region.includes(",");
 // rows from before the pipeline read captions carry the post's date as if it were the show's
 const readFromCaption = (e: ArteEvent) => !!e.source?.includes("leída del texto");
 
@@ -18,26 +21,29 @@ const readFromCaption = (e: ArteEvent) => !!e.source?.includes("leída del texto
 const isOnOrComing = (e: ArteEvent, today: string) => (e.ends_on ? e.ends_on >= today : !!e.starts_on && e.starts_on >= today);
 
 /** The shows for Today: venues in the artist's scene, then in their city, then in the rest of Argentina. */
-export function showsForToday(events: ArteEvent[], me: { scene: Set<string>; city: string | null }, places: Map<string, Place>, today: string, max = 6): ArteEvent[] {
+export function showsForToday(events: ArteEvent[], me: { scene: Set<string>; city: string | null }, places: Map<string, Place>, today: string, max = 6, perVenue = 2): ArteEvent[] {
   const scene = new Set([...me.scene].map(fold));
-  const mine = me.city ? cityKey(me.city) : "";
+  const mine = me.city ? cityKey(me.city) : "", home = [me.city ?? "", `, ${me.city}`].some((c) => ARGENTINE.test(fold(c)));
   const tier = (e: ArteEvent) => {
     if (e.venue_name && scene.has(fold(e.venue_name))) return 0;
     const place = places.get(e.venue_node_id ?? "");
     if (!place) return 3;
     const where = place.city?.trim() || place.region;
-    if (mine && where && cityKey(where) === mine) return 1;
-    return inArgentina(place) ? 2 : 3;
+    const here = inArgentina(place);
+    if (mine && where && cityKey(where) === mine && (here || !home)) return 1; // San Juan is not San Juan, Puerto Rico
+    return here ? 2 : 3;
   };
   // what comes first on the calendar: the opening if it is still to come, else the closing
   const next = (e: ArteEvent) => (e.starts_on && e.starts_on >= today ? e.starts_on : e.ends_on) ?? "";
-  const seen = new Set<string>();
+  const seen = new Set<string>(), shown = new Map<string, number>();
   return events.filter((e) => readFromCaption(e) && isOnOrComing(e, today))
     .map((e) => ({ e, t: tier(e) })).filter((x) => x.t < 3)
     .sort((a, b) => a.t - b.t || next(a.e).localeCompare(next(b.e)) || a.e.id.localeCompare(b.e.id))
     .map((x) => x.e)
-    // the same show under two posts looks the same on a card
+    // the same show under two posts looks the same on a card, even when each post tags other artists
     .filter((e) => { const k = [e.venue_name, e.title, e.starts_on, e.ends_on].join("|"); return !seen.has(k) && !!seen.add(k); })
+    // one venue with a full calendar must not fill the section
+    .filter((e) => { const v = e.venue_node_id ?? "", n = shown.get(v) ?? 0; shown.set(v, n + 1); return n < perVenue; })
     .slice(0, max);
 }
 
