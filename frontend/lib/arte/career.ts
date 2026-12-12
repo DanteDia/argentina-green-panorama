@@ -16,7 +16,7 @@ const KINDS: Record<string, [string, string]> = {
   muestra_individual: ["Muestra individual", "Solo show"], muestra_colectiva: ["Muestra colectiva", "Group show"], muestra: ["Muestra", "Show"],
   premio: ["Premio", "Prize"], residencia: ["Residencia", "Residency"], feria: ["Feria", "Fair"], coleccion: ["Colección", "Collection"],
 };
-const DISCIPLINES: Record<string, [string, string]> = {
+export const DISCIPLINES: Record<string, [string, string]> = {
   pintura: ["pintura", "painting"], dibujo: ["dibujo", "drawing"], grabado: ["grabado", "printmaking"], escultura: ["escultura", "sculpture"],
   instalacion: ["instalación", "installation"], fotografia: ["fotografía", "photography"], video: ["video", "video"], performance: ["performance", "performance"],
   arte_textil: ["arte textil", "textile art"], ceramica: ["cerámica", "ceramics"], arte_digital: ["arte digital", "digital art"], arte_sonoro: ["arte sonoro", "sound art"],

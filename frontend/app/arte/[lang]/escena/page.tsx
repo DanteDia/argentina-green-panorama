@@ -1,8 +1,8 @@
 // Public: the art scene map as a directory. No account needed; only what the map shows publicly.
-// Search (?q=) renders here per request. Without a search, proxy.ts rewrites to the cached /arte/escena/tipo/[tipo].
+// A search (?q=) or a filter (?disciplina=, ?ciudad=) renders here per request. Without one, proxy.ts rewrites to the cached /arte/escena/tipo/[tipo].
 import type { Metadata } from "next";
 import { asLang, tr } from "@/lib/arte/i18n";
-import { Directory, isTipo, loadRows } from "./Directory";
+import { Directory, isTipo, loadDirectory } from "./Directory";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const t = tr(asLang((await params).lang));
@@ -12,10 +12,12 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   };
 }
 
-export default async function Escena({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function Escena({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
+  const one = (k: string) => { const v = sp[k]; return (Array.isArray(v) ? v[0] : v) || ""; };   // ?q=a&q=b arrives as a list
   const lang = asLang((await params).lang);
-  const q = (sp.q || "").trim().slice(0, 80);
-  const tipo = isTipo(sp.tipo) ? sp.tipo : "";
-  return <Directory tipo={tipo} q={q} rows={await loadRows(tipo || null, q)} lang={lang} />;
+  const q = one("q").trim().slice(0, 80);
+  const tipo = isTipo(one("tipo")) ? one("tipo") : "";
+  const filters = { disciplina: one("disciplina").slice(0, 40), ciudad: one("ciudad").slice(0, 80) };
+  return <Directory tipo={tipo} q={q} {...await loadDirectory(tipo || null, q, lang, filters)} lang={lang} />;
 }

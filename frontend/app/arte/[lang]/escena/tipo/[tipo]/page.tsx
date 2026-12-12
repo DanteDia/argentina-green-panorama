@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { asLang, tr } from "@/lib/arte/i18n";
 import { notFound } from "next/navigation";
-import { DEFAULT_TIPO, Directory, isTipo, loadRows, TIPOS } from "../../Directory";
+import { DEFAULT_TIPO, Directory, isTipo, loadDirectory, TIPOS } from "../../Directory";
 
 export const revalidate = 86400;
 // built at deploy time, so no visitor waits for the first render; other public types render on first visit
@@ -21,5 +21,5 @@ export default async function EscenaTipo({ params }: { params: Promise<{ tipo: s
   const { tipo, lang } = await params;
   if (tipo !== DEFAULT_TIPO && !isTipo(tipo)) notFound();
   const t = tipo === DEFAULT_TIPO ? "" : tipo;
-  return <Directory tipo={t} q="" rows={await loadRows(t || null, "")} lang={asLang(lang)} />;
+  return <Directory tipo={t} q="" {...await loadDirectory(t || null, "", asLang(lang))} lang={asLang(lang)} />;
 }

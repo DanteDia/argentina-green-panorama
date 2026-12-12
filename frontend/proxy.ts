@@ -23,8 +23,8 @@ export async function proxy(request: NextRequest) {
   const lang = asLang(request.cookies.get(LANG_COOKIE)?.value);
   const target = request.nextUrl.clone();
   target.pathname = `/arte/${lang}${pathname.slice("/arte".length)}`;
-  // The scene directory without a search is the same for everyone: serve the cached page for its type.
-  if (pathname === "/arte/escena" && !searchParams.get("q")) {
+  // The scene directory without a search or a filter is the same for everyone: serve the cached page for its type.
+  if (pathname === "/arte/escena" && !["q", "disciplina", "ciudad"].some((k) => searchParams.get(k))) {
     const tipo = searchParams.get("tipo");
     return NextResponse.rewrite(new URL(`/arte/${lang}/escena/tipo/${isTipo(tipo) ? tipo : DEFAULT_TIPO}`, request.url));
   }
