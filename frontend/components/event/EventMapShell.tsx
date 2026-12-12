@@ -10,6 +10,7 @@ import EventHeader from "./EventHeader";
 import { GreenNode, GreenEdge, NodeVerificationState } from "@/lib/types";
 import { BLOCKCHAIN_CLUSTER_COLORS, EVENT_EDGE_COLORS, EVENT_EDGE_LABELS } from "@/lib/event-types";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { OLD_PRODUCTS_PAUSED } from "@/lib/paused";
 
 interface EventMapShellProps {
   slug: string;
@@ -175,7 +176,7 @@ export default function EventMapShell({ slug, eventName, eventDates, eventLocati
         )}
 
         {/* Floating panels — bottom-right wrapper on desktop, direct children on mobile */}
-        {isMobile ? (
+        {OLD_PRODUCTS_PAUSED ? null : isMobile ? (
           <>
             <OpportunityPanel
               slug={slug}

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { pausedAnswer } from "@/lib/paused";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -565,6 +566,9 @@ const EVENT_META: Record<string, string> = {
 // =============================================================================
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const paused = pausedAnswer();
+  if (paused) return paused;
+
   const { slug } = await params;
 
   if (!supabase) return NextResponse.json({ error: "Database not configured" }, { status: 500 });

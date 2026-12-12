@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyRelationship, DEFAULT_MAP_ID } from "@/lib/genlayer";
+import { pausedAnswer } from "@/lib/paused";
 
 export async function POST(request: NextRequest) {
+  const paused = pausedAnswer();
+  if (paused) return paused;
+
   try {
     const { edgeId, nodeAName, nodeALink, nodeBName, nodeBLink, relationshipType } =
       await request.json();

@@ -5,7 +5,7 @@ const t = {
     pillars: [
       { title: "Agentes de IA Investigadores", description: "Agentes autonomos descubren empresas, mapean relaciones y enriquecen datos las 24 horas. Nuevos actores y conexiones aparecen en tiempo real." },
       { title: "Fuentes Trazables", description: "Cada actor y cada relación guarda la página o publicación de donde se leyó, para que cualquiera pueda comprobar de dónde sale un dato." },
-      { title: "Mapa en Vivo", description: "Un grafo interactivo que crece cada dia. Hace preguntas en lenguaje natural. Explora conexiones. Confia en los datos." },
+      { title: "Mapa en Vivo", description: "Un grafo interactivo que crece cada dia. Explora conexiones. Confia en los datos." },
     ],
   },
   en: {
@@ -14,7 +14,7 @@ const t = {
     pillars: [
       { title: "AI Research Agents", description: "Autonomous agents discover companies, map relationships, and enrich data around the clock. New actors and connections appear in real-time." },
       { title: "Traceable Sources", description: "Every actor and every relationship keeps the page or post it was read from, so anyone can check where a claim comes from." },
-      { title: "Living Map", description: "An interactive, queryable graph that grows every day. Ask questions in natural language. Explore connections. Trust the data." },
+      { title: "Living Map", description: "An interactive, queryable graph that grows every day. Explore connections. Trust the data." },
     ],
   },
 };

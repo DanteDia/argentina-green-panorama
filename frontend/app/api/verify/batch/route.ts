@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyNode, DEFAULT_MAP_ID } from "@/lib/genlayer";
 import seedData from "@/lib/seed_data.json";
+import { pausedAnswer } from "@/lib/paused";
 
 export async function POST(request: NextRequest) {
+  const paused = pausedAnswer();
+  if (paused) return paused;
+
   try {
     const { count = 3 } = await request.json();
     const limit = Math.min(count, 10);

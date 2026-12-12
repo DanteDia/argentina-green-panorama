@@ -76,7 +76,7 @@ Two lines — nothing else required. Works on Webflow, WordPress, plain HTML, an
 <script src="https://verifiableindustries.com/embed/v1.js" async></script>
 ```
 
-That renders the full event experience — interactive graph, AI chat, opportunity matcher — inside an iframe we serve. Styling, theme, locale, height, auto-resize, and a JavaScript API for analytics callbacks are all covered in **[EMBED.md](./EMBED.md)**.
+That renders the full event experience — interactive graph, filters and details (AI chat and the opportunity matcher are paused) — inside an iframe we serve. Styling, theme, locale, height, auto-resize, and a JavaScript API for analytics callbacks are all covered in **[EMBED.md](./EMBED.md)**.
 
 ---
 

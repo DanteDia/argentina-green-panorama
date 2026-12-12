@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { verifyNode, verifyRelationship, getTransactionStatus, getVerification, getRelationshipVerification, DEFAULT_MAP_ID } from "@/lib/genlayer";
+import { pausedAnswer } from "@/lib/paused";
 
 export const maxDuration = 300;
 
 export async function GET(request: NextRequest) {
+  const paused = pausedAnswer();
+  if (paused) return paused;
+
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 });
   }
