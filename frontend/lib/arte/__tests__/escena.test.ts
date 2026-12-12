@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactLines, decodeEntities, igHandle, publicLink, redactContacts, relationSections, shownEdges, SHOWN_TYPES } from "../escena";
+import { baseCity, contactLines, decodeEntities, igHandle, publicLink, redactContacts, relationSections, shownEdges, SHOWN_TYPES } from "../escena";
 
 const e = (source_id: string, target_id: string, relationship_type: string) => ({ source_id, target_id, relationship_type });
 const names = new Map([["gal", "Galería Sur"], ["a1", "Ana"], ["a2", "Beto"], ["mus", "Museo Norte"], ["ig", "Cuenta"]]);
@@ -99,5 +99,30 @@ describe("contactLines", () => {
   it("is empty with no contact data", () => {
     expect(contactLines(null)).toEqual([]);
     expect(contactLines({ ig_pk: "1" })).toEqual([]);
+  });
+});
+
+describe("baseCity", () => {
+  const node = (base: unknown, categoria = "artista") => ({ categoria, extra: { lectura: { base: base && typeof base === "object" ? { evidencia: "perfil", ...base } : base } } });
+  it("shows the city a reading found, with the country when it is not Argentina", () => {
+    expect(baseCity(node({ ciudad: "Rosario", pais: "AR" }), "es")).toBe("Rosario");
+    expect(baseCity(node({ ciudad: "Vaqueros, Salta", pais: "AR" }), "en")).toBe("Vaqueros, Salta");
+    expect(baseCity(node({ ciudad: "Nueva York", pais: "US" }), "es")).toBe("Nueva York, Estados Unidos");
+    expect(baseCity(node({ ciudad: "Madrid", pais: "ES" }), "en")).toBe("Madrid, Spain");
+    expect(baseCity(node({ ciudad: "Madrid", pais: null }), "es")).toBe("Madrid");
+  });
+  it("shows nothing without a city, for private people, or for a badly shaped value", () => {
+    for (const base of [null, undefined, {}, { ciudad: null, pais: "AR" }, { ciudad: " ", pais: "AR" }, { ciudad: ["Rosario"] }, "Rosario"]) expect(baseCity(node(base), "es")).toBeNull();
+    expect(baseCity({ categoria: "artista", extra: null }, "es")).toBeNull();
+    expect(baseCity({ categoria: "artista", extra: { perfil: {} } }, "es")).toBeNull();
+    for (const c of ["coleccionista", "critico", "gestor"]) expect(baseCity(node({ ciudad: "Rosario", pais: "AR" }, c), "es")).toBeNull();
+  });
+  it("shows only a city the account's own profile says, never one inferred from a post", () => {
+    expect(baseCity(node({ ciudad: "Salta", pais: "AR", evidencia: "P1" }), "es")).toBeNull();
+    expect(baseCity(node({ ciudad: "Salta", pais: "AR", evidencia: undefined }), "es")).toBeNull();   // stored before the evidence was kept
+  });
+  it("never breaks on a country that is not a code", () => {
+    expect(baseCity(node({ ciudad: "Lima", pais: "Perú" }), "es")).toBe("Lima");
+    expect(baseCity(node({ ciudad: "Singapur", pais: "SG" }), "es")).toBe("Singapur");   // not "Singapur, Singapur"
   });
 });

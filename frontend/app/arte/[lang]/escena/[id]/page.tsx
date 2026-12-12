@@ -5,7 +5,7 @@ import Link from "next/link";
 import { asLang, clusterName, tr } from "@/lib/arte/i18n";
 import { notFound } from "next/navigation";
 import { loadFicha } from "@/lib/arte/ficha-data";
-import { contactLines, decodeEntities, PRIVATE_PEOPLE, publicLink, linkNames, redactContacts, relationSections, shownEdges, SHOWN_TYPES } from "@/lib/arte/escena";
+import { baseCity, contactLines, decodeEntities, PRIVATE_PEOPLE, publicLink, linkNames, redactContacts, relationSections, shownEdges, SHOWN_TYPES } from "@/lib/arte/escena";
 import { formatDay } from "@/lib/arte/dates";
 import { Suspense } from "react";
 import { ClaimForm, ClaimFormView } from "./ClaimForm";
@@ -70,7 +70,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string; 
   return (
     <main className="mx-auto max-w-5xl px-5 py-10 md:py-16">
       <Link href="/arte/escena" className="eyebrow">← {t("La escena", "The scene")}</Link>
-      <p className="mt-8 text-sm muted">{n.cluster && clusterName(n.cluster, lang)}</p>
+      <p className="mt-8 text-sm muted">{[n.cluster && clusterName(n.cluster, lang), baseCity(n, lang)].filter(Boolean).join(" · ")}</p>
       <h1 className="display mt-1 text-4xl md:text-5xl">{nombre}</h1>
       {bio && <p className="mt-3 max-w-2xl text-[var(--ink-2)]">{linkNames(bio, linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2 hover:decoration-current">{x.name}</Link>)}</p>}
       {linea && <p className="mt-3 max-w-2xl text-sm"><span className="eyebrow mr-2">{t("Su línea", "Their line")}</span>{linkNames(redactContacts(linea), linked).map((x, i) => typeof x === "string" ? x : <Link key={i} href={`/arte/escena/${x.id}`} className="underline decoration-[var(--line)] underline-offset-2">{x.name}</Link>)}</p>}
