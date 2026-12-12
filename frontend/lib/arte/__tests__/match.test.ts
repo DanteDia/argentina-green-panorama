@@ -54,6 +54,7 @@ describe("ranking", () => {
     expect(r[0].reasons.join(" ")).not.toMatch(/statement/i);
     expect(needsStatement(empty)).toBe(true);
     expect(needsStatement(ctx())).toBe(false);
+    expect(needsStatement({ ...empty, disciplines: ["pintura"] })).toBe(false);   // their work was read: "we do not know what it is about" would be false
   });
 
   it("already-applied programs are not recommended again", () => {
@@ -211,6 +212,11 @@ describe("ranking", () => {
       const none = (xs: string[]) => expect(xs.join(" ")).not.toMatch(/Pide|Es para tu disciplina/);
       none(score(["joyeria_contemporanea"], rules(["pintura", "dibujo", "grabado", "escultura", "instalacion", "fotografia", "video"])).reasons);
       none(score(["ceramica"], rules(["otra"])).reasons);
+      none(score(["ceramica"], rules(["performance", "otra"])).reasons);   // "otra" leaves the door open
+      expect(score(["performance"], rules(["performance", "otra"])).reasons).toContain("Es para tu disciplina: performance");
+      const unsure = scoreProgram(ctx({ disciplines: ["ceramica"], disciplinesSure: false }), foto);
+      none(unsure.reasons);
+      expect(unsure.score).toBe(score([]).score);
       none(score(["ceramica"], programa({ discipline: "Artes Visuales · Arte y tecnología" })).reasons);
       none(score([]).reasons);
     });

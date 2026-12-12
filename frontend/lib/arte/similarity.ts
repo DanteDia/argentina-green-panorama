@@ -9,7 +9,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 // the weights add up to 1. Themes are nearly all unique and read by a model, so they only break ties
 const WEIGHT = { disciplines: 0.6, venues: 0.2, city: 0.1, themes: 0.1 };
 const ENOUGH_VENUES = 2, ENOUGH_WORDS = 2;
-const MAX_DISCIPLINES = 3;   // a reading's first ones are what the account is mostly about (see career.ts)
+export const MAX_DISCIPLINES = 3;   // a reading's first ones are what the account is mostly about (see career.ts)
 const NO_THEME = new Set("sobre entre desde hasta como para artista artistas artistico artistica artisticas practica practicas trabajo obras relacion relaciones".split(" "));
 
 /** How little a discipline is shared, among the artists we have read: installation says less than bio art. */
@@ -35,11 +35,15 @@ export function similarity(a: Practice, b: Practice, rarity: Rarity): Similarity
 
 const ALSO: Record<string, string> = { textil: "arte_textil", textiles: "arte_textil", textile: "arte_textil", videoarte: "video", mural: "muralismo", murales: "muralismo", digital: "arte_digital",
   "nuevos medios": "arte_digital", "new media": "arte_digital", tecnologia: "arte_y_tecnologia", technology: "arte_y_tecnologia", sonoro: "arte_sonoro", sound: "arte_sonoro", objeto: "arte_objeto", objetos: "arte_objeto", photo: "fotografia", foto: "fotografia" };
-const NAMES: [string, string][] = [...Object.entries(DISCIPLINES).flatMap(([k, labels]) => labels.map((l): [string, string] => [fold(l), k])), ...Object.entries(ALSO)];
+const TECHNIQUES: Record<string, string> = { oleo: "pintura", acrilico: "pintura", acuarela: "pintura", oil: "pintura", watercolor: "pintura", xilografia: "grabado", serigrafia: "grabado", litografia: "grabado", aguafuerte: "grabado",
+  bordado: "arte_textil", tejido: "arte_textil", tapiz: "arte_textil", embroidery: "arte_textil", weaving: "arte_textil", porcelana: "ceramica" };
+const NAMES: [string, string][] = [...Object.entries(DISCIPLINES).flatMap(([k, labels]) => labels.map((l): [string, string] => [fold(l), k])), ...Object.entries(ALSO), ...Object.entries(TECHNIQUES)];
+// plurals, in two ways because of "instalaciones" and "sculptures": each is tried on the text and on the names
+const SINGULAR = [(s: string) => s.replace(/s(?= |$)/g, ""), (s: string) => s.replace(/(?<=[nlr])es(?= |$)/g, "")];
 
-/** The disciplines named in free text ("fotografía analógica", "ceramics"), in the order written. */
+/** The disciplines named in free text ("fotografía analógica", "óleos", "ceramics"), in the order written. */
 export function disciplineKeys(texts: string[]): string[] {
-  return [...new Set(texts.flatMap((t) => { const s = ` ${fold(t)} `; return NAMES.filter(([name]) => s.includes(` ${name} `)).map(([, k]) => k); }))];
+  return [...new Set(texts.flatMap((t) => NAMES.filter(([name]) => SINGULAR.some((one) => ` ${one(fold(t))} `.includes(` ${one(name)} `))).map(([, k]) => k)))];
 }
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -58,10 +62,10 @@ export function practiceOf(reading: { disciplinas?: unknown; temas?: unknown; ba
  *  that share only drawing and installation, or one discipline of five. */
 const ALIKE = 0.35;
 /** The read artists whose practice is like this one's, by id. Without a shared discipline nobody is, however many places they share. */
-export function similarArtists(me: Practice, pool: (Practice & { id: string; name: string })[], self: string | null): Map<string, { id: string; name: string; score: number; disciplines: string[] }> {
+export function similarArtists(me: Practice, pool: (Practice & { id: string; name: string })[], self: (string | null)[]): Map<string, { id: string; name: string; score: number; disciplines: string[] }> {
   const rarity = rarityOf(pool);
   return new Map(me.disciplines.length ? pool.flatMap((a) => {
-    const s = a.id === self ? null : similarity(me, a, rarity);
+    const s = self.includes(a.id) ? null : similarity(me, a, rarity);
     return s && s.disciplines.length && s.score >= ALIKE ? [[a.id, { id: a.id, name: a.name, score: s.score, disciplines: s.disciplines }] as const] : [];
   }) : []);
 }

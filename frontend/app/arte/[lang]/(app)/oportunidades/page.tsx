@@ -40,7 +40,7 @@ export default async function Oportunidades({ params, searchParams }: { params: 
     <div>
       <p className="eyebrow">{t("Oportunidades", "Opportunities")}</p>
       <h1 className="display mt-2 text-4xl">{t("Convocatorias para tu obra", "Open calls for your work")}</h1>
-      <p className="mt-2 muted">{resumen ? t(`${resumen}. Ordenadas por afinidad con tu perfil; solo ves aquellas a las que podés aplicar.`, `${resumen}. Sorted by fit with your profile; you only see the ones you can apply to.`) : t("Todavía no hay oportunidades para tu perfil.", "There are no opportunities for your profile yet.")}{ranked.length !== total && t(` Con estos filtros: ${ranked.length}.`, ` With these filters: ${ranked.length}.`)}</p>
+      <p className="mt-2 muted">{resumen ? t(`${resumen}. Primero las que podés mandar ahora o pronto, por afinidad con tu perfil; solo ves aquellas a las que podés aplicar.`, `${resumen}. The ones you can send now or soon come first, by fit with your profile; you only see the ones you can apply to.`) : t("Todavía no hay oportunidades para tu perfil.", "There are no opportunities for your profile yet.")}{ranked.length !== total && t(` Con estos filtros: ${ranked.length}.`, ` With these filters: ${ranked.length}.`)}</p>
       {needsStatement(ctx) && <StatementNotice className="card mt-6 p-4" lang={lang} />}
 
       <div className="mt-6 flex flex-wrap items-center gap-2">

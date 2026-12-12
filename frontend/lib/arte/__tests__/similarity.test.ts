@@ -44,24 +44,26 @@ describe("similarArtists", () => {
     read("place", { disciplines: ["bioarte"], venues: ["v1", "v2"], city: "Rosario" }), ...others];
 
   it("keeps artists whose practice is close, with what they share, and never the artist themself", () => {
-    const s = similarArtists(p({ disciplines: ["ceramica", "pintura"], venues: ["v1", "v2"], city: "Rosario" }), pool, "me");
+    const s = similarArtists(p({ disciplines: ["ceramica", "pintura"], venues: ["v1", "v2"], city: "Rosario" }), pool, ["me"]);
     expect(s.get("clay")).toMatchObject({ name: "CLAY", disciplines: ["ceramica"] });
     expect(s.has("me")).toBe(false);
     expect(s.has("faint")).toBe(false);
   });
 
   it("the same rooms and city do not make two practices alike when no discipline is shared", () => {
-    expect(similarArtists(p({ disciplines: ["pintura"], venues: ["v1", "v2"], city: "Rosario" }), pool, null).has("place")).toBe(false);
+    expect(similarArtists(p({ disciplines: ["pintura"], venues: ["v1", "v2"], city: "Rosario" }), pool, []).has("place")).toBe(false);
   });
 
   it("finds nobody for an artist whose work is unknown", () => {
-    expect(similarArtists(p({ venues: ["v1"] }), pool, null).size).toBe(0);
+    expect(similarArtists(p({ venues: ["v1"] }), pool, []).size).toBe(0);
   });
 });
 
 describe("what an artist works in", () => {
   it("reads the disciplines an artist typed, in either language, however they wrote them", () => {
     expect(disciplineKeys(["Instalación", "fotografía analógica", "ceramics", "Textil", "videoarte"])).toEqual(["instalacion", "fotografia", "ceramica", "arte_textil", "video"]);
+    expect(disciplineKeys(["instalaciones", "Esculturas", "dibujos", "sculptures", "performances"])).toEqual(["instalacion", "escultura", "dibujo", "performance"]);
+    expect(disciplineKeys(["óleo", "acuarelas", "xilografía", "serigrafía", "bordados"])).toEqual(["pintura", "grabado", "arte_textil"]);
     expect(disciplineKeys(["Artes Visuales", "otra", "", "mixed media"])).toEqual([]);
   });
 

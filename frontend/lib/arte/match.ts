@@ -17,6 +17,8 @@ export interface MatchContext {
   similar?: Map<string, SimilarArtist>;
   /** What the artist works in (keys of DISCIPLINES): what they declared, or else what was read in their own posts. */
   disciplines?: string[];
+  /** False when that list may be incomplete: then no call is said to ask for something the artist does not do. */
+  disciplinesSure?: boolean;
   now: Date;
   /** Names of spaces the artist follows or is linked to in the scene map (the CV's are read from `cv`). */
   sceneNames?: Set<string>;
@@ -56,8 +58,9 @@ const palabras = (s: string) => new Set((s.toLowerCase().normalize("NFD").replac
 
 const artistWords = (ctx: MatchContext) => palabras([ctx.profile.mediums.join(" "), ctx.profile.themes.join(" "), ctx.statement].join(" "));
 
-/** True while the artist hasn't said enough about their work for theme matching: recommendations are generic until then. */
-export const needsStatement = (ctx: MatchContext) => artistWords(ctx).size < 4;
+const fewWords = (ctx: MatchContext) => artistWords(ctx).size < 4;   // too little for theme matching
+/** True while nothing is known of the artist's work, from them or from their posts: recommendations are generic until then. */
+export const needsStatement = (ctx: MatchContext) => fewWords(ctx) && !ctx.disciplines?.length;
 
 // Words that say what kind of space it is, and connectors: on their own they name nothing
 const KIND = new Set("galeria fundacion museo centro espacio instituto universidad residencia premio programa asociacion".split(" "));
@@ -114,8 +117,9 @@ export function scoreProgram(ctx: MatchContext, prog: Program): Pick<Ranked, "sc
     reasons.push(`Es de ${prog.discipline.toLowerCase()}${OFF_DISCIPLINE}`);
   } else {
     const only = onlyFor(prog), mine = ctx.disciplines ?? [], yours = only.filter((d) => mine.includes(d));
-    if (!only.length || !mine.length) score += 15;
-    else if (yours.length) { score += 25; reasons.push(`Es para tu disciplina: ${named(yours)}`); }
+    const open = !only.length || !mine.length || ctx.disciplinesSure === false || !!prog.eligibility?.disciplines?.includes("otra");
+    if (yours.length) { score += 25; reasons.push(`Es para tu disciplina: ${named(yours)}`); }
+    else if (open) score += 15;
     else reasons.push(`Pide ${named(only)}${NOT_YOURS}`);
   }
 
@@ -127,7 +131,7 @@ export function scoreProgram(ctx: MatchContext, prog: Program): Pick<Ranked, "sc
 
   // fit · themes
   const aw = artistWords(ctx);
-  if (needsStatement(ctx)) {
+  if (fewWords(ctx)) {
     score += 5;   // too little to match on: the pages say so once (needsStatement), not on every card
   } else {
     // Measured on the real calls: words in 10%+ of them are call vocabulary (premio, residency, international); real themes
