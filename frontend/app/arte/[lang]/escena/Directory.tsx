@@ -1,13 +1,14 @@
 // The scene directory: one list of the map's public nodes, by type or by name.
 import Link from "next/link";
 import { cityLabel, decodeEntities, SEARCH_CAP } from "@/lib/arte/escena";
+import { DISCIPLINES } from "@/lib/arte/career";
 import type { Filters, Options, Row } from "@/lib/arte/directorio";
 import { clusterName, tr, type Lang } from "@/lib/arte/i18n";
 export { DEFAULT_TIPO, isTipo } from "@/lib/arte/escena";
 export { loadDirectory } from "@/lib/arte/directorio";
 
 export const TIPOS = [["", "Espacios", "Spaces"], ["galeria", "Galerías", "Galleries"], ["museo", "Museos", "Museums"], ["espacio", "Espacios independientes", "Independent spaces"], ["artista", "Artistas", "Artists"], ["curador", "Curaduría", "Curators"], ["coleccionista", "Coleccionistas", "Collectors"], ["convocatoria", "Convocatorias", "Open calls"]] as const;
-export function Directory({ tipo, q, rows, options, filters = {}, lang }: { tipo: string; q: string; rows: Row[]; options: Options; filters?: Filters; lang: Lang }) {
+export function Directory({ tipo, q, rows, options, filters, lang }: { tipo: string; q: string; rows: Row[]; options: Options; filters: Filters; lang: Lang }) {
   const t = tr(lang);
   const { disciplina = "", ciudad = "" } = filters;
   // the city goes along to another type; a discipline only between artists and curators, the ones who have it
@@ -15,7 +16,7 @@ export function Directory({ tipo, q, rows, options, filters = {}, lang }: { tipo
   const select = (name: string, value: string, all: string, label: string, list: Options["ciudades"]) => (!!list.length || !!value) && (
     <select name={name} defaultValue={value} key={`${name}:${tipo}:${value}`} aria-label={label} className="input sm:!w-auto sm:max-w-56">
       <option value="">{all}</option>
-      {value && !list.some(([v]) => v === value) && <option value={value}>{value.split("|")[0]}</option>}
+      {value && !list.some(([v]) => v === value) && <option value={value}>{DISCIPLINES[value]?.[lang === "en" ? 1 : 0] ?? value.split("|")[0]}</option>}
       {list.map(([v, text, n]) => <option key={v} value={v}>{text} ({n})</option>)}
     </select>
   );

@@ -23,13 +23,13 @@ function* matching(index: IndexRow[], tipo: string | null, q: string) {
   for (const row of index) if (cats.includes(row[3] ?? "") && (!needle || fold(row[1]).includes(needle))) yield row;
 }
 
-/** The disciplines and cities present in a list, before choosing one: none on an index without those fields. */
-export function filterOptions(index: IndexRow[], tipo: string | null, q: string, lang: Lang): Options {
+/** The disciplines and cities present in a list, each counted with the other filter applied: none on an index without those fields. */
+export function filterOptions(index: IndexRow[], tipo: string | null, q: string, lang: Lang, { disciplina, ciudad }: Filters = {}): Options {
   const dis = new Map<string, [string, string, number]>(), cities = new Map<string, [string, string, number]>();
   const add = (m: typeof dis, value: string, label: string) => { const o = m.get(value); if (o) o[2]++; else m.set(value, [value, label, 1]); };
   for (const [, , , , disciplinas = [], city, code] of matching(index, tipo, q)) {
-    for (const d of disciplinas) if (DISCIPLINES[d]) add(dis, d, DISCIPLINES[d][lang === "en" ? 1 : 0]);
-    if (city) add(cities, cityKey(city, code), cityLabel(city, code ?? null, lang));
+    if (!ciudad || (city && cityKey(city, code) === ciudad)) for (const d of disciplinas) if (DISCIPLINES[d]) add(dis, d, DISCIPLINES[d][lang === "en" ? 1 : 0]);
+    if (city && (!disciplina || disciplinas.includes(disciplina))) add(cities, cityKey(city, code), cityLabel(city, code ?? null, lang));
   }
   const sorted = (m: typeof dis) => [...m.values()].sort((a, b) => b[2] - a[2] || a[1].localeCompare(b[1], lang));
   return { disciplinas: sorted(dis), ciudades: sorted(cities) };
@@ -60,16 +60,16 @@ function publishedIndex() {
 
 const NONE: Options = { disciplinas: [], ciudades: [] };
 
-/** The list and the filters it offers; without the published index (previews, local) there is nothing to filter by. */
-export async function loadDirectory(tipo: string | null, q: string, lang: Lang, filters: Filters = {}): Promise<{ rows: Row[]; options: Options }> {
+/** The list, the filters it offers and the ones it applied: the database fallback (R2 down, previews) applies none, and the page must not say it did. */
+export async function loadDirectory(tipo: string | null, q: string, lang: Lang, filters: Filters = {}): Promise<{ rows: Row[]; options: Options; filters: Filters }> {
   const index = await publishedIndex().catch((e) => { console.error("[arte/directorio] R2", e); return null; });   // R2 down: the database, as the map does
-  if (index) return { rows: filterRows(index, tipo, q, filters), options: filterOptions(index, tipo, q, lang) };
+  if (index) return { rows: filterRows(index, tipo, q, filters), options: filterOptions(index, tipo, q, lang, filters), filters };
   // R2 not configured here (previews, local) or the index not published yet
-  if (!supabase) return { rows: [], options: NONE };
+  if (!supabase) return { rows: [], options: NONE, filters: {} };
   let query = supabase.from("nodes").select("id, nombre, cluster, categoria").overlaps("industries", ["arte"]);
   query = tipo ? query.eq("categoria", tipo) : query.in("categoria", q ? PUBLIC_CATEGORIES : SPACES);
   if (q) query = query.ilike("nombre", `%${escapeLike(q)}%`);
   const { data, error } = await query.order("scene_degree", { ascending: false }).order("followers", { ascending: false, nullsFirst: false }).limit(q ? SEARCH_CAP : 48);
   if (error) throw new Error(`scene directory: ${error.message}`);   // never cache an empty list for a day
-  return { rows: (data as Row[]) || [], options: NONE };
+  return { rows: (data as Row[]) || [], options: NONE, filters: {} };
 }

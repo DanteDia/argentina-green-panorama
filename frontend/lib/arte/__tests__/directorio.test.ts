@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { filterOptions, filterRows } from "@/lib/arte/directorio";
 
 // [id, nombre, cluster, categoria], most connected first, as publicar_r2.py writes indice.json
@@ -33,6 +33,22 @@ describe("filters by discipline and city", () => {
     expect(filterOptions(READ, null, "", "es")).toEqual({ disciplinas: [], ciudades: [["Rosario", "Rosario", 1]] });
     expect(ids(READ, "artista", "", { ciudad: "Madrid|ES" })).toEqual(["7"]);
     expect(ids(READ, "artista", "", { ciudad: "Madrid" })).toEqual([]);
+  });
+  it("counts each filter with the other one applied", () => {
+    expect(filterOptions(READ, "artista", "", "es", { ciudad: "Madrid|ES" }).disciplinas).toEqual([["pintura", "pintura", 1]]);
+    expect(filterOptions(READ, "artista", "", "es", { disciplina: "video" }).ciudades).toEqual([["Rosario", "Rosario", 1]]);
+  });
+  it("says which filters it applied: none when the published index cannot be read", async () => {
+    vi.resetModules();
+    const readR2 = vi.fn().mockResolvedValueOnce(READ);
+    vi.doMock("@/lib/arte/r2", () => ({ readR2 }));
+    vi.doMock("@/lib/supabase", () => ({ supabase: null }));
+    const load = async () => (await import("@/lib/arte/directorio")).loadDirectory("artista", "", "es", { ciudad: "Rosario" });
+    expect(await load()).toMatchObject({ rows: [{ id: "6" }], filters: { ciudad: "Rosario" } });
+    vi.resetModules();
+    readR2.mockRejectedValueOnce(new Error("R2 indice: 503"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await load()).toEqual({ rows: [], options: { disciplinas: [], ciudades: [] }, filters: {} });
   });
   it("offers nothing on an index published before the readings' fields", () => {
     expect(filterOptions(INDEX, "artista", "", "es")).toEqual({ disciplinas: [], ciudades: [] });
