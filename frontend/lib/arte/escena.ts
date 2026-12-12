@@ -108,14 +108,19 @@ export function baseCity(node: { categoria: string | null; extra: object | null 
   const base = (node.extra as { lectura?: { base?: { ciudad?: unknown; pais?: unknown; evidencia?: unknown } | null } } | null)?.lectura?.base;
   const city = base?.evidencia === "perfil" && typeof base.ciudad === "string" ? base.ciudad.trim() : "";
   if (!city) return null;
-  const code = typeof base?.pais === "string" ? base.pais : "";
-  if (code === "AR" || !/^[A-Z]{2}$/.test(code)) return city;
+  return cityLabel(city, typeof base?.pais === "string" ? base.pais : "", lang);
+}
+/** "Rosario", but "Madrid, España": the country is said only abroad. */
+export function cityLabel(city: string, code: string | null, lang: Lang): string {
+  if (!code || code === "AR" || !/^[A-Z]{2}$/.test(code)) return city;
   const country = new Intl.DisplayNames([lang], { type: "region", fallback: "none" }).of(code);
   return country && !city.includes(country) ? `${city}, ${country}` : city;
 }
 // gestores (cultural managers, directors) and prizes are public actors too: a juror or a prize named in a profile links to its page
 export const PUBLIC_CATEGORIES = ["galeria", "museo", "espacio", "centro_cultural", "fundacion", "institucion", "feria", "escuela", "artista", "curador", "critico", "gestor", "coleccionista", "coleccion", "convocatoria", "premio"];
 // The directory's default list (no type chosen) is served at /arte/escena/tipo/espacios.
+/** How many names a search or a filter of the directory lists. */
+export const SEARCH_CAP = 60;
 export const DEFAULT_TIPO = "espacios";
 export const isTipo = (t: string | null | undefined): t is string => !!t && PUBLIC_CATEGORIES.includes(t);
 

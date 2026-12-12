@@ -12,6 +12,11 @@ if (!client && process.env.VERCEL_ENV === "production") console.warn("[arte/r2] 
 
 /** A JSON file from the bucket: null when it does not exist, undefined when R2 is not configured here (previews, local). */
 export async function readR2<T>(key: string): Promise<T | null | undefined> {
+  // development only: a folder with the files publicar_r2.py would upload (indice.json, ficha/<id>.json)
+  if (process.env.NODE_ENV === "development" && process.env.R2_LOCAL_DIR) {
+    const { readFile } = await import("node:fs/promises");
+    return readFile(`${process.env.R2_LOCAL_DIR}/${key}`, "utf8").then((s) => JSON.parse(s) as T, (e) => { if (e.code === "ENOENT") return null; throw e; });
+  }
   if (!client) return undefined;
   const res = await client.fetch(`https://${ACCOUNT}.r2.cloudflarestorage.com/escena/${key}`);
   if (res.status === 404) return null;

@@ -1,8 +1,8 @@
 // Public: the art scene map as a directory. No account needed; only what the map shows publicly.
-// Search (?q=) renders here per request. Without a search, proxy.ts rewrites to the cached /arte/escena/tipo/[tipo].
+// A search (?q=) or a filter (?disciplina=, ?ciudad=) renders here per request. Without one, proxy.ts rewrites to the cached /arte/escena/tipo/[tipo].
 import type { Metadata } from "next";
 import { asLang, tr } from "@/lib/arte/i18n";
-import { Directory, isTipo, loadRows } from "./Directory";
+import { Directory, isTipo, loadDirectory } from "./Directory";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const t = tr(asLang((await params).lang));
@@ -17,5 +17,6 @@ export default async function Escena({ params, searchParams }: { params: Promise
   const lang = asLang((await params).lang);
   const q = (sp.q || "").trim().slice(0, 80);
   const tipo = isTipo(sp.tipo) ? sp.tipo : "";
-  return <Directory tipo={tipo} q={q} rows={await loadRows(tipo || null, q)} lang={lang} />;
+  const filters = { disciplina: (sp.disciplina || "").slice(0, 40), ciudad: (sp.ciudad || "").slice(0, 80) };
+  return <Directory tipo={tipo} q={q} filters={filters} {...await loadDirectory(tipo || null, q, lang, filters)} lang={lang} />;
 }
