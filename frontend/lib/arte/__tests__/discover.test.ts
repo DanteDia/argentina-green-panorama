@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { edgesTouching } from "../discover-data";
+import { en } from "../en";
 import { affineArtists, affinePeople, affineVenues, sceneBlurb, yourVenues, type DiscoverCtx } from "../discover";
 import { perfil } from "./fixtures";
 
@@ -56,6 +58,42 @@ describe("affineVenues wording", () => {
     const c = ctx({ follows: ["a1", "a2"], edges: [...ctx().edges, { source: "a2", target: "g2" }] });
     expect(affineVenues(c).find((v) => v.nodeId === "g2")!.reasons[0]).toBe("expusieron 2 artistas que seguís");
     expect(affineVenues(ctx({ follows: ["a1"] })).find((v) => v.nodeId === "g2")!.reasons[0]).toBe("expuso 1 artista que seguís");
+  });
+});
+
+describe("independent spaces and cultural centres", () => {
+  const c = ctx({ follows: ["a1"], nodes: [...ctx().nodes, { id: "e1", name: "Taller Abierto", kind: "espacio", text: "" }, { id: "c1", name: "Recoleta", kind: "centro_cultural", text: "" }],
+    edges: [...ctx().edges, { source: "a1", target: "e1" }, { source: "a1", target: "c1" }] });
+
+  it("are recommended like galleries", () => {
+    expect(affineVenues(c).map((v) => v.nodeId).sort()).toEqual(["c1", "e1", "g2"]);
+  });
+
+  it("are named by their kind, in both languages", () => {
+    const mine = { ...c, edges: [{ source: "me", target: "e1" }, { source: "a2", target: "e1" }, { source: "me", target: "c1" }, { source: "a2", target: "c1" }] };
+    const reasons = affineArtists(mine).find((a) => a.nodeId === "a2")!.reasons;
+    expect(reasons).toEqual(["comparten espacio Taller Abierto", "comparten centro cultural Recoleta"]);
+    expect(reasons.map(en)).toEqual(["you share the space Taller Abierto", "you share the cultural centre Recoleta"]);
+    expect(yourVenues(mine).flatMap((v) => v.reasons)).toEqual(["ya trabajaste con este centro cultural", "ya trabajaste con este espacio"]);
+    expect(["ya trabajaste con esta galería", "expuso 1 artista que seguís", "expusieron 3 artistas que seguís"].map(en)).toEqual(["you already worked with this gallery", "1 artist you follow showed there", "3 artists you follow showed there"]);
+  });
+});
+
+describe("edgesTouching", () => {
+  it("reads every page in a fixed order: a cut result changed the recommendations between two visits", async () => {
+    const rows = Array.from({ length: 2300 }, (_, i) => ({ source_id: "a", target_id: `t${i}` }));
+    const orders: string[] = [];
+    const q = { select: () => q, or: () => q, order: (c: string) => { orders.push(c); return q; }, range: async (a: number, b: number) => ({ data: rows.slice(a, Math.min(b + 1, a + 1000)), error: null }) };
+    const edges = await edgesTouching({ from: () => q } as never, ["a"]);
+    expect(edges).toHaveLength(2300);
+    expect(new Set(orders)).toEqual(new Set(["id"]));
+  });
+
+  it("keeps each address short: for an artist who follows 200 accounts the server answered 'URI too long', read as no ties at all", async () => {
+    const asked: string[] = [];
+    const q = { select: () => q, or: (f: string) => { asked.push(f); return q; }, order: () => q, range: async () => ({ data: [], error: null }) };
+    await edgesTouching({ from: () => q } as never, Array.from({ length: 200 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`));
+    expect(Math.max(...asked.map((f) => encodeURIComponent(f).length))).toBeLessThan(6000);
   });
 });
 

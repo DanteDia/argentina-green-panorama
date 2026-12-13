@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ArteProfile, CvItem } from "./types";
 import type { DiscoverCtx, GEdge, GNode } from "./discover";
+import { all } from "./similar-data";
 import { createAdminSupabase } from "./supabase-server";
 
 type NodeRow = { id: string; nombre: string; categoria: string; descripcion: string | null; en?: string | null; link: string | null; contact_info: { email?: string; instagram?: string; ig_bio?: string } | null };
@@ -10,13 +11,13 @@ const COLS = "id, nombre, categoria, descripcion, en:extra->en->descripcion, lin
 const unescape = (s: string | null) => s?.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&") ?? null;
 const chunks = <T,>(xs: T[], n = 200) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
-async function edgesTouching(supabase: SupabaseClient, ids: string[]): Promise<GEdge[]> {
+/** Every tie of these nodes, whole and in a fixed order: a cut one changed who was recommended from one visit to the next. */
+export async function edgesTouching(supabase: SupabaseClient, ids: string[]): Promise<GEdge[]> {
   const out: GEdge[] = [];
-  for (const c of chunks(ids)) {
+  for (const c of chunks(ids, 60)) {   // each id goes twice in the address, and too long a one is refused
     const list = c.join(",");
-    // ponytail: one page of 1000 per chunk; enough for a neighborhood, paginate if hubs get bigger
-    const { data } = await supabase.from("edges").select("source_id, target_id").or(`source_id.in.(${list}),target_id.in.(${list})`).limit(1000);
-    out.push(...(data || []).map((e) => ({ source: e.source_id, target: e.target_id })));
+    const rows = await all<{ source_id: string; target_id: string }>((a, b) => supabase.from("edges").select("source_id, target_id").or(`source_id.in.(${list}),target_id.in.(${list})`).order("id").range(a, b), 20);
+    out.push(...rows.map((e) => ({ source: e.source_id, target: e.target_id })));
   }
   return out;
 }
@@ -35,7 +36,9 @@ export async function loadDiscover(supabase: SupabaseClient, userId: string, pro
 
   const hop1 = await edgesTouching(supabase, seeds);
   const near = [...new Set(hop1.flatMap((e) => [e.source, e.target]))];
-  const hop2 = near.length ? await edgesTouching(supabase, near.slice(0, 600)) : [];
+  // one step further only from what the artist is tied to: every reason is about their places or about who they follow, and those are in hop1
+  const known = new Set(seeds), mine = hop1.flatMap((e) => (e.source === profile.node_id ? [e.target] : e.target === profile.node_id ? [e.source] : []));
+  const hop2 = await edgesTouching(supabase, [...new Set(mine)].filter((id) => !known.has(id)));
 
   const themes = profile.themes.filter((t) => t.length >= 4).slice(0, 6);
   const { data: themed } = themes.length

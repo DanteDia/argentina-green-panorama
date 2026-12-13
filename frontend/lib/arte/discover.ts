@@ -5,8 +5,9 @@ export interface GEdge { source: string; target: string }
 export interface DiscoverCtx { profile: ArteProfile; myNodeId: string | null; follows: string[]; nodes: GNode[]; edges: GEdge[] }
 export interface Affine { nodeId: string; name: string; kind: string; reasons: string[]; score: number }
 
-export const VENUES = new Set(["galeria", "museo", "institucion", "fundacion", "programa"]);
-const KIND_LABEL: Record<string, string> = { galeria: "galería", museo: "museo", institucion: "institución", fundacion: "fundación", programa: "programa" };
+export const VENUES = new Set(["galeria", "museo", "institucion", "fundacion", "programa", "espacio", "centro_cultural"]);
+const KIND_LABEL: Record<string, string> = { galeria: "galería", museo: "museo", institucion: "institución", fundacion: "fundación", programa: "programa", espacio: "espacio", centro_cultural: "centro cultural" };
+const FEMININE = new Set(["galeria", "institucion", "fundacion"]);
 const norm = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function index(ctx: DiscoverCtx) {
@@ -79,7 +80,7 @@ export function affinePeople(ctx: DiscoverCtx): Affine[] {
 export function yourVenues(ctx: DiscoverCtx): Affine[] {
   const { byId, mine } = index(ctx);
   return done([...mine].map((id) => byId.get(id)).filter((n): n is GNode => !!n && VENUES.has(n.kind))
-    .map((n) => ({ nodeId: n.id, name: n.name, kind: n.kind, reasons: [`ya trabajaste con ${n.kind === "museo" || n.kind === "programa" ? "este" : "esta"} ${KIND_LABEL[n.kind]}`], score: 60 })));
+    .map((n) => ({ nodeId: n.id, name: n.name, kind: n.kind, reasons: [`ya trabajaste con ${FEMININE.has(n.kind) ? "esta" : "este"} ${KIND_LABEL[n.kind]}`], score: 60 })));
 }
 
 // Signatures of text scraped from a page's chrome instead of written about the person. Measured on the scene graph's

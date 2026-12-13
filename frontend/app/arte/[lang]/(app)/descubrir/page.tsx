@@ -8,7 +8,7 @@ import { affineArtists, affineVenues, sceneBlurb, type Affine } from "@/lib/arte
 import { asLang, tr, type Lang } from "@/lib/arte/i18n";
 import { say } from "@/lib/arte/en";
 
-const KIND: Record<string, [string, string]> = { galeria: ["Galería", "Gallery"], museo: ["Museo", "Museum"], institucion: ["Institución", "Institution"], fundacion: ["Fundación", "Foundation"], programa: ["Programa", "Program"], artista: ["Artista", "Artist"] };
+const KIND: Record<string, [string, string]> = { galeria: ["Galería", "Gallery"], museo: ["Museo", "Museum"], institucion: ["Institución", "Institution"], fundacion: ["Fundación", "Foundation"], espacio: ["Espacio", "Space"], centro_cultural: ["Centro cultural", "Cultural centre"], programa: ["Programa", "Program"], artista: ["Artista", "Artist"] };
 
 function Lista({ items, rows, lang }: { lang: Lang; items: Affine[]; rows: Map<string, { link: string | null; descripcion: string | null; en?: string | null; contact_info?: { ig_bio?: string } | null }> }) {
   const t = tr(lang), L = say(lang);
