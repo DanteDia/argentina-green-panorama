@@ -1,9 +1,10 @@
 // A call's rules in words, and how the pages say that a rule is unknown: never a guess, never "it has no conditions".
 import { DISCIPLINES } from "./disciplines";
+import { minAge, restricted } from "./eligibility";
 import { tr, type Lang } from "./i18n";
 import type { CareerStage, Program } from "./types";
 
-type Rules = Pick<Program, "eligibility" | "evidence">;
+type Rules = Pick<Program, "eligibility" | "evidence" | "for_argentines">;
 export type Condition = { key: "nationality" | "residence" | "age" | "disciplines" | "career_stage"; text: string; quote?: string };
 
 /** The pipeline read the call's own page (escena-arte, bases.py): what is missing was looked for there. */
@@ -37,15 +38,16 @@ export function whoCanApply(p: Rules, lang: Lang): Condition[] {
     const shown = cs.includes("AR") ? 1 : 3, rest = list.length - shown;
     return `${list.slice(0, shown).join(", ")} ${t(`y ${rest} países más`, `and ${rest} more countries`)}`;
   };
+  const quotes = (...keys: string[]) => [...new Set(keys.map((k) => p.evidence?.[k]).filter(Boolean))].join(" · ") || undefined;
   const from = e.nationality?.length && !e.nationality.includes("ANY") ? e.nationality : null;
   if (from && e.residence?.length) {   // either one is enough (checkEligibility)
-    const quotes = [...new Set([p.evidence?.nationality, p.evidence?.residence].filter(Boolean))].join(" · ");
-    add("nationality", `${t("Nacionalidad", "Nationality")}: ${countries(from)}, ${t("o residencia en", "or living in")}: ${countries(e.residence)}`, quotes || undefined);
+    add("nationality", `${t("Nacionalidad", "Nationality")}: ${countries(from)}, ${t("o residencia en", "or living in")}: ${countries(e.residence)}`, quotes("nationality", "residence"));
   } else if (e.nationality?.length) add("nationality", e.nationality.includes("ANY") ? t("Cualquier nacionalidad", "Any nationality") : `${t("Nacionalidad", "Nationality")}: ${countries(e.nationality)}`);
+  if (restricted(p) && !from) add("nationality", t("Restringida a artistas de otra nacionalidad", "Restricted to artists of another nationality"));
   if (e.residence?.length && !from) add("residence", `${t("Residencia en", "Living in")}: ${countries(e.residence)}`);
-  const least = e.age_min && e.age_min < 60 ? e.age_min : 0;   // "Over 80 artists" was read as an age
+  const least = minAge(p);
   if (least || e.age_max) add("age", least && e.age_max ? t(`De ${least} a ${e.age_max} años`, `${least} to ${e.age_max} years old`)
-    : least ? t(`Desde ${least} años`, `From ${least} years old`) : t(`Hasta ${e.age_max} años`, `Up to ${e.age_max} years old`), p.evidence?.age_max ?? p.evidence?.age_min);
+    : least ? t(`Desde ${least} años`, `From ${least} years old`) : t(`Hasta ${e.age_max} años`, `Up to ${e.age_max} years old`), quotes(...(least ? ["age_min"] : []), ...(e.age_max ? ["age_max"] : [])));
   const kinds = (e.disciplines ?? []).flatMap((d) => (Object.hasOwn(DISCIPLINES, d) ? [DISCIPLINES[d][lang === "en" ? 1 : 0]] : []));
   if (kinds.length) add("disciplines", `${t("Disciplinas", "Disciplines")}: ${kinds.join(", ")}${e.disciplines!.includes("otra") ? t(" y otras", " and others") : ""}`);
   else if (e.disciplines?.includes("otra")) add("disciplines", t("Otras disciplinas", "Other disciplines"));

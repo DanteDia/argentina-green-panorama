@@ -31,7 +31,7 @@ export default async function Plan({ params }: { params: Promise<{ lang: string 
                 <li key={i.programId}>
                   <Link href={`/arte/oportunidades/${encodeURIComponent(i.programId)}`} className="card flex items-center justify-between gap-4 p-4 hover:shadow-sm">
                     <span className="min-w-0"><span className="display block truncate text-lg">{i.name}</span>
-                      <span className="text-xs muted">{i.prepStart ? `${t("Empezar el", "Start on")} ${formatDay(i.prepStart, lang)} · ${t("cierra el", "closes")}` : t("Todavía no sabemos qué piden · cierra el", "We do not know yet what they ask for · closes")} {formatDay(i.deadline, lang)}</span></span>
+                      <span className="text-xs muted">{i.prepStart ? `${t("Empezar el", "Start on")} ${formatDay(i.prepStart, lang)} · ${t("cierra el", "closes")}` : t("No sabemos qué piden · cierra el", "We do not know what they ask for · closes")} {formatDay(i.deadline, lang)}</span></span>
                     <span className="flex shrink-0 items-center gap-2">{i.projected && <span className="pill">{t("proyectada", "projected")}</span>}<span className="display text-2xl">{i.score}</span></span>
                   </Link>
                 </li>

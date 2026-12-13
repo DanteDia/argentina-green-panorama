@@ -13,8 +13,8 @@ import { webLink } from "../guards";
 import { loadHistory as loadHistoryDefault } from "../history-data";
 import { fetchImage } from "./fetch-image";
 import { issueUploadCode, UPLOAD_MINUTES } from "./upload";
-import { pageRead, unknownText } from "../rules";
-import { fitsDiscipline, rankPrograms } from "../match";
+import { pageRead, unknownText, whoCanApply } from "../rules";
+import { effortDays, fitsDiscipline, rankPrograms } from "../match";
 import type { CvKind, Program } from "../types";
 import { UNTITLED, YEAR } from "../works";
 
@@ -247,12 +247,14 @@ export async function getCall(db: SupabaseClient, userId: string, input: z.infer
   const { data: profile } = await db.from("arte_profiles").select("*").eq("user_id", userId).maybeSingle();
   const history = await loadHistory(p.id, profile ?? null).catch(() => null);
   const jury = history?.editions.find((e) => e.year === history.latestJuryYear)?.jury ?? [];
+  const who = whoCanApply(p, "en").map((c) => c.text);
+  const unknown = [...(who.length ? [] : ["eligibility"]), ...(effortDays(p) === null ? ["requirements"] : [])];
   return {
     id: p.id, name: p.name, type: p.type, organizer: p.organizer, country: p.country, discipline: p.discipline,
     description: p.description, benefit: p.benefit, eligibility: p.eligibility, requirements: p.requirements,
     // what we do not know, in words: an empty object would read as "no conditions". Unread guidelines may ask for more than is listed
-    guidelines_read: pageRead(p),
-    unknown: Object.fromEntries((["eligibility", "requirements"] as const).filter((k) => !Object.keys(p[k] ?? {}).length).map((k) => [k, unknownText(p, "en")])),
+    who_can_apply: who, guidelines_read: pageRead(p),
+    unknown: Object.fromEntries(unknown.map((k) => [k, unknownText(p, "en")])),
     opens_at: p.opens_at, closes_at: p.closes_at, state: programState(p, new Date()).text, window_text: p.window_text, cost: p.cost,
     official_url: p.url, url: `${SITE}/arte/oportunidades/${encodeURIComponent(p.id)}`,
     jury: jury.length ? { year: history!.latestJuryYear, people: jury.map((j) => ({ name: j.name, context: j.context })) } : null,

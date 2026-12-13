@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { checkEligibility } from "../eligibility";
 import { effortText, unknownText, whoCanApply } from "../rules";
 import type { Eligibility } from "../types";
-import { programa } from "./fixtures";
+import { perfil, programa } from "./fixtures";
 
 const read = { bases_leidas: "2026-12-12" };
 
@@ -56,6 +57,22 @@ describe("who can apply", () => {
   it("says when a call is for other disciplines, and skips an age nobody would ask for", () => {
     expect(lines({ disciplines: ["otra"] }, { disciplines: "obras de teatro" })).toEqual([{ key: "disciplines", text: "Otras disciplinas", quote: "obras de teatro" }]);
     expect(lines({ age_min: 80 }, { age_min: "Over 80 artists" })).toEqual([]);
+    expect(lines({ age_min: 60 }, { age_min: "personas mayores de 60 años" })[0].text).toBe("Desde 60 años");
+  });
+
+  it("quotes both sentences when each end of the age range has its own", () => {
+    expect(lines({ age_min: 18, age_max: 35 }, { age_min: "mayores de 18", age_max: "hasta 35 años" })[0].quote).toBe("mayores de 18 · hasta 35 años");
+  });
+
+  it("never disagrees with the eligibility check shown on the same page", () => {
+    const now = new Date("2026-12-12T12:00:00Z"), me = perfil({ nationality: "AR", residence: "AR", birth_year: 1990 });
+    const ok = (over: Parameters<typeof programa>[0]) => checkEligibility(me, programa(over), now).ok;
+    expect(ok({ eligibility: { nationality: ["LATAM"], residence: ["ES"] } })).toBe(true);   // "Latin America, or living in Spain"
+    expect(ok({ eligibility: { age_min: 80 }, evidence: { age_min: "Over 80 artists" } })).toBe(true);
+    expect(ok({ eligibility: { age_min: 60 }, evidence: { age_min: "mayores de 60 años" } })).toBe(false);
+    const closed = { eligibility: {}, for_argentines: "restringido a otra nacionalidad" };
+    expect(ok(closed)).toBe(false);
+    expect(whoCanApply(programa(closed), "es").map((l) => l.text)).toEqual(["Restringida a artistas de otra nacionalidad"]);
   });
 
   it("is empty when the call says nothing about it", () => {
