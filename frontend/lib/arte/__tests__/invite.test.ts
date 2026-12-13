@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { contactOf, gmailComposeUrl, inviteCandidates, inviteKey, inviteText, instagramDmUrl, type Show } from "../invite";
-import type { Affine } from "../discover";
+import { contactOf, gmailComposeUrl, inviteCandidates, inviteGroups, inviteKey, inviteText, instagramDmUrl, type Show } from "../invite";
+import type { Affine, DiscoverCtx } from "../discover";
+import { perfil } from "./fixtures";
 
 const show: Show = {
   id: "s1", title: "Frecuencias Híbridas", venue: "Acéfala Galería", address: "Niceto Vega 4754",
@@ -78,12 +79,24 @@ describe("inviteCandidates", () => {
     ["a2", { contact_info: {} }],
   ]);
 
-  it("merges venues and artists by score, attaches contact, drops the unreachable and already invited", () => {
-    const out = inviteCandidates([[a("a1", "artista", 20), a("a2", "artista", 90)], [a("g1", "galeria", 30)]], rows, new Set([inviteKey({ nodeId: "zz" })]));
+  const everyone = { get: (id: string) => ({ contact_info: { instagram: id } }) } as unknown as typeof rows;
+
+  it("attaches contact and drops the unreachable and already invited", () => {
+    const out = inviteCandidates([[a("g1", "galeria", 30)], [a("a2", "artista", 90), a("a1", "artista", 20)]], rows, new Set([inviteKey({ nodeId: "zz" })]));
     expect(out.map((c) => c.nodeId)).toEqual(["g1", "a1"]);
     expect(out[0].contact.channel).toBe("email");
-    const sent = inviteCandidates([[a("a1", "artista", 20)], [a("g1", "galeria", 30)]], rows, new Set([inviteKey({ nodeId: "g1" })]));
+    const sent = inviteCandidates([[a("g1", "galeria", 30)], [a("a1", "artista", 20)]], rows, new Set([inviteKey({ nodeId: "g1" })]));
     expect(sent.map((c) => c.nodeId)).toEqual(["a1"]);
+  });
+
+  it("takes turns between the groups, each in its own order: a museum two hundred followed artists showed at does not push the curators out", () => {
+    const out = inviteCandidates([[a("g1", "galeria", 1900), a("g2", "museo", 1200), a("g3", "museo", 900)], [a("c1", "curador", 40)], [a("a1", "artista", 60), a("a2", "artista", 80)]], everyone, new Set());
+    expect(out.map((c) => c.nodeId)).toEqual(["g1", "c1", "a1", "g2", "a2", "g3"]);
+  });
+
+  it("gives the turn to the next one who can be reached, so a group keeps its share", () => {
+    const some = new Map([["g1", {}], ["g2", { contact_info: { instagram: "g2" } }], ["c1", { contact_info: { instagram: "c1" } }]]);
+    expect(inviteCandidates([[a("g1", "galeria", 9), a("g2", "galeria", 8)], [a("c1", "curador", 1)]], some, new Set()).map((c) => c.nodeId)).toEqual(["g2", "c1"]);
   });
 
   it("hides a graph guest already invited by hand under their email or handle", () => {
@@ -97,5 +110,34 @@ describe("inviteCandidates", () => {
 
   it("keys manual guests by email so the same person isn't invited twice", () => {
     expect(inviteKey({ email: "A@B.com" })).toBe(inviteKey({ email: "a@b.com" }));
+  });
+});
+
+describe("inviteGroups", () => {
+  const node = (id: string, kind: string) => ({ id, name: id, kind, text: "" });
+  const shows = { muestras: [["parecida", "cerca", 2026], ["parecida", "mia", 2026]] as [string, string, number][], iguales: {}, argentina: { cerca: 1 }, inicio: {} };
+  const ctx: DiscoverCtx = {
+    profile: perfil({ themes: [], node_id: "yo" }), myNodeId: "yo", follows: ["amiga", "curadora"],
+    nodes: [node("yo", "artista"), node("mia", "galeria"), node("cerca", "espacio"), node("enorme", "museo"), node("amiga", "artista"), node("parecida", "artista"), node("curadora", "curador")],
+    edges: [{ source: "yo", target: "mia" }, { source: "amiga", target: "enorme" }],
+    scene: { shows, similar: new Map([["parecida", { id: "parecida", name: "Ana", score: 0.9, disciplines: ["dibujo"] }]]), cerca: {}, since: null, here: true, year: 2026 },
+  };
+
+  it("puts first the spaces they worked with, then Discover's order; and, unlike Discover, the artists they follow before strangers", () => {
+    const [venues, people, artists] = inviteGroups(ctx).map((g) => g.map((x) => x.nodeId));
+    expect(venues).toEqual(["mia", "cerca", "enorme"]);
+    expect(people).toEqual(["curadora"]);
+    expect(artists).toEqual(["amiga", "parecida"]);
+  });
+
+  it("puts a stranger after who shares a place with them, however alike the practice: an invitation is not a discovery", () => {
+    const nodes = [...ctx.nodes, node("vecina", "artista")], edges = [...ctx.edges, { source: "vecina", target: "mia" }];
+    expect(inviteGroups({ ...ctx, nodes, edges })[2].map((x) => x.nodeId)).toEqual(["amiga", "vecina", "parecida"]);
+  });
+
+  it("still suggests people to an artist who is not on the map and follows nobody, and nobody twice", () => {
+    const alone = inviteGroups({ ...ctx, follows: [], myNodeId: "me:1", edges: [] }).flat().map((x) => x.nodeId);
+    expect(alone).toContain("parecida");
+    expect(new Set(alone).size).toBe(alone.length);
   });
 });

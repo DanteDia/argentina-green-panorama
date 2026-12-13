@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildDigest, renderDigestEmail, unsubscribeToken, validUnsubscribe } from "../digest";
-import type { Ranked } from "../match";
-import { programa } from "./fixtures";
+import { bestReason, rankPrograms, type MatchContext, type Ranked } from "../match";
+import { perfil, programa } from "./fixtures";
 
 const r = (id: string, o: Parameters<typeof programa>[0] = {}, score = 50, label = "abierta"): Ranked => ({
   program: programa({ id, name: id, ...o }),
@@ -35,6 +35,12 @@ describe("buildDigest", () => {
       r("abre-despues", { first_seen_at: "2026-10-01T00:00:00Z", opens_at: "2026-12-15", closes_at: "2026-12-20" }, 80, "próxima"),
     ], SINCE, TODAY)!;
     expect(d.cierran.map((x) => x.program.id)).toEqual(["cierra-ya", "cierra-pronto"]);
+  });
+
+  it("picks the closing calls that fit best, not the first five to close, which are the same for everybody", () => {
+    const closing = (id: string, day: number, score: number) => r(id, { first_seen_at: "2026-10-01T00:00:00Z", closes_at: `2026-12-${String(day).padStart(2, "0")}` }, score);
+    const fit = [closing("mia-tarde", 18, 90), closing("mia-pronto", 12, 85)], others = [1, 2, 3, 4, 5].map((n) => closing(`otra-${n}`, n, 40 - n));
+    expect(buildDigest([...fit, ...others], SINCE, TODAY)!.cierran.map((x) => x.program.id)).toEqual(["otra-1", "otra-2", "otra-3", "mia-pronto", "mia-tarde"]);
   });
 
   it("sends nothing when there is nothing new and nothing closing", () => {
@@ -84,6 +90,64 @@ describe("renderDigestEmail", () => {
     // a call with no closing date says its state, translated
     const undated = { nuevas: [{ ...d.nuevas[0], program: { ...d.nuevas[0].program, closes_at: null }, state: { label: "abierta" as const, text: "Cierra mañana" } }], cierran: [] };
     expect(renderDigestEmail(undated, { name: "", baseUrl: "https://iv.test", unsubscribeUrl: "u", lang: "en" }).text).toContain("Closes tomorrow");
+  });
+});
+
+describe("the reason each call carries", () => {
+  const why = (reasons: string[], id = "c"): Ranked => ({ ...r(id, { first_seen_at: "2026-11-24T10:00:00Z", closes_at: "2026-12-10" }), reasons });
+  const mail = (list: Ranked[], lang: "es" | "en" = "es") => renderDigestEmail(buildDigest(list, SINCE, TODAY)!, { name: "Ana", baseUrl: "https://iv.test", unsubscribeUrl: "u", lang });
+  const REASONS = ["Buen tipo de oportunidad para tu momento de carrera", "Programa de referencia internacional", "Conecta con tu obra: archivo", "Cierra hoy"];
+
+  it("is one line, the one that says most about this artist, in text and html", () => {
+    const m = mail([why(REASONS)]);
+    expect(m.text).toContain("- c · Org · cierra el 10 dic\n  Conecta con tu obra: archivo\n  https://iv.test");
+    expect(m.html).toContain("Conecta con tu obra: archivo");
+    expect(m.text + m.html).not.toMatch(/Buen tipo|referencia internacional|Cierra hoy/);
+  });
+
+  it("is in the mail's language and escaped", () => {
+    const m = mail([why(["Pasó por acá alguien de práctica parecida a la tuya: <i>Ana</i>"])], "en");
+    expect(m.text).toContain("Someone with a practice like yours has been here: <i>Ana</i>");
+    expect(m.html).toContain("has been here: &lt;i&gt;Ana&lt;/i&gt;");
+  });
+
+  it("is left out, with no empty line, when nothing but the date speaks for the call", () => {
+    const m = mail([why(["Cierra hoy", "Llegás justo: necesitás ~9 días"])]);
+    expect(m.text).toContain("cierra el 10 dic\n  https://iv.test");
+  });
+
+  it("is never a reason against: calls of another discipline are not mailed, new or closing", () => {
+    const d = buildDigest([why(["Es de literatura, no de artes visuales"], "a"), { ...why(["Pide cerámica, que no vemos en tu obra"], "b"), program: programa({ id: "b", closes_at: "2026-12-05" }) }, why([], "c")], SINCE, TODAY)!;
+    expect([...d.nuevas, ...d.cierran].map((x) => x.program.id)).toEqual(["c"]);
+  });
+});
+
+describe("bestReason", () => {
+  const ctx = (o: Partial<MatchContext> = {}): MatchContext => ({ profile: perfil({ mediums: ["fotografía"], themes: [] }), works: [], cv: [], statement: "", appliedProgramIds: new Set(), now: new Date("2026-11-30T15:00:00Z"), ...o });
+  const best = (c: MatchContext, o: Parameters<typeof programa>[0]) => bestReason(rankPrograms(c, [programa(o)])[0].reasons);
+
+  it("picks, from what the ranking really says, people first, then their spaces, their work, and only then the call itself", () => {
+    const similar = new Map([["n1", { id: "n1", name: "Ana Paz", score: 0.6, disciplines: ["fotografia"] }]]);
+    const all = { alumni_node_ids: ["n1"], organizer: "Acéfala Galería", discipline: "Fotografía", cost: "funded" as const, type: "Residencia" };
+    const full = { similar, disciplines: ["fotografia"], disciplinesSure: true, sceneNames: new Set(["Acéfala"]) };
+    expect(best(ctx(full), all)).toMatch(/Ana Paz$/);
+    expect(best(ctx({ ...full, similar: undefined }), all)).toMatch(/^La organiza Acéfala/);
+    expect(best(ctx({ ...full, similar: undefined, sceneNames: undefined }), all)).toBe("Es para tu disciplina: fotografía");
+    expect(best(ctx(), { cost: "funded", type: "Residencia" })).toMatch(/^Con apoyo económico/);
+    expect(best(ctx(), { type: "Residencia" })).toMatch(/^Buen tipo de oportunidad/);
+  });
+
+  it("says art and technology only when both are: an installation is not technology, nor is a 'candidato' data", () => {
+    const said = (mediums: string[], o: Parameters<typeof programa>[0]) => rankPrograms(ctx({ profile: perfil({ mediums, themes: [] }) }), [programa(o)])[0];
+    const tech = { digital_focus: true };
+    expect(said(["arte textil", "instalación"], tech).reasons.join()).not.toContain("tecnología");
+    expect(said(["arte digital"], { description: "Los candidatos presentan una instalación." }).reasons.join()).not.toContain("tecnología");
+    expect(said(["arte digital"], tech).reasons).toContain("Tiene foco en arte y tecnología, como tu obra");
+    expect(said(["instalación"], tech).score).toBe(said(["arte digital"], tech).score);   // only the sentence: the weights were tested as they are
+  });
+
+  it("is null when the only thing to say is when it closes or that it is not for them", () => {
+    expect(bestReason(["Cierra hoy", "Abre pronto: podés prepararla con tiempo", "Es de danza, no de artes visuales"])).toBeNull();
   });
 });
 
