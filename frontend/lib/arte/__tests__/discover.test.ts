@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgesTouching } from "../discover-data";
+import { closestFirst, edgesAmong, edgesTouching } from "../discover-data";
 import { en } from "../en";
 import { affineArtists, affinePeople, affineVenues, sceneBlurb, yourVenues, type DiscoverCtx } from "../discover";
 import { perfil } from "./fixtures";
@@ -97,6 +97,22 @@ describe("edgesTouching", () => {
   });
 });
 
+describe("closestFirst", () => {
+  it("keeps the artist's own ties, then whoever is tied to most of the accounts they follow, when not everybody fits", () => {
+    const hop1 = [{ source: "f1", target: "once" }, { source: "f1", target: "twice" }, { source: "f2", target: "twice" }, { source: "f2", target: "also" }];
+    expect(closestFirst(["f1", "f2"], hop1, [{ source: "peer", target: "mine" }])).toEqual(["f1", "f2", "peer", "mine", "twice", "also", "once"]);
+  });
+});
+
+describe("edgesAmong", () => {
+  it("reads the ties between two recommended nodes, which no list of the artist's own ties has", async () => {
+    const asked: [string, string[]][] = [];
+    const q = { select: () => q, in: (c: string, ids: string[]) => { asked.push([c, ids]); return q; }, order: () => q, range: async () => ({ data: [{ source_id: "t", target_id: "g" }], error: null }) };
+    expect(await edgesAmong({ from: () => q } as never, ["t", "g"])).toEqual([{ source: "t", target: "g" }]);
+    expect(asked).toEqual([["source_id", ["t", "g"]], ["target_id", ["t", "g"]]]);
+  });
+});
+
 describe("affinePeople", () => {
   const people = (follows: string[]) => ctx({
     follows,
@@ -111,6 +127,7 @@ describe("affinePeople", () => {
   it("suggests collectors you follow and people tied to your spaces or to artists you follow", () => {
     const r = affinePeople(people(["c1", "p2", "a1"]));
     expect(r.map((x) => x.nodeId).sort()).toEqual(["c1", "p1", "p3"]);
+    expect(en(r.find((x) => x.nodeId === "c1")!.reasons[0])).toBe("you follow them on Instagram");
     expect(r.find((x) => x.nodeId === "p1")!.reasons).toContain("vínculo con galería Acéfala");
     expect(r.find((x) => x.nodeId === "p3")!.reasons).toContain("conexión con 1 artista que seguís");
   });

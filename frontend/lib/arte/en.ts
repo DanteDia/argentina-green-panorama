@@ -81,7 +81,7 @@ const RULES: [RegExp, string, boolean?][] = [
   [/^Llegaste al límite de borradores con IA por hoy\. Mañana podés seguir\.$/, "You reached today's limit of AI drafts. You can continue tomorrow."],
   [/^No pudimos generarlo ahora\. Probá de nuevo en un momento\.$/, "We couldn't generate it now. Try again in a moment."],
   // discover.ts: why a space or artist is close to you
-  [/^lo seguís en Instagram$/, "you follow them on Instagram"], [/^la seguís en Instagram$/, "you follow it on Instagram"],
+  [/^seguís a esta persona en Instagram$/, "you follow them on Instagram"], [/^lo seguís en Instagram$/, "you follow them on Instagram"], [/^la seguís en Instagram$/, "you follow it on Instagram"],
   [/^comparten (galería|museo|institución|fundación|programa|espacio|centro cultural) (.+)$/, "you share the §k$1 $2"],
   [/^vínculo con (galería|museo|institución|fundación|programa|espacio|centro cultural) (.+)$/, "linked to the §k$1 $2"],
   [/^temas en común: (.+)$/, "themes in common: $1"],
