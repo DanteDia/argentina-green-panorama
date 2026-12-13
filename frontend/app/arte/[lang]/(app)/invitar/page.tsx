@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { loadStudio } from "@/lib/arte/data";
 import { loadDiscover } from "@/lib/arte/discover-data";
-import { affineArtists, affinePeople, affineVenues, yourVenues } from "@/lib/arte/discover";
-import { inviteCandidates, type Show } from "@/lib/arte/invite";
+import { inviteCandidates, inviteGroups, type Show } from "@/lib/arte/invite";
 import { InviteList, type Sent } from "@/components/arte/InviteList";
 import { saveShow } from "./actions";
 import { asLang, tr, type Lang } from "@/lib/arte/i18n";
@@ -47,9 +46,9 @@ export default async function Invitar({ params, searchParams }: { params: Promis
   );
   if (!show || editar !== undefined || nueva !== undefined) return <div className="max-w-5xl">{head}<div className="mt-8"><ShowForm show={editar !== undefined ? show : null} lang={lang} /></div></div>;
 
-  const ctx = await loadDiscover(supabase, user.id, profile, studio.cv);
+  const ctx = await loadDiscover(supabase, user.id, profile, studio.cv, true);
   const { data: inv } = await supabase.from("arte_invites").select("id, key, name, email, instagram").eq("show_id", show.id).order("sent_at", { ascending: false });
-  const guests = inviteCandidates([yourVenues(ctx), affineVenues(ctx), affinePeople(ctx), affineArtists(ctx)], ctx.rows, new Set((inv || []).map((i) => i.key))).slice(0, 40)
+  const guests = inviteCandidates(inviteGroups(ctx), ctx.rows, new Set((inv || []).map((i) => i.key))).slice(0, 40)
     .map(({ nodeId, name, kind, reasons, contact }) => ({ nodeId, name, kind, reasons, contact }));
 
   const h = await headers();

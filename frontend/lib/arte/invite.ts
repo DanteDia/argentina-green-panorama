@@ -1,6 +1,6 @@
 // Show invitations: who to invite from the artist's scene, and a ready-to-send message.
 // Sending happens in the artist's own Gmail / Instagram (compose links), so nothing is sent on their behalf.
-import type { Affine } from "./discover";
+import { affineArtists, affinePeople, discoverVenues, yourVenues, type Affine, type DiscoverCtx } from "./discover";
 
 export interface Show {
   id: string;
@@ -68,16 +68,26 @@ export function gmailComposeUrl({ to, subject, body }: { to: string; subject: st
 
 export const instagramDmUrl = (handle: string) => `https://ig.me/m/${encodeURIComponent(handle)}`;
 
-/** Scene suggestions you can actually reach, best first, minus people already invited to this show. */
+/** Spaces, people and artists, each in the order Discover gives them, except that who the artist already knows goes first: the spaces
+ *  they worked with; the artists they follow, then those with a place or a person in common, then strangers of a similar practice. */
+export function inviteGroups(ctx: DiscoverCtx): Affine[][] {
+  const touching = (ids: Set<string>) => new Set(ctx.edges.flatMap((e) => [...(ids.has(e.source) ? [e.target] : []), ...(ids.has(e.target) ? [e.source] : [])]));
+  const follows = new Set(ctx.follows), mine = touching(new Set(ctx.myNodeId ? [ctx.myNodeId] : [])), near = touching(mine);
+  const known = (id: string) => (follows.has(id) ? 2 : mine.has(id) || near.has(id) ? 1 : 0);
+  return [[...yourVenues(ctx), ...discoverVenues(ctx)], affinePeople(ctx), affineArtists(ctx).sort((a, b) => known(b.nodeId) - known(a.nodeId))];
+}
+
+/** The suggestions you can actually reach, minus people already invited to this show. The groups take turns: their scores do not
+ *  compare, and added up, the museums many artists showed at left no room for curators and collectors. */
 export function inviteCandidates(
   groups: Affine[][],
   rows: Map<string, { contact_info?: { email?: string; instagram?: string } | null }>,
   invited: Set<string>,
 ): Candidate[] {
-  return groups.flat()
+  const left = groups.map((g) => g
     .map((a) => ({ ...a, contact: contactOf(rows.get(a.nodeId)?.contact_info) }))
     // also skip people first invited by hand under the same email or handle
     .filter((c) => c.contact.channel && ![inviteKey({ nodeId: c.nodeId }), c.contact.email && inviteKey({ email: c.contact.email }),
-      c.contact.instagram && inviteKey({ instagram: c.contact.instagram })].some((k) => k && invited.has(k)))
-    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+      c.contact.instagram && inviteKey({ instagram: c.contact.instagram })].some((k) => k && invited.has(k))));
+  return Array.from({ length: Math.max(0, ...left.map((g) => g.length)) }, (_, i) => left.flatMap((g) => g.slice(i, i + 1))).flat();
 }

@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { dueDate, formatDay } from "./dates";
 import { say } from "./en";
 import { tr, type Lang } from "./i18n";
-import type { Ranked } from "./match";
+import { bestReason, fitsDiscipline, type Ranked } from "./match";
 
 export interface Digest { nuevas: Ranked[]; cierran: Ranked[] }
 
@@ -16,7 +16,8 @@ const SOON_DAYS = 21;
 const addDays = (day: string, n: number) => new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
 /** null when there is nothing to say: no mail is better than an empty one. */
-export function buildDigest(ranked: Ranked[], since: string, today: string): Digest | null {
+export function buildDigest(all: Ranked[], since: string, today: string): Digest | null {
+  const ranked = all.filter(fitsDiscipline);   // a call that asks for what the artist does not do is on the site, not in their inbox
   const nuevas = ranked
     .filter((r) => r.program.first_seen_at && r.program.first_seen_at >= since && SENDABLE.includes(r.state.label))
     .slice(0, MAX);
@@ -25,8 +26,8 @@ export function buildDigest(ranked: Ranked[], since: string, today: string): Dig
   const cierran = ranked
     .filter((r) => !ids.has(r.program.id) && !(r.program.opens_at && r.program.opens_at > today))
     .filter((r) => { const d = dueDate(r.program, today); return d !== null && d <= limit; })
-    .sort((a, b) => a.program.closes_at!.localeCompare(b.program.closes_at!))
-    .slice(0, MAX);
+    .slice(0, MAX)   // the best fits, since the first to close are the same for everybody; then in the order they close
+    .sort((a, b) => a.program.closes_at!.localeCompare(b.program.closes_at!));
   return nuevas.length || cierran.length ? { nuevas, cierran } : null;
 }
 
@@ -47,6 +48,8 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
   const link = (r: Ranked) => `${site}/oportunidades/${encodeURIComponent(r.program.id)}`;
   const when = (r: Ranked) => (r.program.closes_at ? t(`cierra el ${formatDay(r.program.closes_at)}`, `closes ${formatDay(r.program.closes_at, "en")}`) : say(lang)(r.state.text));
   const line = (r: Ranked) => [r.program.name, r.program.organizer, when(r)].filter(Boolean).join(" · ");
+  const why = (r: Ranked) => { const best = bestReason(r.reasons); return best && say(lang)(best); };
+  const item = (r: Ranked) => [`- ${line(r)}`, why(r), link(r)].filter(Boolean).join("\n  ");
   const intro = t("Esto es lo que encontramos esta semana para tu perfil, sin las que ya postulaste.", "Here's what we found for your profile this week, minus the calls you've already applied to.");
   const [NUEVAS, CIERRAN] = [t("Nuevas para vos", "New for you"), t("Cierran pronto", "Closing soon")];
   const [todas, baja] = [t("Ver todas", "See all"), t("No recibir más este mail", "Unsubscribe")];
@@ -56,7 +59,8 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
     ${list.map((r) => `
     <p style="margin:0 0 14px;font:15px/1.45 system-ui,sans-serif;color:#17231c">
       <a href="${esc(link(r))}" style="color:#17231c;font-weight:600">${esc(r.program.name)}</a><br>
-      <span style="color:#4d5c52">${esc([r.program.organizer, when(r)].filter(Boolean).join(" · "))}</span>
+      <span style="color:#4d5c52">${esc([r.program.organizer, when(r)].filter(Boolean).join(" · "))}</span>${why(r) ? `<br>
+      <span style="color:#175c41">${esc(why(r)!)}</span>` : ""}
     </p>`).join("")}`;
 
   const html = `<!doctype html><html><body style="margin:0;background:#dfe9e1;padding:24px">
@@ -71,8 +75,8 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
 
   const text = [
     `${hola}. ${intro}`,
-    ...(d.nuevas.length ? ["", NUEVAS.toUpperCase(), ...d.nuevas.map((r) => `- ${line(r)}\n  ${link(r)}`)] : []),
-    ...(d.cierran.length ? ["", CIERRAN.toUpperCase(), ...d.cierran.map((r) => `- ${line(r)}\n  ${link(r)}`)] : []),
+    ...(d.nuevas.length ? ["", NUEVAS.toUpperCase(), ...d.nuevas.map(item)] : []),
+    ...(d.cierran.length ? ["", CIERRAN.toUpperCase(), ...d.cierran.map(item)] : []),
     "", `${todas}: ${site}/oportunidades`, "", `${baja}: ${o.unsubscribeUrl}`,
   ].join("\n");
   return { subject, html, text };

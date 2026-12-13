@@ -37,6 +37,12 @@ const OFF_DISCIPLINE = ", no de artes visuales";
 /** A call of another discipline (a novel prize for a painter): never promoted just because it closes soon. */
 export const fitsDiscipline = (r: Pick<Ranked, "reasons">) => !r.reasons.some((x) => x.endsWith(OFF_DISCIPLINE) || x.endsWith(NOT_YOURS));
 const NOT_YOURS = ", que no vemos en tu obra";
+// For the mail, where a call gets one line: who got in, whose call it is, the artist's own work, and only then what is true for anybody.
+// When it closes is already there, and what speaks against a call is not a reason to send it.
+const BEST_FIRST = [/de práctica parecida a la tuya: /, /, que ya es parte de tu escena$/, /^Es para tu disciplina: /, /^Conecta con tu obra: /, /^Tiene foco en arte y tecnología/,
+  /^Con apoyo económico/, /^Programa de referencia/, /^Referencia en la escena/, /^Sin costo/, /^Buen tipo de oportunidad/];
+/** The reason that says most about why this call is for this artist, or null. */
+export const bestReason = (reasons: string[]): string | null => BEST_FIRST.map((re) => reasons.find((x) => re.test(x))).find(Boolean) ?? null;
 const MANY = 6;   // a call that lists more disciplines than this takes nearly everything
 const SIMILAR_SHOWN = 3;
 
@@ -49,6 +55,12 @@ function onlyFor(prog: Program): string[] {
 const named = (keys: string[]) => new Intl.ListFormat("es", { type: "disjunction" }).format(keys.map((k) => DISCIPLINES[k][0]));
 const NO_VISUAL = /literatura|novela|poes[ií]a|m[uú]sica|danza|teatro|esc[eé]nic|dramaturg|coreograf|cine documental|guion/i;
 const DIGITAL = /digital|tecnolog|new media|nuevos medios|interactiv|c[oó]digo|software|algor|dato|data|\bia\b|inteligencia artificial|virtual|net\.?art|electr[oó]nic|bioarte|sonoro|instalaci/i;
+// What may be called art and technology in a sentence. DIGITAL and digital_focus are wider on purpose (they only score): "instalación" matches,
+// and so does a call that is merely online. So the call's own words must say it ("virtual" or "digital" alone do
+// not), unless a person set the flag: those come from the curated list.
+const TECH = /digital|tecnolog|technolog|new media|nuevos medios|interactiv|c[oó]digo|software|algor[ií]t|\bdat(?:os?|a)\b|\bia\b|inteligencia artificial|virtual|net\.?art|electr[oó]nic|bioarte|sonoro/i;
+const TECH_CALL = /tecnolog[ií]|technolog|new media|nuevos medios|medios digitales|arte digital|digital arts?\b|multimedia|interactiv|algor[ií]tm|inteligencia artificial|artificial intelligence|realidad virtual|virtual reality|net\.?art|arte electr[oó]nic|electronic art|bioart/i;
+const aboutTech = (p: Program) => TECH_CALL.test(p.name) || (!!p.digital_focus && (/^curaduría/.test(p.source ?? "") || TECH_CALL.test(p.description ?? "")));
 // Words that say nothing about a practice: every call and every bio has them, in Spanish or English
 const STOP = new Set(("para como sobre entre desde hasta donde cuando porque esta este estos estas tiene tienen artistas artista obra obras convocatoria "
   + "programa programas abierta abierto arte artes visual visuales the and for with from that this "
@@ -130,9 +142,10 @@ export function scoreProgram(ctx: MatchContext, prog: Program): Pick<Ranked, "sc
   }
 
   // fit · digital
-  const artistDigital = DIGITAL.test(p.mediums.join(" ") + " " + p.themes.join(" "));
+  const work = p.mediums.join(" ") + " " + p.themes.join(" "), artistDigital = DIGITAL.test(work);
   if (prog.digital_focus || DIGITAL.test(progText)) {
-    if (artistDigital) { score += 10; reasons.push("Tiene foco en arte y tecnología, como tu obra"); } else score += 3;
+    score += artistDigital ? 10 : 3;
+    if (TECH.test(work) && aboutTech(prog)) reasons.push("Tiene foco en arte y tecnología, como tu obra");
   } else if (!artistDigital) score += 5;
 
   // fit · themes

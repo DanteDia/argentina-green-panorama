@@ -77,7 +77,7 @@ const worthKnowing = (scene: Scene, mine: string[]) => [
 ];
 
 /** The artist's neighborhood of the scene graph: who they follow, where they showed, two hops out, and theme matches.
- *  `rank` adds what orders Discover; the map and the invitations go by the artist's own ties. */
+ *  `rank` adds what orders Discover and the invitations; the map goes by the artist's own ties. */
 export async function loadDiscover(supabase: SupabaseClient, userId: string, profile: ArteProfile, cv: CvItem[], rank = false): Promise<DiscoverCtx & { rows: Map<string, NodeRow> }> {
   // contact_info (for invitations) is server-only: node rows come through the admin client; the artist's own follows
   // still go through their client and its row policies
