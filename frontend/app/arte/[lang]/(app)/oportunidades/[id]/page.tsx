@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/arte/supabase-server";
 import { loadStudio } from "@/lib/arte/data";
 import { buildMatchContext, loadPrograms } from "@/lib/arte/context";
 import { DISCIPLINES } from "@/lib/arte/disciplines";
-import { needsStatement, scoreProgram, wordShare } from "@/lib/arte/match";
+import { amongCalls, needsStatement, scoreProgram } from "@/lib/arte/match";
 import { StatementNotice } from "@/components/arte/StatementNotice";
 import { checkEligibility } from "@/lib/arte/eligibility";
 import { programState } from "@/lib/arte/dates";
@@ -40,7 +40,7 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
   const p = data as Program;
   const [ctx, programs, history] = await Promise.all([buildMatchContext(supabase, user.id, studio), loadPrograms(supabase), loadHistory(p.id, studio.profile)]);
   const thin = needsStatement(ctx);
-  const s = scoreProgram({ ...ctx, share: wordShare(programs) }, p);   // same score and reasons as the list
+  const s = scoreProgram(amongCalls(ctx, programs), p);   // same score and reasons as the list
   const el = checkEligibility(ctx.profile, p, ctx.now);
   const st = programState(p, ctx.now);
   const ya = ctx.appliedProgramIds.has(p.id);

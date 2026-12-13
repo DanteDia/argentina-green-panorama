@@ -57,7 +57,7 @@ export async function buildMatchContext(supabase: SupabaseClient, userId: string
     // what the work is about, in both languages (calls are often in English). Bios list where you studied, not your themes
     statement: [studio.texts.statement?.es, studio.texts.statement?.en].filter(Boolean).join(" "),
     appliedProgramIds: new Set((apps || []).map((a) => a.program_id)),
-    disciplines: near.disciplines, disciplinesSure: near.sure, similar: near.similar,
+    disciplines: near.disciplines, disciplinesSure: near.sure, similar: near.similar, read: near.read,
     sceneNames,
     now,
   };

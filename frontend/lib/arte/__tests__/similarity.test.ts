@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { disciplineKeys, practiceOf, rarityOf, similarArtists, similarity, type Practice } from "../similarity";
+import { disciplineKeys, practiceOf, rarityOf, similarArtists, similarity, unusual, type Practice } from "../similarity";
 
 const p = (o: Partial<Practice> = {}): Practice => ({ disciplines: [], themes: [], venues: [], city: null, ...o });
 // 10 artists: everyone paints, two work in clay
@@ -56,6 +56,16 @@ describe("similarArtists", () => {
 
   it("finds nobody for an artist whose work is unknown", () => {
     expect(similarArtists(p({ venues: ["v1"] }), pool, []).size).toBe(0);
+  });
+});
+
+describe("unusual", () => {
+  it("is near 1 when chance would hardly give that many similar artists, and low when it gives them to anybody", () => {
+    expect(unusual(1, 1, 0.1)).toBeCloseTo(0.9);             // one artist read, and they are alike
+    expect(unusual(1, 60, 0.1)).toBeLessThan(0.01);          // one in sixty, where six were expected
+    expect(unusual(6, 60, 0.1)).toBeLessThan(0.5);
+    expect(unusual(15, 60, 0.1)).toBeGreaterThan(0.95);
+    expect(unusual(0, 60, 0.1)).toBe(0);
   });
 });
 
