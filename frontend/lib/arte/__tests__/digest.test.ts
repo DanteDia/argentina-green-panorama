@@ -107,12 +107,24 @@ describe("the calls in their last days", () => {
   const best = Array.from({ length: 5 }, (_, i) => r(`m${i}`, { first_seen_at: "2026-10-01T00:00:00Z", closes_at: "2026-12-15" }, 90));
   const mail = (list: Ranked[], lang: "es" | "en" = "es") => renderDigestEmail(buildDigest(list, SINCE, TODAY)!, { name: "Ana", baseUrl: "https://iv.test", unsubscribeUrl: "u", lang });
 
-  it("go last, one line each with its link, and say they match less", () => {
+  it("go last, one line each with its link, and say they may not all fit", () => {
     const m = mail([...best, late("<tarde>")]);
-    expect(m.text).toContain("ÚLTIMOS DÍAS\nCierran en tres días o menos. Coinciden menos con tu perfil que las de arriba.\n- <tarde> · A & B · cierra el 2 dic\n  https://iv.test/arte/oportunidades/%3Ctarde%3E");
+    expect(m.text).toContain("ÚLTIMOS DÍAS\nCierran en tres días o menos. Puede que no todas sean para vos.\n- <tarde> · A & B · cierra el 2 dic\n  https://iv.test/arte/oportunidades/%3Ctarde%3E");
     expect(m.text.indexOf("ÚLTIMOS DÍAS")).toBeGreaterThan(m.text.indexOf("CIERRAN PRONTO"));
     expect(m.html).toContain("&lt;tarde&gt;</a> · A &amp; B · cierra el 2 dic");
-    expect(mail([...best, late("x")], "en").text).toContain("LAST DAYS\nThey close within three days. They match your profile less than the ones above.");
+    expect(mail([...best, late("x")], "en").text).toContain("LAST DAYS\nThey close within three days. They may not all be right for you.");
+  });
+
+  it("count in the subject, and include one that closes today", () => {
+    const today = r("hoy", { first_seen_at: "2026-10-01T00:00:00Z", closes_at: TODAY }, 5, "cierra hoy");
+    expect(buildDigest([...best, today], SINCE, TODAY)!.ultimos.map((x) => x.program.id)).toEqual(["hoy"]);
+    expect(mail([...best, today, late("x")]).subject).toBe("7 cierres en las próximas semanas");
+  });
+
+  it("do not repeat a new call that also closes within three days", () => {
+    const fresh = r("nueva", { first_seen_at: "2026-11-24T10:00:00Z", closes_at: "2026-12-01" }, 5);
+    const d = buildDigest([...best, fresh], SINCE, TODAY)!;
+    expect([d.nuevas.map((x) => x.program.id), d.ultimos]).toEqual([["nueva"], []]);
   });
 
   it("leave no heading when there are none", () => {

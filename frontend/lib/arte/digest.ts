@@ -43,7 +43,7 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
   const first = o.name.trim().split(/\s+/)[0];
   const hola = first ? t(`Hola, ${first}`, `Hi, ${first}`) : t("Hola", "Hi");
   const n = d.nuevas.length;
-  const c = d.cierran.length;
+  const c = d.cierran.length + d.ultimos.length;
   const subject = n
     ? t(`${n} convocatoria${n > 1 ? "s nuevas" : " nueva"} para vos`, `${n} new open call${n > 1 ? "s" : ""} for you`)
     : t(`${c} cierre${c > 1 ? "s" : ""} en las próximas semanas`, `${c} call${c > 1 ? "s" : ""} closing in the coming weeks`);
@@ -56,7 +56,7 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
   const item = (r: Ranked) => [`- ${line(r)}`, why(r), link(r)].filter(Boolean).join("\n  ");
   const intro = t("Esto es lo que encontramos esta semana para tu perfil, sin las que ya postulaste.", "Here's what we found for your profile this week, minus the calls you've already applied to.");
   const [NUEVAS, CIERRAN] = [t("Nuevas para vos", "New for you"), t("Cierran pronto", "Closing soon")];
-  const [ULTIMOS, pocas] = [t("Últimos días", "Last days"), t("Cierran en tres días o menos. Coinciden menos con tu perfil que las de arriba.", "They close within three days. They match your profile less than the ones above.")];
+  const [ULTIMOS, pocas] = [t("Últimos días", "Last days"), t("Cierran en tres días o menos. Puede que no todas sean para vos.", "They close within three days. They may not all be right for you.")];
   const [todas, baja] = [t("Ver todas", "See all"), t("No recibir más este mail", "Unsubscribe")];
 
   const heading = (title: string) => `<h2 style="font:600 13px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#175c41;margin:28px 0 8px">${title}</h2>`;
