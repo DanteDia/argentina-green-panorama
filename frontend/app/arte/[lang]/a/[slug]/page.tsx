@@ -15,7 +15,7 @@ async function load(slug: string, lang: Lang) {
   const profile = p as ArteProfile;
   const [w, c, t, scene] = await Promise.all([
     db.from("arte_works").select("*").eq("user_id", profile.user_id).eq("public", true).order("sort"),
-    db.from("arte_cv_items").select("*").eq("user_id", profile.user_id).eq("confirmed", true).order("year", { ascending: false }),
+    db.from("arte_cv_items").select("*").eq("user_id", profile.user_id).eq("confirmed", true).order("year", { ascending: false, nullsFirst: false }),
     db.from("arte_texts").select("kind, body, lang").eq("user_id", profile.user_id).is("application_id", null).in("lang", ["es", "en"]).in("kind", ["bio_long", "statement"]).order("version", { ascending: false }),
     sceneEntry(db, profile),
   ]);

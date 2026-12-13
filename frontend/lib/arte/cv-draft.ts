@@ -1,6 +1,7 @@
 import { careerEntries, entryRole } from "./career";
 import { CV_KINDS } from "./cv";
 import { publicLink } from "./escena";
+import { webLink } from "./guards";
 import { cut, type DraftProfile, type GraphEdgeImport, type GraphNodeImport } from "./import-map";
 import type { CvKind } from "./types";
 // The CV an artist on the map is offered at onboarding: what was read in their own posts and site, then what only a tie
@@ -15,8 +16,8 @@ const within = (part: string, whole: string) => !!part && ` ${whole} `.includes(
 const PRIZE = /\b(?:premios?|prizes?|awards?|concursos?)\b/;
 const isGrant = (t: string) => /\b(?:becas?|becari[oa]|grants?|subsidio|mecenazgo)\b/.test(t) || (/\b(?:fondo|fellowship)\b/.test(t) && !PRIZE.test(t));
 const SHOWN_IN = /\b(?:salon|bienal|biennial|biennale|trienal|triennial|documenta|manifesta|feria|arteba|pinta|art basel)\b/;
-const POSTGRAD = /\b(?:maestria|master|masters|mfa|ma|doctorad[oa]|doctorando|doctoranda|phd|posgrado|postgrado|especializacion)\b/;
-const DEGREE = /\b(?:licenciatura|licenciad[oa]|profesorado|bfa|ba|tecnicatura|bachillerato|graduad[oa]|egresad[oa])\b/;
+const POSTGRAD = /\b(?:maestria|master|masters|mfa|ma (?=en|in)|doctorad[oa]|doctorando|doctoranda|phd|posgrado|postgrado|especializacion)\b/;
+const DEGREE = /\b(?:licenciatura|licenciad[oa]|profesorado|bfa|ba (?=en|in)|tecnicatura|bachillerato|graduad[oa]|egresad[oa])\b/;
 const COURSE = /\b(?:taller|talleres|grupo de estudios?|clinicas?|cursos?|seminarios?|workshops?|laboratorio|lab|tutorias?|programa|con)\b/;
 const SCHOOL = /\b(?:universidad|university|escuela|school|college|academia|academy|instituto|facultad|conservatorio)\b/;
 
@@ -37,17 +38,19 @@ const NOT_A_PLACE = new Set(["artista", "curador", "critico", "gestor", "colecci
 const READ = /^lectura-(?:ig|web)$/;
 
 const WITH = "Formación con ";
+/** Read from the words around a name in a scraped page: 7 of 19 lines were right on 2026-12-12. */
+const scraped = (e: GraphEdgeImport) => e.discovery_method === "bio";
 /** What a tie says on a CV, or null when it does not say enough. `note` goes after the name. */
 function fromTie(e: GraphEdgeImport): { kind: CvKind; note?: string; title?: string } | null {
   const t = fold(e.target_nombre), role = fold(entryRole(e.description ?? null, "es") ?? e.description ?? ""), place = !NOT_A_PLACE.has(e.target_tipo);
   const chosen = /^seleccionad/.test(role), award = isGrant(t) ? "grant" : "prize";
-  const guessed = e.discovery_method === "bio", named = isGrant(t) || PRIZE.test(t) || SHOWN_IN.test(t);   // from the words around a name in a scraped page
+  const guessed = scraped(e), named = isGrant(t) || PRIZE.test(t) || SHOWN_IN.test(t);
   switch (e.relationship_type) {
     // shows read in a post are told by the career, with their name and year; the tie alone was right 82% of the time
     case "expuso_en": return place && !READ.test(e.discovery_method ?? "") ? { kind: "group" } : null;
     case "participa_en": return place ? { kind: "group" } : null;
     case "premiado_en": case "premiado_por":   // a venue hosts a prize, it is not one
-      return VENUES.has(e.target_tipo) || (guessed && !named) ? null : /^mencion/.test(role) ? { kind: "prize", note: "mención" } : { kind: award };
+      return !place || VENUES.has(e.target_tipo) || (guessed && !named) ? null : /^mencion/.test(role) ? { kind: "prize", note: "mención" } : { kind: award };
     case "participo_en":
       if (/^residente/.test(role) || /\bresiden/.test(t)) return { kind: "residency" };
       if (/^(?:premio|mencion|beca)\b/.test(role)) return { kind: /^beca/.test(role) ? "grant" : "prize", note: /^mencion/.test(role) ? "mención" : undefined };
@@ -77,19 +80,30 @@ const family = (k: CvKind) => [STUDIES, SHOWS, AWARDS].find((f) => f.includes(k)
 export function draftCv(n: GraphNodeImport): Line[] {
   const out = fromCareer(n), told = [...out], hasShows = told.some((l) => SHOWS.includes(l.kind));
   const rank = (e: GraphEdgeImport) => CV_TIES.indexOf(e.relationship_type) + (e.fecha ? 0 : CV_TIES.length);   // dated first, and the prize before having taken part
-  for (const e of [...n.edges].sort((a, b) => rank(a) - rank(b))) {
-    const said = fromTie(e), name = fold(e.target_nombre), year = e.fecha?.match(/^(?:19|20)\d\d/)?.[0] ?? null;
-    if (!said || !name || out.some((l) => sameYear(l.year, year) && (within(name, fold(l.title)) || within(name, fold(l.org ?? ""))))) continue;
+  for (const e of n.edges.filter((x) => !told.length || !scraped(x)).sort((a, b) => rank(a) - rank(b))) {
+    const said = fromTie(e), name = fold(e.target_nombre).replace(/ (?:19|20)\d\d$/, ""), year = e.fecha?.match(/^(?:19|20)\d\d/)?.[0] ?? null;
+    const tells = (l: Line) => e.relationship_type !== "premiado_en" || l.kind === "prize" || l.kind === "grant";   // having shown there does not say they won
+    if (!said || !name || out.some((l) => tells(l) && sameYear(l.year, year) && (within(name, fold(l.title)) || within(name, fold(l.org ?? ""))))) continue;
     if (hasShows && !year && said.kind === "group") continue;   // a place alone, next to shows with a name and a year
     const evidence = publicLink(e.source ?? null) ?? undefined, post = !!evidence?.includes("/p/");
     // one post, one fact: the tie names the prize's organiser, or the tutors of a programme
-    if (post && told.some((l) => l.evidence === evidence && family(said.kind).includes(l.kind) && sameYear(l.year, year))) continue;
+    if (post && told.some((l) => tells(l) && l.evidence === evidence && family(said.kind).includes(l.kind) && sameYear(l.year, year))) continue;
     const classmate = post && said.title && out.find((l) => l.evidence === evidence && l.title.startsWith(WITH));
     if (classmate) { classmate.title = cut(`${classmate.title}, ${e.target_nombre}`, 200); continue; }
     const title = said.title ?? `${e.target_nombre}${said.note ? ` (${said.note})` : ""}`;
-    out.push({ kind: said.kind, title: cut(title, 200), org: said.title ? null : cut(e.target_nombre, 200), year, until: null, source: "graph", evidence });
+    out.push({ kind: said.kind, title: cut(title, 200), org: said.title ? null : cut(e.target_nombre, 200), year, until: null, source: "graph", evidence, ...(scraped(e) ? { unsure: true } : {}) });
   }
   return out.sort((a, b) => ORDER.get(a.kind)! - ORDER.get(b.kind)! || (b.year ?? "").localeCompare(a.year ?? ""));
+}
+
+const text = (v: unknown) => (typeof v === "string" && v.trim() ? cut(v.trim(), 200) : null);
+const aYear = (v: unknown) => (typeof v === "string" && /^(?:19|20)\d\d$/.test(v) ? v : null);
+/** The draft comes back from the browser: only what the CV table takes, as rows. */
+export function cleanCvLines(lines: unknown) {
+  return (Array.isArray(lines) ? lines.slice(0, 200) : []).flatMap((l) => {
+    const title = text(l?.title);
+    return title && ORDER.has(l.kind) ? [{ kind: l.kind as CvKind, title, org: text(l.org), year: aYear(l.year), until: aYear(l.until), link: typeof l.evidence === "string" && l.evidence.length <= 1000 ? webLink(l.evidence) : null, source: l.source === "graph" ? "graph" : "import" }] : [];
+  });
 }
 
 /** The lines a CV does not have yet, each once. A salon entered in two years is two lines; with one year unknown, the same one. */

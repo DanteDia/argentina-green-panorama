@@ -35,7 +35,7 @@ export default function Onboarding() {
       const d = (await r.json()) as DraftProfile;
       if (!r.ok) throw new Error((d as unknown as { error: string }).error);
       if (nombre && !d.profile.name) d.profile.name = nombre;
-      setDraft(d); setCvOn(d.cv.map(() => !d.hasCv)); setTags({ mediums: d.profile.mediums ?? [], themes: d.profile.themes ?? [] }); setWorksOn(d.works.map((_, i) => !d.returning && i < 8));
+      setDraft(d); setCvOn(d.cv.map((c) => !d.hasCv && !c.unsure)); setTags({ mediums: d.profile.mediums ?? [], themes: d.profile.themes ?? [] }); setWorksOn(d.works.map((_, i) => !d.returning && i < 8));
       // Slow part, in the background while the artist reviews the draft: who they follow seeds Descubrir and Invitar
       if (d.igPk) {
         setFollows(t("Leyendo a quién seguís en Instagram para armar tu escena…", "Reading who you follow on Instagram to build your scene…"));
@@ -115,7 +115,7 @@ export default function Onboarding() {
       {draft.cv.length > 0 && (
         <section className="card mt-4 p-5">
           <h2 className="display text-xl">{t("Trayectoria encontrada", "Career found")} <span className="text-sm muted">({draft.cv.length})</span></h2>
-          <p className="text-sm muted">{draft.hasCv ? t("Tildá lo que quieras sumar a tu CV.", "Tick what you want to add to your CV.") : t("Destildá lo que no corresponda.", "Untick what doesn't belong.")}</p>
+          <p className="text-sm muted">{draft.hasCv ? t("Tildá lo que quieras sumar a tu CV.", "Tick what you want to add to your CV.") : t("Destildá lo que no corresponda.", "Untick what doesn't belong.")}{!draft.hasCv && draft.cv.some((c) => c.unsure) && ` ${t("Lo que no pudimos confirmar está sin tildar.", "What we could not confirm is unticked.")}`}</p>
           <ul className="mt-3 grid gap-x-8 gap-y-1 text-sm md:grid-cols-2">
             {draft.cv.map((c, i) => (
               <li key={i} className="flex items-start gap-2"><label className="flex flex-1 items-start gap-2"><input type="checkbox" checked={cvOn[i]} onChange={() => setCvOn(cvOn.map((v, j) => (j === i ? !v : v)))} className="mt-1" />

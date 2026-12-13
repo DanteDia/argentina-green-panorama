@@ -17,7 +17,7 @@ export interface DraftWork { title: string; image_url: string; source: string; d
 export interface DraftProfile {
   profile: Partial<ArteProfile>;
   texts: { bio_short?: string; bio_long?: string; statement?: string };
-  cv: (Pick<CvItem, "kind" | "title" | "org" | "year" | "until" | "source"> & { evidence?: string })[];
+  cv: (Pick<CvItem, "kind" | "title" | "org" | "year" | "until" | "source"> & { evidence?: string; unsure?: boolean })[];
   works: DraftWork[];
   graphNodeId: string | null;
   /** The artist already has works: they are bringing more, so nothing is preselected and they land back on Obras. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { careerLines } from "../career";
-import { draftCv, newCvLines } from "../cv-draft";
+import { cleanCvLines, draftCv, newCvLines } from "../cv-draft";
+import { sameAccount } from "../graph-match";
 import { mapImport, type GraphEdgeImport, type GraphNodeImport } from "../import-map";
 
 const node = (lectura: object | null, edges: Partial<GraphEdgeImport>[] = [], categoria = "artista"): GraphNodeImport => ({
@@ -28,7 +29,7 @@ describe("draftCv from a reading", () => {
   });
 
   it("sorts what they studied into degrees, postgraduate studies and courses; the public page still leaves it out", () => {
-    const n = node({ trayectoria: [entry("formacion", "Licenciatura en Artes Visuales", "2010", "UNA"), entry("formacion", "Maestría en Curaduría", "2015"), entry("formacion", "Clínica de obra con Juan Prueba", "2022"),
+    const n = node({ trayectoria: [entry("formacion", "Licenciatura en Artes Visuales", "2010", "UNA"), entry("formacion", "Maestría en Curaduría", "2015"), entry("formacion", "Clínica de obra con Ma. Juana Prueba, BA", "2022"),
       entry("formacion", "Programa de Artistas 2019, Universidad Torcuato Di Tella", "2019"), entry("formacion", "Beca de estudios", "2012")] });
     expect(draftCv(n).map((c) => [c.kind, c.year])).toEqual([["grant", "2012"], ["education", "2010"], ["postgrad", "2015"], ["course", "2022"], ["course", "2019"]]);
     expect(careerLines(n, "es")).toEqual([]);
@@ -67,13 +68,19 @@ describe("draftCv from ties", () => {
     expect(t("Fondo Metropolitano", "Seleccionado/a: Fondo Metropolitano 2025 (2025)")).toEqual(["grant", "Fondo Metropolitano"]);
   });
 
-  it("does not draft a prize or a residency guessed from an institution's name in a scraped bio", () => {
-    const bio = (relationship_type: string, target_nombre: string) => short(node(null, [{ relationship_type, target_nombre, target_tipo: "institucion", discovery_method: "bio", fecha: "2017" }])).map((l) => l[0]);
+  it("offers what a scraped page suggests only when there is nothing better, and unticked", () => {
+    const bio = (relationship_type: string, target_nombre: string, lectura: object | null = null) =>
+      draftCv(node(lectura, [{ relationship_type, target_nombre, target_tipo: "institucion", discovery_method: "bio", fecha: "2017" }])).map((l) => [l.kind, l.unsure]);
     expect(bio("premiado_en", "Museo Dos")).toEqual([]);
     expect(bio("participo_en", "Centro Dos")).toEqual([]);
-    expect(bio("premiado_en", "Premio Azul")).toEqual(["prize"]);
-    expect(bio("premiado_en", "Fondo Nacional de las Artes")).toEqual(["grant"]);
-    expect(bio("participo_en", "Bienal del Río")).toEqual(["group"]);
+    expect(bio("premiado_en", "Premio Azul")).toEqual([["prize", true]]);
+    expect(bio("participo_en", "Bienal del Río")).toEqual([["group", true]]);
+    expect(bio("participo_en", "Bienal del Río", { trayectoria: [entry("premio", "Premio Verde", "2020")] })).toEqual([["prize", undefined]]);
+  });
+
+  it("never drafts a person as a prize, and keeps the prize won at a salon already listed as a show", () => {
+    expect(short(node(null, [{ relationship_type: "premiado_por", target_nombre: "Juana Prueba", target_tipo: "curador" }]))).toEqual([]);
+    expect(short(node({ trayectoria: [entry("muestra_colectiva", "Salón Verde", "2023")] }, [{ relationship_type: "premiado_en", target_nombre: "Salón Verde", target_tipo: "convocatoria", fecha: "2023" }])).map((l) => l[0])).toEqual(["group", "prize"]);
   });
 
   it("says a mention is a mention", () => {
@@ -124,6 +131,21 @@ describe("newCvLines", () => {
   const l = (title: string, year: string | null, kind = "group") => ({ kind, title, year });
   it("keeps another year of the same title and drops what the CV has, with or without its year", () => {
     expect(newCvLines([l("Salón", "2023"), l("trama ", "2020"), l("Trama", null), l("Nueva", "2024"), l("Nueva", "2024")], [l("Salón", "2019"), l("Trama", null)])).toEqual([l("Salón", "2023"), l("Nueva", "2024")]);
+  });
+});
+
+describe("cleanCvLines", () => {
+  it("keeps only what a CV can store: the draft comes back from the browser", () => {
+    const ok = { kind: "solo", title: " Río ", org: null, year: "2024", source: "graph" };
+    expect(cleanCvLines([ok, { ...ok, kind: "x" }, { ...ok, title: null }, null, { ...ok, title: "a".repeat(300), year: "pronto", org: 3, source: "otro", evidence: "javascript:alert(1)" }])).toEqual([
+      { kind: "solo", title: "Río", org: null, year: "2024", until: null, link: null, source: "graph" }, { kind: "solo", title: "a".repeat(200), org: null, year: null, until: null, link: null, source: "import" }]);
+    expect(cleanCvLines("x")).toEqual([]);
+  });
+});
+
+describe("sameAccount", () => {
+  it("tells a namesake by the account the artist gave", () => {
+    expect([sameAccount("@Ana.Uno", "ana.uno"), sameAccount(null, "ana.uno"), sameAccount("ana.dos", null), sameAccount("ana.dos", "ana.uno")]).toEqual([true, true, true, false]);
   });
 });
 
