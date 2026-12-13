@@ -36,13 +36,13 @@ export default async function Descubrir({ params }: { params: Promise<{ lang: st
   const { user, supabase } = await requireUser();
   const studio = await loadStudio(supabase, user.id);
   if (!studio.profile) redirect("/arte/onboarding");
-  const ctx = await loadDiscover(supabase, user.id, studio.profile, studio.cv);
+  const ctx = await loadDiscover(supabase, user.id, studio.profile, studio.cv, true);
   const artists = discoverArtists(ctx).slice(0, 24);
   const venues = discoverVenues(ctx).slice(0, 16);
   // every stored follow, matched to the scene graph or not: an artist whose follows are simply not in the graph is not asked again as if nothing was read
   const { count } = await supabase.from("arte_follows").select("handle", { count: "exact", head: true }).eq("user_id", user.id);
   const storedFollows = count ?? 0;
-  const vacio = !ctx.follows.length && !studio.profile.node_id && !studio.profile.themes.length && !artists.length && !venues.length;
+  const vacio = !ctx.follows.length && !studio.profile.themes.length && !artists.length && !venues.length;
 
   return (
     <div className="max-w-5xl">

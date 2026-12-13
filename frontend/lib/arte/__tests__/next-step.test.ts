@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { affineVenues, discoverArtists, discoverVenues, yourVenues, type DiscoverCtx } from "../discover";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { affineVenues, discoverArtists, discoverVenues, type DiscoverCtx } from "../discover";
 import { en } from "../en";
 import { nextVenues, startOf, type Scene } from "../next-step";
 import { perfil } from "./fixtures";
@@ -38,11 +38,17 @@ describe("the next place", () => {
     const s = shows([["a", "v1", 2026], ["b", "v2", 2026]], { argentina: { v1: 0, v2: 1 } });
     expect(order(scene({ shows: s }))).toEqual(["v2", "v1"]);
     expect(order(scene({ shows: s, here: false }))).toEqual(["v1", "v2"]);
+    // nobody who showed there is known to live here: more likely abroad, so after one where half of them do
+    expect(order(scene({ shows: shows([["a", "v1", 2026], ["b", "v2", 2026]], { argentina: { v2: 0.5 } }) }))).toEqual(["v2", "v1"]);
   });
 
   it("is not simply the museum where everybody shows", () => {
     const crowd: Rows = Array.from({ length: 100 }, (_, i) => [`x${i}`, "v1", 2026]);
     expect(order(scene({ shows: shows([["a", "v1", 2026], ...crowd, ["b", "v2", 2026]]) }))).toEqual(["v2", "v1"]);
+  });
+
+  it("does not say somebody showed where they will next year", () => {
+    expect(order(scene({ shows: shows([["a", "v1", 2027], ["b", "v2", 2026]]) }))).toEqual(["v2"]);
   });
 
   it("is moved up by who follows whom, but that alone names no place and is never said", () => {
@@ -90,12 +96,51 @@ describe("Discover with the scene", () => {
     expect(discoverArtists(ctx({ follows: ["a"] })).map((a) => a.nodeId)).toEqual(["b", "a"]);
   });
 
-  it("does not outrank, for an invitation, the places where they already showed", () => {
-    const c = ctx({ edges: [{ source: "me", target: "v2" }] });
-    expect(yourVenues(c)[0].score).toBeGreaterThan(affineVenues(c)[0].score);
+  it("orders artists by closeness too, without saying it and without naming somebody for that alone", () => {
+    const c = ctx({ scene: scene({ cerca: { b: 0.4, x: 1 } }), nodes: [...ctx().nodes, { id: "x", name: "Equis", kind: "artista", text: "" }] });
+    const r = discoverArtists(c);
+    expect(r.map((a) => a.nodeId)).toEqual(["b", "a"]);
+    expect(r[0].reasons).toEqual(["también trabaja en cerámica"]);
+  });
+
+  it("never offers them the entry their profile names, even when it could not be confirmed as theirs", () => {
+    expect(discoverArtists(ctx({ myNodeId: "me:u", profile: perfil({ themes: [], node_id: "a" }) })).map((a) => a.nodeId)).toEqual(["b"]);
   });
 
   it("works as before without the scene", () => {
     expect(affineVenues(ctx({ scene: undefined, follows: ["v2"] })).map((v) => v.nodeId)).toEqual(["v2"]);
+  });
+});
+
+describe("loading the scene", () => {
+  const readR2 = vi.fn(), loadSimilar = vi.fn(), sceneEntry = vi.fn();
+  const load = async () => (await import("../discover-data")).loadScene({} as never, perfil(), []);
+  beforeEach(() => {
+    vi.resetModules();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.doMock("../r2", () => ({ readR2 }));
+    vi.doMock("../similar-data", () => ({ loadSimilar, all: vi.fn() }));
+    vi.doMock("../scene-entry", () => ({ sceneEntry }));
+    loadSimilar.mockResolvedValue({ self: "me", similar: similar("a") });
+    sceneEntry.mockResolvedValue("me");
+  });
+
+  it("reads the closeness of the confirmed entry", async () => {
+    readR2.mockImplementation(async (key: string) => (key === "muestras.json" ? shows([], { inicio: { me: 2019 } }) : { cerca: { v1: 0.2 } }));
+    expect(await load()).toMatchObject({ self: "me", scene: { since: 2019, cerca: { v1: 0.2 } } });
+    expect(readR2).toHaveBeenCalledWith("ficha/me.json");
+  });
+
+  it("keeps knowing who the artist is and who works alike when the files cannot be read", async () => {
+    readR2.mockRejectedValue(new Error("R2: 503"));
+    const r = await load();
+    expect(r.self).toBe("me");
+    expect([...r.scene!.similar.keys()]).toEqual(["a"]);
+    expect(r.scene!.shows.muestras).toEqual([]);
+  });
+
+  it("keeps knowing who the artist is when the other artists cannot be read", async () => {
+    loadSimilar.mockRejectedValue(new Error("timeout"));
+    expect(await load()).toEqual({ self: "me" });
   });
 });

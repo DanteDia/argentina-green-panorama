@@ -33,7 +33,7 @@ const done = (xs: Affine[]) => xs.filter((x) => x.score > 0).sort((a, b) => b.sc
 /** Artists close to you: the same disciplines, followed on Instagram, same venues, shared themes. */
 export function affineArtists(ctx: DiscoverCtx): Affine[] {
   const { byId, nb, sharedThemes, follows, mine } = index(ctx);
-  return done(ctx.nodes.filter((n) => n.kind === "artista" && n.id !== ctx.myNodeId).map((n) => {
+  return done(ctx.nodes.filter((n) => n.kind === "artista" && n.id !== ctx.myNodeId && n.id !== ctx.profile.node_id).map((n) => {
     const reasons: string[] = [];
     let score = 0;
     const alike = ctx.scene?.similar.get(n.id);

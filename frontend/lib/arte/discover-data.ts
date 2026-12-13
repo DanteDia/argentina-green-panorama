@@ -5,7 +5,10 @@ import { nextVenues, startOf, type Scene, type Shows } from "./next-step";
 import { readR2 } from "./r2";
 import type { DiscoverCtx, GEdge, GNode } from "./discover";
 import { all, loadSimilar } from "./similar-data";
+import { sceneEntry } from "./scene-entry";
 import { createAdminSupabase } from "./supabase-server";
+
+type Db = ReturnType<typeof createAdminSupabase>;
 
 type NodeRow = { id: string; nombre: string; categoria: string; descripcion: string | null; en?: string | null; link: string | null; contact_info: { email?: string; instagram?: string; ig_bio?: string } | null };
 // en: the English description (traducir.py) for display; matching reads the Spanish one
@@ -52,13 +55,19 @@ function readShows(): Promise<Shows | null> {
   return shows;
 }
 
-/** What the ranking needs beyond the artist's own ties; Discover still works without it. The closeness in the artist's file comes
- *  from who follows whom: it stays on the server and only orders. */
-async function loadScene(profile: ArteProfile, cv: CvItem[]): Promise<{ self: string | null; scene?: Scene }> {
-  const { self, similar } = await loadSimilar(profile);
-  const [shows, file] = await Promise.all([readShows(), self ? readR2<{ cerca?: Record<string, number> }>(`ficha/${self}.json`) : null]);
-  if (!shows) return { self };
-  return { self, scene: { shows, similar, cerca: file?.cerca ?? {}, since: startOf(cv.map((c) => c.year), self ? shows.inicio[self] : null), here: (profile.residence ?? "AR") === "AR", year: new Date().getFullYear() } };
+const NO_SHOWS: Shows = { muestras: [], iguales: {}, argentina: {}, inicio: {} };
+const orNothing = (e: unknown) => { console.error("[arte/discover]", e); return null; };
+
+/** Who the artist is in the map (node_id is writable by them: only the entry sceneEntry confirms is read as theirs) and what the
+ *  ranking needs beyond their own ties. Each part can fail without the others. The closeness in the artist's file comes from who
+ *  follows whom: it stays on the server and only orders. */
+export async function loadScene(db: Db, profile: ArteProfile, cv: CvItem[]): Promise<{ self: string | null; scene?: Scene }> {
+  const near = await loadSimilar(profile).catch(orNothing);
+  if (!near) return { self: await sceneEntry(db, profile) };
+  const { self, similar } = near;
+  const [shows, file] = await Promise.all([readShows().catch(orNothing), self ? readR2<{ cerca?: Record<string, number> }>(`ficha/${self}.json`).catch(orNothing) : null]);
+  return { self, scene: { shows: shows ?? NO_SHOWS, similar, cerca: file?.cerca ?? {}, since: startOf(cv.map((c) => c.year), self ? shows?.inicio[self] : null),
+    here: (profile.residence ?? "AR") === "AR", year: new Date().getFullYear() } };
 }
 
 /** The places and artists the ranking will put first, which no tie of the artist reaches. */
@@ -67,8 +76,9 @@ const worthKnowing = (scene: Scene, mine: string[]) => [
   ...[...scene.similar.values()].sort((a, b) => b.score + 0.6 * (scene.cerca[b.id] ?? 0) - a.score - 0.6 * (scene.cerca[a.id] ?? 0)).slice(0, 120).map((a) => a.id),
 ];
 
-/** The artist's neighborhood of the scene graph: who they follow, where they showed, two hops out, and theme matches. */
-export async function loadDiscover(supabase: SupabaseClient, userId: string, profile: ArteProfile, cv: CvItem[]): Promise<DiscoverCtx & { rows: Map<string, NodeRow> }> {
+/** The artist's neighborhood of the scene graph: who they follow, where they showed, two hops out, and theme matches.
+ *  `rank` adds what orders Discover; the map and the invitations go by the artist's own ties. */
+export async function loadDiscover(supabase: SupabaseClient, userId: string, profile: ArteProfile, cv: CvItem[], rank = false): Promise<DiscoverCtx & { rows: Map<string, NodeRow> }> {
   // contact_info (for invitations) is server-only: node rows come through the admin client; the artist's own follows
   // still go through their client and its row policies
   const graph = createAdminSupabase();
@@ -77,8 +87,7 @@ export async function loadDiscover(supabase: SupabaseClient, userId: string, pro
 
   const orgs = [...new Set(cv.map((c) => c.org).filter((o): o is string => !!o))].slice(0, 100);
   const { data: cvVenues } = orgs.length ? await supabase.from("nodes").select("id").contains("industries", ["arte"]).in("nombre", orgs) : { data: [] };
-  // node_id is writable by the artist: only the entry sceneEntry confirms is read as theirs
-  const { self, scene } = await loadScene(profile, cv).catch((e) => { console.error("[arte/discover]", e); return { self: null, scene: undefined }; });
+  const { self, scene } = rank ? await loadScene(graph, profile, cv) : { self: await sceneEntry(graph, profile), scene: undefined };
   const seeds = [...new Set([...(self ? [self] : []), ...follows, ...(cvVenues || []).map((v) => v.id)])];
 
   const hop1 = await edgesTouching(supabase, seeds);

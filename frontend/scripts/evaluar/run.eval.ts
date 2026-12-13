@@ -107,7 +107,7 @@ it.skipIf(OUT && existsSync(`${OUT}.json`))("answers for 20 artists", async () =
       const { draft, inMap } = await onboard(db, userId, n, following);
       const studio = await loadStudio(db, userId);
       const calls = rankPrograms(await buildMatchContext(db, userId, studio, NOW), programs).slice(0, TOP);
-      const ctx = await loadDiscover(db, userId, studio.profile!, studio.cv);
+      const ctx = await loadDiscover(db, userId, studio.profile!, studio.cv, true);
       const seen = new Set(ctx.follows);
       const near = (xs: ReturnType<typeof discoverVenues>) => xs.slice(0, TOP).map((a) => ({ id: a.nodeId, name: a.name, detail: `${a.kind} · ${a.score} · ${a.reasons.join(" / ")}`, followed: seen.has(a.nodeId) }));
       const answer: Answer = {

@@ -29,7 +29,7 @@ export function nextVenues(s: Scene, mine: Set<string>): Next[] {
   const known = new Set([...mine].map(one));
   const everyone = new Map<string, Set<string>>(), alike = new Map<string, Map<string, number>>();
   for (const [artist, place, year] of s.shows.muestras) {
-    if (known.has(place)) continue;
+    if (known.has(place) || year > s.year) continue;   // next year's show is announced: nobody showed there yet
     everyone.set(place, (everyone.get(place) ?? new Set()).add(artist));
     if (!s.similar.has(artist)) continue;
     const at = alike.get(place) ?? new Map<string, number>();
@@ -39,7 +39,7 @@ export function nextVenues(s: Scene, mine: Set<string>): Next[] {
   return [...alike].map(([id, at]) => {
     let sum = 0;
     for (const [artist, year] of at) sum += s.similar.get(artist)!.score * stage(s.since, s.shows.inicio[artist]) * Math.max(0.4, 1 - 0.15 * Math.max(0, s.year - year));
-    const local = s.shows.argentina[id], near = local === undefined ? 0.6 : 0.25 + 0.75 * (s.here ? local : 1 - local);
+    const local = s.shows.argentina[id], near = local === undefined ? 0.35 : 0.25 + 0.75 * (s.here ? local : 1 - local);
     const years = [...at.values()], from = Math.min(...years), name = s.similar.get([...at.keys()][0])!.name;
     const when = from === Math.max(...years) ? `en ${from}` : `desde ${from}`;
     return { id, score: (sum / Math.sqrt(everyone.get(id)!.size + CROWD) + FOLLOWS * (s.cerca[id] ?? 0)) * near,
