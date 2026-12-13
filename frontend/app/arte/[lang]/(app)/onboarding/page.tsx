@@ -34,7 +34,7 @@ export default function Onboarding() {
       const d = (await r.json()) as DraftProfile;
       if (!r.ok) throw new Error((d as unknown as { error: string }).error);
       if (nombre && !d.profile.name) d.profile.name = nombre;
-      setDraft(d); setCvOn(d.cv.map(() => true)); setWorksOn(d.works.map((_, i) => !d.returning && i < 8));
+      setDraft(d); setCvOn(d.cv.map((c) => !d.hasCv && !c.unsure)); setWorksOn(d.works.map((_, i) => !d.returning && i < 8));
       // Slow part, in the background while the artist reviews the draft: who they follow seeds Descubrir and Invitar
       if (d.igPk) {
         setFollows(t("Leyendo a quién seguís en Instagram para armar tu escena…", "Reading who you follow on Instagram to build your scene…"));
@@ -97,11 +97,12 @@ export default function Onboarding() {
       {draft.cv.length > 0 && (
         <section className="card mt-4 p-5">
           <h2 className="display text-xl">{t("Trayectoria encontrada", "Career found")} <span className="text-sm muted">({draft.cv.length})</span></h2>
-          <p className="text-sm muted">{t("Destildá lo que no corresponda.", "Untick what doesn't belong.")}</p>
-          <ul className="mt-3 grid gap-1 text-sm md:grid-cols-2">
+          <p className="text-sm muted">{draft.hasCv ? t("Tildá lo que quieras sumar a tu CV.", "Tick what you want to add to your CV.") : t("Destildá lo que no corresponda.", "Untick what doesn't belong.")}{!draft.hasCv && draft.cv.some((c) => c.unsure) && ` ${t("Lo que no pudimos confirmar está sin tildar.", "What we could not confirm is unticked.")}`}</p>
+          <ul className="mt-3 grid gap-x-8 gap-y-1 text-sm md:grid-cols-2">
             {draft.cv.map((c, i) => (
-              <li key={i}><label className="flex items-start gap-2"><input type="checkbox" checked={cvOn[i]} onChange={() => setCvOn(cvOn.map((v, j) => (j === i ? !v : v)))} className="mt-1" />
-                <span><span className="muted">{c.year || "—"}</span> {c.title} <span className="pill ml-1">{cvKinds(lang).find(([k]) => k === c.kind)?.[1]}</span></span></label></li>
+              <li key={i} className="flex items-start gap-2"><label className="flex flex-1 items-start gap-2"><input type="checkbox" checked={cvOn[i]} onChange={() => setCvOn(cvOn.map((v, j) => (j === i ? !v : v)))} className="mt-1" />
+                <span><span className="muted">{[c.year, c.until].filter(Boolean).join("–") || "—"}</span> {c.title}{c.org && c.org !== c.title && <span className="muted">, {c.org}</span>} <span className="pill ml-1">{cvKinds(lang).find(([k]) => k === c.kind)?.[1]}</span></span></label>
+                {c.evidence && <a href={c.evidence} target="_blank" rel="noreferrer" className="shrink-0 text-xs underline muted" aria-label={`${t("Ver de dónde salió", "See where it comes from")}: ${c.title}`}>{t("fuente", "source")}</a>}</li>
             ))}
           </ul>
         </section>

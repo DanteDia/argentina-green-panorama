@@ -53,15 +53,26 @@ const curatedByOther = (raw: string, name: string, own: string) => {
   return !!by && !by.some((w) => w.length > 2 && within(w, own)) && !/(?:de|por)\s*[«"“'‘]/i.test(raw);
 };
 
+/** One fact of a career. `title`: the place when the show has no name. `place`: "" when the title already says it. */
+export type CareerEntry = { type: string; year: string; title: string; place: string; href: string };
+type Kept = CareerEntry & { text: string; date: string; name: string; at: string };
+
 /** Their career, newest first, each line with the public page it was read from; a line without one is left out. */
-export function careerLines(n: Node, lang: Lang): CareerLine[] {
+export const careerLines = (n: Node, lang: Lang): CareerLine[] =>
+  readCareer(n, false).map(({ type, year, text, href, name }) => ({ type, label: KINDS[type][lang === "en" ? 1 : 0], year, text, href, name }));
+
+/** The same facts in parts, for the artist's own CV draft. `studies` adds what they studied, which no public page shows. */
+export const careerEntries = (n: Node, studies: boolean): CareerEntry[] =>
+  readCareer(n, studies).map(({ type, year, title, place, href }) => ({ type, year, title, place, href }));
+
+function readCareer(n: Node, studies: boolean): Kept[] {
   const ig = igHandle(n.contact_info?.instagram);
   const source = (post: unknown) =>
     post === "web" ? publicLink(n.link) : post === "perfil" ? (ig ? `https://instagram.com/${ig}` : null)
       : typeof post === "string" && /^[\w-]{5,}$/.test(post) ? `https://instagram.com/p/${post}` : null;
-  const kept: (CareerLine & { date: string; name: string; place: string })[] = [];
+  const kept: Kept[] = [];
   for (const e of list(reading(n)?.trayectoria) as Entry[]) {
-    if (!e || typeof e.nombre !== "string" || typeof e.tipo !== "string" || !Object.hasOwn(KINDS, e.tipo)) continue;
+    if (!e || typeof e.nombre !== "string" || typeof e.tipo !== "string" || !(Object.hasOwn(KINDS, e.tipo) || (studies && e.tipo === "formacion"))) continue;
     const href = source(e.post);
     if (!href || /(^|[^\w@])@[\w.]{2,}/.test(e.nombre)) continue;   // "adquirida por @..." without the handle says nothing
     const nombre = redactContacts(decodeEntities(e.nombre)), name = fold(nombre);
@@ -72,23 +83,24 @@ export function careerLines(n: Node, lang: Lang): CareerLine[] {
       if (n.categoria === "curador") type = "muestra";   // mostly the ones they curated
       else if (ROLE.test(name) || (curated && type === "muestra_individual")) continue;   // someone else's show
       else if (curated) type = "muestra";
-    } else if (ROLE.test(name) || (curated && !(type !== "feria" && /\bcuratorial\b/.test(name))) || (type === "premio" && NOT_WON.test(name))) continue;
+    } else if (ROLE.test(name) || (curated && type !== "formacion" && !(type !== "feria" && /\bcuratorial\b/.test(name))) || (type === "premio" && NOT_WON.test(name))) continue;
     const untitled = SHOW.test(type) && UNTITLED.test(name);
-    const text = (untitled ? [lugar] : [nombre, place && !within(place, name) ? lugar : ""]).filter(Boolean).join(" · ");
+    const title = untitled ? lugar : nombre, where = place && (untitled || !within(place, name)) ? lugar : "";
+    const text = (untitled ? [lugar] : [nombre, where]).filter(Boolean).join(" · ");
     if (!fold(text)) continue;
     if (type === "coleccion" && /\bcoleccion (?:privada|particular)\b/.test(name)) continue;   // names a private collector
     const date = typeof e.fecha === "string" && /^(19|20)\d\d/.test(e.fecha) ? e.fecha : "";
     if (!date && ANNOUNCED.test(name)) continue;
     // the year only: a month is often the post's, not the show's
     const range = date.match(/^(\d{4})[-/](\d{4})$/);
-    const line = { type, label: KINDS[type][lang === "en" ? 1 : 0], year: range ? `${range[1]}–${range[2]}` : date.slice(0, 4), text, href, date, name: untitled ? place : name, place };
+    const line = { type, title, place: where, year: range ? `${range[1]}–${range[2]}` : date.slice(0, 4), text, href, date, name: untitled ? place : name, at: place };
     // two readings of one fact: same kind and year, one name inside the other, no different places
     const same = kept.findIndex((k) => k.type.slice(0, 7) === type.slice(0, 7) && k.year === line.year && (within(k.name, line.name) || within(line.name, k.name))
-      && (!k.place || !place || within(k.place, place) || within(place, k.place)));
+      && (!k.at || !place || within(k.at, place) || within(place, k.at)));
     if (same < 0) kept.push(line);
     else if (line.text.length > kept[same].text.length) kept[same] = line;
   }
-  return kept.sort((a, b) => b.date.localeCompare(a.date)).map(({ type, label, year, text, href, name }) => ({ type, label, year, text, href, name }));
+  return kept.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 const SHOWN = ["expuso_en"];
