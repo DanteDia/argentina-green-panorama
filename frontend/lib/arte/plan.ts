@@ -1,7 +1,7 @@
 import { nextWindow, todayAR } from "./dates";
 import type { Ranked } from "./match";
 
-export interface PlanItem { programId: string; name: string; prepStart: string; deadline: string; projected: boolean; score: number }
+export interface PlanItem { programId: string; name: string; prepStart: string | null; deadline: string; projected: boolean; score: number }
 export interface PlanMonth { month: string; items: PlanItem[] }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -17,9 +17,9 @@ export function seasonPlan(ranked: Ranked[], budgetPerMonth: number, now: Date):
     const held = r.program.closes_at && r.program.closes_at < today ? r.program.closes_at : null;
     const deadline = projected ? nextWindow(r.program.window_text, today, held)?.closes ?? null : r.program.closes_at;
     if (!deadline || deadline < today || deadline > horizon) continue;
-    const ideal = addDays(deadline, -(r.effortDays + 3));
-    const prep = ideal > today ? ideal : today;
-    cand.push({ programId: r.program.id, name: r.program.name, deadline, prepStart: prep < deadline ? prep : addDays(deadline, -1), projected, score: r.score });
+    const ideal = r.effortDays === null ? null : addDays(deadline, -(r.effortDays + 3));   // unknown work: no start date rather than a guess
+    const prep = ideal && ideal < today ? today : ideal;
+    cand.push({ programId: r.program.id, name: r.program.name, deadline, prepStart: prep && prep >= deadline ? addDays(deadline, -1) : prep, projected, score: r.score });
   }
   const months = new Map<string, PlanItem[]>();
   for (const c of cand.sort((a, b) => b.score - a.score)) {

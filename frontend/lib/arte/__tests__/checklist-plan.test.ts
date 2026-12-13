@@ -66,7 +66,9 @@ describe("seasonPlan", () => {
 
   it("prep start is before the deadline", () => {
     const item = seasonPlan([r("a", "2026-11-25", 90)], 2, NOW)[0].items[0];
-    expect(item.prepStart < item.deadline).toBe(true);
+    expect(item.prepStart! < item.deadline).toBe(true);
+    const unknown = seasonPlan([{ ...r("a", "2026-11-25", 90), effortDays: null }], 2, NOW)[0].items[0];
+    expect(unknown).toMatchObject({ deadline: "2026-11-25", prepStart: null });   // no start date from a guess
   });
 });
 

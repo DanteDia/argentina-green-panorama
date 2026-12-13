@@ -150,9 +150,19 @@ describe("get_call", () => {
     const history = { editions: [{ year: "2025", jury: [{ name: "Jurado Uno", context: ["Curó X"] }], awarded: [], selected: [] }], latestJuryYear: "2025" } as unknown as History;
     const out = await getCall(db, A, { id: "p1" }, async () => history);
     expect(out.requirements).toEqual({ cv: true, images_n: 5 });
+    expect(out.unknown).toEqual({ eligibility: "We have not read its guidelines yet: check the official guidelines." });   // an empty list is not "anyone can apply"
+    expect(out.guidelines_read).toBe(false);
+    expect(out.who_can_apply).toEqual([]);
     expect(out.jury).toEqual({ year: "2025", people: [{ name: "Jurado Uno", context: ["Curó X"] }] });
     expect(out.url).toBe("https://industriesverified.com/arte/oportunidades/p1");
     expect(calls.some((c) => c.table === "arte_private")).toBe(false);
+    const { db: other } = stubDb({
+      arte_programs: [{ id: "p2", name: "Beca", requirements: { fee: { amount: 10, currency: "USD" } }, eligibility: { nationality: ["ES"], residence: ["ES"] }, closes_at: "2099-01-10", opens_at: null, window_text: null, url: "https://beca.example" }],
+      arte_profiles: [profile(A)],
+    });
+    const second = await getCall(other, A, { id: "p2" }, async () => null);
+    expect(second.who_can_apply).toEqual(["Nationality: Spain, or living in: Spain"]);   // alternatives: the raw lists read as both
+    expect(Object.keys(second.unknown)).toEqual(["requirements"]);   // a fee alone does not say what to send
     await expect(getCall(db, A, { id: "nope" }, async () => null)).rejects.toThrow(/not found/i);
   });
 });

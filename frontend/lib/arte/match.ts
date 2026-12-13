@@ -29,7 +29,7 @@ export interface MatchContext {
   /** Share of calls that contain each word (see wordShare); rankPrograms fills it in. */
   share?: Map<string, number>;
 }
-export interface Ranked { program: Program; score: number; reasons: string[]; effortDays: number; similar: SimilarArtist[]; state: ProgramState; eligibilityNotes: string[] }
+export interface Ranked { program: Program; score: number; reasons: string[]; effortDays: number | null; similar: SimilarArtist[]; state: ProgramState; eligibilityNotes: string[] }
 
 // Weights (tunable): fit 50 (discipline 15, +10 when the call names yours, digital 10, themes 15) · strategic 80 (type for stage 15, tier 25,
 // a space of your scene 10, similar artists who got in up to 30) · timing 20 · stated cost up to +5 · capped at 100
@@ -96,8 +96,10 @@ function knownOrganizer(ctx: MatchContext, organizer: string | null): string | n
   return parts.find((p) => mine.some((n) => sameSpace(n, p))) ?? null;
 }
 
-export function effortDays(prog: Program): number {
+/** Null when the call's requirements are unknown. A fee or a file size says nothing about the work to prepare. */
+export function effortDays(prog: Program): number | null {
   const r = prog.requirements || {};
+  if (!(r.letter || r.cv || r.bio || r.statement || r.portfolio || r.images_n || r.project || r.budget || r.video)) return null;
   return 2 + (r.letter ? 2 : 0) + (r.images_n || r.portfolio ? 1 : 0) + (r.project ? 3 : 0) + (r.budget ? 2 : 0) + (r.video ? 3 : 0) + (r.statement ? 1 : 0);
 }
 
@@ -179,7 +181,7 @@ export function scoreProgram(ctx: MatchContext, prog: Program): Pick<Ranked, "sc
   const st = programState(prog, ctx.now);
   const eff = effortDays(prog);
   if (st.label === "abierta") {
-    if ((st.daysLeft ?? 0) >= eff) { score += 20; } else { score += 8; reasons.push(`Llegás justo: necesitás ~${eff} días`); }
+    if (eff === null || (st.daysLeft ?? 0) >= eff) { score += 20; } else { score += 8; reasons.push(`Llegás justo: necesitás ~${eff} días`); }
   } else if (st.label === "cierra hoy") { score += 4; reasons.push("Cierra hoy"); }
   else if (st.label === "próxima") { score += st.projected ? 10 : 15; reasons.push(st.projected ? "Por su calendario habitual, conviene prepararla ahora" : "Abre pronto: podés prepararla con tiempo"); }
   else if (st.label === "recurrente") { score += 10; reasons.push("Para agendar: vuelve a abrir"); }
