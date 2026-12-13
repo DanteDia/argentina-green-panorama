@@ -7,11 +7,13 @@ import { say } from "./en";
 import { tr, type Lang } from "./i18n";
 import { bestReason, fitsDiscipline, type Ranked } from "./match";
 
-export interface Digest { nuevas: Ranked[]; cierran: Ranked[] }
+/** `ultimos`: closing within LAST_DAYS and not among the best fits. They do not take a place from `cierran`. */
+export interface Digest { nuevas: Ranked[]; cierran: Ranked[]; ultimos: Ranked[] }
 
 const SENDABLE = ["abierta", "cierra hoy", "próxima"];
 const MAX = 5;
 const SOON_DAYS = 21;
+const LAST_DAYS = 3;   // the next weekly mail comes after they close
 
 const addDays = (day: string, n: number) => new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
@@ -23,12 +25,14 @@ export function buildDigest(all: Ranked[], since: string, today: string): Digest
     .slice(0, MAX);
   const ids = new Set(nuevas.map((r) => r.program.id));
   const limit = addDays(today, SOON_DAYS);
-  const cierran = ranked
+  const soonest = (a: Ranked, b: Ranked) => a.program.closes_at!.localeCompare(b.program.closes_at!);
+  const closing = ranked
     .filter((r) => !ids.has(r.program.id) && !(r.program.opens_at && r.program.opens_at > today))
-    .filter((r) => { const d = dueDate(r.program, today); return d !== null && d <= limit; })
-    .slice(0, MAX)   // the best fits, since the first to close are the same for everybody; then in the order they close
-    .sort((a, b) => a.program.closes_at!.localeCompare(b.program.closes_at!));
-  return nuevas.length || cierran.length ? { nuevas, cierran } : null;
+    .filter((r) => { const d = dueDate(r.program, today); return d !== null && d <= limit; });
+  // the best fits, since the first to close are the same for everybody; then in the order they close
+  const cierran = closing.slice(0, MAX).sort(soonest);
+  const ultimos = closing.slice(MAX).filter((r) => r.program.closes_at! <= addDays(today, LAST_DAYS)).slice(0, MAX).sort(soonest);
+  return nuevas.length || cierran.length ? { nuevas, cierran, ultimos } : null;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -52,10 +56,16 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
   const item = (r: Ranked) => [`- ${line(r)}`, why(r), link(r)].filter(Boolean).join("\n  ");
   const intro = t("Esto es lo que encontramos esta semana para tu perfil, sin las que ya postulaste.", "Here's what we found for your profile this week, minus the calls you've already applied to.");
   const [NUEVAS, CIERRAN] = [t("Nuevas para vos", "New for you"), t("Cierran pronto", "Closing soon")];
+  const [ULTIMOS, pocas] = [t("Últimos días", "Last days"), t("Cierran en tres días o menos. Coinciden menos con tu perfil que las de arriba.", "They close within three days. They match your profile less than the ones above.")];
   const [todas, baja] = [t("Ver todas", "See all"), t("No recibir más este mail", "Unsubscribe")];
 
+  const heading = (title: string) => `<h2 style="font:600 13px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#175c41;margin:28px 0 8px">${title}</h2>`;
+  const lastDays = !d.ultimos.length ? "" : `
+    ${heading(ULTIMOS)}
+    <p style="margin:0 0 8px;font:14px/1.45 system-ui,sans-serif;color:#4d5c52">${pocas}</p>
+    ${d.ultimos.map((r) => `<p style="margin:0 0 8px;font:14px/1.45 system-ui,sans-serif;color:#4d5c52"><a href="${esc(link(r))}" style="color:#17231c">${esc(r.program.name)}</a> · ${esc([r.program.organizer, when(r)].filter(Boolean).join(" · "))}</p>`).join("\n    ")}`;
   const block = (title: string, list: Ranked[]) => !list.length ? "" : `
-    <h2 style="font:600 13px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#175c41;margin:28px 0 8px">${title}</h2>
+    ${heading(title)}
     ${list.map((r) => `
     <p style="margin:0 0 14px;font:15px/1.45 system-ui,sans-serif;color:#17231c">
       <a href="${esc(link(r))}" style="color:#17231c;font-weight:600">${esc(r.program.name)}</a><br>
@@ -67,7 +77,7 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
   <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;padding:28px">
     <p style="font:15px/1.45 system-ui,sans-serif;color:#17231c;margin:0">${esc(hola)}. ${esc(intro)}</p>
     ${block(NUEVAS, d.nuevas)}
-    ${block(CIERRAN, d.cierran)}
+    ${block(CIERRAN, d.cierran)}${lastDays}
     <p style="margin:28px 0 0"><a href="${esc(site)}/oportunidades" style="display:inline-block;background:#175c41;color:#fff;border-radius:999px;padding:10px 18px;font:500 14px system-ui,sans-serif;text-decoration:none">${todas}</a></p>
   </div>
   <p style="max-width:560px;margin:14px auto 0;font:12px system-ui,sans-serif;color:#4d5c52">${t("Te llega cada lunes porque tenés cuenta en Escena", "You get this every Monday because you have an Escena account")} · <a href="${esc(o.unsubscribeUrl)}" style="color:#4d5c52">${baja}</a></p>
@@ -77,6 +87,7 @@ export function renderDigestEmail(d: Digest, o: { name: string; baseUrl: string;
     `${hola}. ${intro}`,
     ...(d.nuevas.length ? ["", NUEVAS.toUpperCase(), ...d.nuevas.map(item)] : []),
     ...(d.cierran.length ? ["", CIERRAN.toUpperCase(), ...d.cierran.map(item)] : []),
+    ...(d.ultimos.length ? ["", ULTIMOS.toUpperCase(), pocas, ...d.ultimos.map((r) => `- ${line(r)}\n  ${link(r)}`)] : []),
     "", `${todas}: ${site}/oportunidades`, "", `${baja}: ${o.unsubscribeUrl}`,
   ].join("\n");
   return { subject, html, text };
