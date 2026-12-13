@@ -72,15 +72,17 @@ async function onboard(db: Db, userId: string, n: Read, following: string[]) {
   const draft = mapImport({ ig: { username: handle, full_name: n.nombre }, graphNode: await findGraphNode(db, handle, n.nombre) });
   const merged = mergeProfile(null, { ...draft.profile, node_id: draft.graphNodeId });
   await upsertProfile(db, { ...merged, user_id: userId, name: merged.name ?? "", slug: null });
-  if (draft.cv.length) await must(db.from("arte_cv_items").insert(draft.cv.map((c) => ({ user_id: userId, kind: c.kind, title: c.title, org: c.org, year: c.year, source: c.source, confirmed: true }))));
+  const ticked = draft.cv.filter((c) => !c.unsure);   // the rest is offered unticked: nobody is assumed to accept it
+  if (ticked.length) await must(db.from("arte_cv_items").insert(ticked.map((c) => ({ user_id: userId, kind: c.kind, title: c.title, org: c.org, year: c.year, source: c.source, confirmed: true }))));
   const byHandle = new Map<string, string>();
   for (let i = 0; i < following.length; i += 100) {
-    const found = await must(db.from("nodes").select("id, contact_info").contains("industries", ["arte"]).in("contact_info->>instagram", following.slice(i, i + 100))) as unknown as Read[];
+    const found = await must(db.from("nodes").select("id, contact_info").contains("industries", ["arte"]).in("contact_info->>instagram", following.slice(i, i + 100))
+      .order("scene_degree", { ascending: true, nullsFirst: true })) as unknown as Read[];   // two entries with one handle: the one with more ties, as the import route does
     for (const m of found) byHandle.set(m.contact_info.instagram!.toLowerCase(), m.id);
   }
   const rows = followRows(userId, following.map((username) => ({ username })), byHandle);
   for (let i = 0; i < rows.length; i += 200) await must(db.from("arte_follows").insert(rows.slice(i, i + 200)));
-  return { draft, inMap: byHandle.size };
+  return { cv: ticked, unticked: draft.cv.length - ticked.length, inMap: byHandle.size };
 }
 
 it.skipIf(OUT && existsSync(`${OUT}.json`))("answers for 20 artists", async () => {
@@ -104,7 +106,7 @@ it.skipIf(OUT && existsSync(`${OUT}.json`))("answers for 20 artists", async () =
     const userId = await localUser(db);
     try {
       const following = (follows.all(n.contact_info.instagram!) as { otro: string }[]).map((r) => r.otro.toLowerCase());
-      const { draft, inMap } = await onboard(db, userId, n, following);
+      const { cv, unticked, inMap } = await onboard(db, userId, n, following);
       const studio = await loadStudio(db, userId);
       const calls = rankPrograms(await buildMatchContext(db, userId, studio, NOW), programs).slice(0, TOP);
       const ctx = await loadDiscover(db, userId, studio.profile!, studio.cv, true);
@@ -114,10 +116,10 @@ it.skipIf(OUT && existsSync(`${OUT}.json`))("answers for 20 artists", async () =
         id: c.id, known: distinctCareer(n.extra.lectura.trayectoria ?? []).length,
         calls: calls.map((r) => ({ id: r.program.id, name: r.program.name, detail: `${r.score} · ${r.state.label} ${r.program.closes_at ?? ""} · ${r.reasons.join(" / ")}` })),
         venues: near(discoverVenues(ctx)), artists: near(discoverArtists(ctx)),
-        cv: draft.cv.map((l) => ({ id: `${l.kind}:${l.title}:${l.year ?? ""}`, name: l.title, detail: `${l.kind} ${l.year ?? "no year"}`, dated: !!l.year })),
+        cv: cv.map((l) => ({ id: `${l.kind}:${l.title}:${l.year ?? ""}`, name: l.title, detail: `${l.kind} ${l.year ?? "no year"}`, dated: !!l.year })),
       };
       run.artists.push(answer);
-      run.people[c.id] = { nombre: n.nombre, instagram: n.contact_info.instagram, city: c.city, since: c.since, follows: following.length, followsInMap: inMap, reading: n.extra.lectura };
+      run.people[c.id] = { nombre: n.nombre, instagram: n.contact_info.instagram, city: c.city, since: c.since, follows: following.length, followsInMap: inMap, unticked, reading: n.extra.lectura };
     } finally {
       await forget(db, userId);
     }

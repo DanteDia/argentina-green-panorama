@@ -20,8 +20,12 @@ scores what they get. Everything runs on the local database; nothing calls a pai
    and run it again: it keeps the lists it already has, prints the totals, and refuses if an item was not judged.
    To measure again, use another name (`EVAL_OUT=<private folder>/despues`).
 
+4. The rules say whether an item is allowed, not whether it is good. For that, judge blind: mix the old and the new list of each artist under codes, have someone
+   who does not know which is which answer yes, maybe or no, and only then open the key. Use artists not used before to choose between two versions.
+
 What goes in this folder is the totals and what they mean. Never names, ids or who follows whom.
 
 | Run | Report |
 |---|---|
 | Before the services quality plan | [2026-12-antes.md](2026-12-antes.md) |
+| After the plan | [2026-12-despues.md](2026-12-despues.md) |
