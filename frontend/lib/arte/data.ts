@@ -15,7 +15,7 @@ export async function loadStudio(supabase: SupabaseClient, userId: string): Prom
   const [p, w, c, t] = await Promise.all([
     supabase.from("arte_profiles").select("*").eq("user_id", userId).maybeSingle(),
     supabase.from("arte_works").select("*").eq("user_id", userId).order("sort"),
-    supabase.from("arte_cv_items").select("*").eq("user_id", userId).order("year", { ascending: false }),
+    supabase.from("arte_cv_items").select("*").eq("user_id", userId).order("year", { ascending: false, nullsFirst: false }),
     supabase.from("arte_texts").select("*").eq("user_id", userId).is("application_id", null).order("version", { ascending: false }),
   ]);
   const rawTexts = (t.data as ArteText[]) || [];

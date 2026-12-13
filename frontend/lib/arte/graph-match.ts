@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GraphNodeImport } from "./import-map";
+import { CV_TIES } from "./cv-draft";
+import { igHandle } from "./escena";
 import { escapeLike } from "./guards";
 import { createAdminSupabase } from "./supabase-server";
 
@@ -10,9 +12,9 @@ const norm = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerC
 // the caller's, whatever is passed in.
 export async function findGraphNode(_caller: SupabaseClient, handle: string | null, name: string | null): Promise<GraphNodeImport | null> {
   const supabase = createAdminSupabase();
-  let node = null as null | { id: string; nombre: string; descripcion: string | null; link: string | null; extra: Record<string, string>; contact_info: Record<string, string> };
+  let node = null as null | { id: string; nombre: string; categoria: string | null; descripcion: string | null; link: string | null; extra: GraphNodeImport["extra"]; contact_info: Record<string, string> };
   if (handle) {
-    const { data } = await supabase.from("nodes").select("id, nombre, descripcion, link, extra, contact_info")
+    const { data } = await supabase.from("nodes").select("id, nombre, categoria, descripcion, link, extra, contact_info")
       .contains("industries", ["arte"]).ilike("contact_info->>instagram", escapeLike(handle.replace(/^@/, ""))).limit(1);
     node = data?.[0] ?? null;
   }
@@ -22,14 +24,17 @@ export async function findGraphNode(_caller: SupabaseClient, handle: string | nu
     node = data?.find((n) => norm(n.nombre) === norm(name)) ?? null;
   }
   if (!node) return null;
-  const { data: edges } = await supabase.from("edges").select("relationship_type, fecha, target:nodes!edges_target_id_fkey(nombre, categoria)")
-    .eq("source_id", node.id).limit(300);
+  const { data: edges } = await supabase.from("edges").select("relationship_type, fecha, description, discovery_method, source, target:nodes!edges_target_id_fkey(nombre, categoria)")
+    .eq("source_id", node.id).in("relationship_type", CV_TIES).order("id").limit(1000);
+  // found by name, but with another account than the one the artist gave: maybe a namesake, whose reading is not theirs
+  const other = igHandle(node.contact_info?.instagram), extra = { ...node.extra };
+  if (igHandle(handle) && other && other !== igHandle(handle)) delete extra.lectura;
   return {
-    id: node.id, nombre: node.nombre, descripcion: node.descripcion, link: node.link,
-    extra: node.extra || {}, contact_info: node.contact_info || {},
+    id: node.id, nombre: node.nombre, categoria: node.categoria, descripcion: node.descripcion, link: node.link,
+    extra, contact_info: node.contact_info || {},
     edges: (edges || []).map((e) => {
       const t = e.target as unknown as { nombre: string; categoria: string } | null;
-      return { relationship_type: e.relationship_type, fecha: e.fecha, target_nombre: t?.nombre || "", target_tipo: t?.categoria || "" };
+      return { relationship_type: e.relationship_type, fecha: e.fecha, description: e.description, discovery_method: e.discovery_method, source: e.source, target_nombre: t?.nombre || "", target_tipo: t?.categoria || "" };
     }).filter((e) => e.target_nombre),
   };
 }

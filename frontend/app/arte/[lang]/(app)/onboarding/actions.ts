@@ -3,9 +3,10 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { slugify, upsertProfile } from "@/lib/arte/data";
 import { findGraphNode } from "@/lib/arte/graph-match";
-import { mergeProfile } from "@/lib/arte/guards";
+import { mergeProfile, webLink } from "@/lib/arte/guards";
 import { safeFetch } from "@/lib/arte/safe-fetch";
 import { cut, newDraftWorks, workOrigin, type DraftProfile } from "@/lib/arte/import-map";
+import { newCvLines } from "@/lib/arte/cv-draft";
 import type { ArteProfile } from "@/lib/arte/types";
 
 const CV_SOURCES = new Set(["graph", "import"]);
@@ -28,10 +29,10 @@ export async function applyDraft(d: DraftProfile) {
   const texts = Object.entries(d.texts).filter(([kind, v]) => v && v.trim() && !has.has(kind) && ["bio_short", "bio_long", "statement"].includes(kind));
   if (texts.length) await supabase.from("arte_texts").insert(texts.map(([kind, body]) => ({ user_id: user.id, kind, lang: "es", body: body!.trim(), version: 1 })));
 
-  const { data: cvNow } = await supabase.from("arte_cv_items").select("kind, title").eq("user_id", user.id);
-  const have = new Set((cvNow || []).map((c) => `${c.kind}|${c.title}`));
-  const nuevos = d.cv.filter((c) => !have.has(`${c.kind}|${c.title}`));
-  if (nuevos.length) await supabase.from("arte_cv_items").insert(nuevos.map((c) => ({ user_id: user.id, kind: c.kind, title: c.title, org: c.org, year: c.year, source: CV_SOURCES.has(c.source) ? c.source : "import", confirmed: true })));
+  const { data: cvNow } = await supabase.from("arte_cv_items").select("kind, title, year").eq("user_id", user.id);
+  const nuevos = newCvLines(d.cv, cvNow || []);
+  const { error: cvError } = !nuevos.length ? { error: null } : await supabase.from("arte_cv_items").insert(nuevos.map((c) => ({ user_id: user.id, kind: c.kind, title: c.title, org: c.org, year: c.year, until: c.until ?? null, link: webLink(c.evidence), source: CV_SOURCES.has(c.source) ? c.source : "import", confirmed: true })));
+  if (cvError) throw new Error(cvError.message);   // saying "saved" while the career was lost is worse than asking to try again
 
   const { data: mine } = await supabase.from("arte_works").select("source").eq("user_id", user.id);
   const count = mine?.length ?? 0;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fichaFromCaption, followRows, igPosts, mapImport, newDraftWorks, workOrigin, type GraphNodeImport } from "../import-map";
 
 const nodo: GraphNodeImport = {
-  id: "n1", nombre: "Dante Arola", descripcion: "Dante Arola (Buenos Aires, 1993) vive y trabaja en Buenos Aires. Investiga el umbral entre materia y dato.",
+  id: "n1", nombre: "Dante Arola", categoria: "artista", descripcion: "Dante Arola (Buenos Aires, 1993) vive y trabaja en Buenos Aires. Investiga el umbral entre materia y dato.",
   link: "https://dantearola.com", extra: { nacimiento: "1993", lugar_nacimiento: "Buenos Aires", vive_en: "Buenos Aires" },
   contact_info: { instagram: "dantearola" },
   edges: [

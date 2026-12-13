@@ -20,7 +20,7 @@ const BRIEF: Record<WriterKind, string> = {
 export function facts(s: WriterStudio): string {
   const p = s.profile;
   const kind = (k: string) => CV_KINDS.find(([x]) => x === k)?.[1] ?? k;
-  const cv = s.cv.filter((c) => c.confirmed).slice(0, 25);
+  const cv = s.cv.filter((c) => c.confirmed).slice(0, 60);
   return [
     `Nombre: ${p.name}`,
     p.base_city && `Vive y trabaja en: ${p.base_city}`,

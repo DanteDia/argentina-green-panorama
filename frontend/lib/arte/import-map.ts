@@ -1,11 +1,14 @@
-import type { ArteProfile, CvItem, CvKind } from "./types";
+import { practice } from "./career";
+import { draftCv } from "./cv-draft";
+import { practiceOf } from "./similarity";
+import type { ArteProfile, CvItem } from "./types";
 
 export interface IgProfile { username: string; full_name?: string; biography?: string; external_url?: string; public_email?: string; follower_count?: number; pk?: string | number }
 export interface SiteImport { url: string; text: string; images: string[]; pages: string[] }
-export interface GraphEdgeImport { relationship_type: string; target_nombre: string; target_tipo: string; fecha: string | null }
+export interface GraphEdgeImport { relationship_type: string; target_nombre: string; target_tipo: string; fecha: string | null; description?: string | null; discovery_method?: string | null; source?: string | null }
 export interface GraphNodeImport {
-  id: string; nombre: string; descripcion: string | null; link: string | null;
-  extra: { nacimiento?: string; lugar_nacimiento?: string; vive_en?: string };
+  id: string; nombre: string; categoria: string | null; descripcion: string | null; link: string | null;
+  extra: { nacimiento?: string; lugar_nacimiento?: string; vive_en?: string; lectura?: object | null };
   contact_info: { instagram?: string; email?: string };
   edges: GraphEdgeImport[];
 }
@@ -14,11 +17,13 @@ export interface DraftWork { title: string; image_url: string; source: string; d
 export interface DraftProfile {
   profile: Partial<ArteProfile>;
   texts: { bio_short?: string; bio_long?: string; statement?: string };
-  cv: (Pick<CvItem, "kind" | "title" | "org" | "year" | "source"> & { evidence?: string })[];
+  cv: (Pick<CvItem, "kind" | "title" | "org" | "year" | "until" | "source"> & { evidence?: string })[];
   works: DraftWork[];
   graphNodeId: string | null;
   /** The artist already has works: they are bringing more, so nothing is preselected and they land back on Obras. */
   returning?: boolean;
+  /** Their CV already has lines, perhaps some deleted on purpose: what we found is offered unticked. */
+  hasCv?: boolean;
   /** Instagram numeric id, so the page can ask for the artist's follows in the background after the draft is shown. */
   igPk?: string;
   warnings: string[];
@@ -26,18 +31,6 @@ export interface DraftProfile {
 }
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-
-function kindFor(e: GraphEdgeImport): CvKind | null {
-  const t = e.target_nombre.toLowerCase();
-  switch (e.relationship_type) {
-    case "expuso_en": case "participa_en": case "mencionado_con": return "group";
-    case "premiado_en": return /beca|grant|fellowship|fondo/.test(t) ? "grant" : "prize";
-    case "participo_en": return /bienal|biennial|biennale|documenta|manifesta/.test(t) ? "group" : "residency";
-    case "en_coleccion_de": return "collection";
-    case "formado_en": return "education";
-    default: return null;
-  }
-}
 
 /** Longest coherent passage of the site text (a bio, usually), capped. */
 function bioFromSite(text: string): string | undefined {
@@ -117,6 +110,9 @@ export function fichaFromCaption(caption: string): { title?: string; year?: stri
   return out;
 }
 
+/** The city at the start of a scraped "vive en", or nothing when the sentence went on to say something else. */
+const cityFrom = (s: string) => s.split(/,| y | donde | desde | por /)[0].trim().replace(/^la ciudad (?:autónoma )?de /i, "").match(/^\p{Lu}[\p{L}.'’()-]*(?: (?:\p{Lu}[\p{L}.'’()-]*|\(\p{L}+\)|de|del|la|las|los|el|do|da))*$/u)?.[0];
+
 /** Merge what we could read (graph > site > Instagram) into a draft the artist confirms item by item. */
 export function mapImport(input: { ig?: IgProfile | { error: string }; site?: SiteImport | { error: string }; graphNode?: GraphNodeImport | null; posts?: IgPost[] }): DraftProfile {
   const d: DraftProfile = { profile: {}, texts: {}, cv: [], works: [], graphNodeId: null, warnings: [], sources: [] };
@@ -132,18 +128,16 @@ export function mapImport(input: { ig?: IgProfile | { error: string }; site?: Si
     d.profile.name = g.nombre;
     if (g.extra.nacimiento) d.profile.birth_year = Number(g.extra.nacimiento) || undefined;
     if (g.extra.lugar_nacimiento) d.profile.birth_place = g.extra.lugar_nacimiento;
-    if (g.extra.vive_en) d.profile.base_city = g.extra.vive_en.split(/,| y /)[0].trim();
+    const city = g.categoria === "artista" || g.categoria === "curador" ? practiceOf(g.extra.lectura as Parameters<typeof practiceOf>[0]).city : null;   // only as their own profile says it
+    if (city) d.profile.base_city = city;
+    else if (g.extra.vive_en) d.profile.base_city = cityFrom(g.extra.vive_en);
     if (g.link) d.profile.website = g.link;
     if (g.contact_info.instagram) d.profile.instagram = g.contact_info.instagram;
     if (g.descripcion && g.descripcion.length > 60) d.texts.bio_long = g.descripcion;
-    const vistos = new Set<string>();
-    for (const e of g.edges) {
-      const kind = kindFor(e);
-      const key = `${kind}|${e.target_nombre}`;
-      if (!kind || vistos.has(key)) continue;
-      vistos.add(key);
-      d.cv.push({ kind, title: e.target_nombre, org: e.target_nombre, year: e.fecha ? e.fecha.slice(0, 4) : null, source: "graph" });
-    }
+    const does = practice(g, "es");
+    if (does.disciplines.length) d.profile.mediums = does.disciplines;
+    if (does.themes.length) d.profile.themes = does.themes;
+    d.cv = draftCv(g);
   }
   // Instagram posts first: that is where an emerging artist's work actually lives, already captioned
   d.works.push(...(input.posts ?? []).map((p) => {

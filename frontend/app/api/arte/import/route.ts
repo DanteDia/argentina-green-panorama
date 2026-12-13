@@ -3,6 +3,7 @@ import { createServerSupabase } from "@/lib/arte/supabase-server";
 import { fetchIgPosts, fetchIgProfile } from "@/lib/arte/hiker";
 import { importSite } from "@/lib/arte/site-import";
 import { mapImport, newDraftWorks, type IgProfile } from "@/lib/arte/import-map";
+import { newCvLines } from "@/lib/arte/cv-draft";
 import { findGraphNode } from "@/lib/arte/graph-match";
 
 /** Onboarding import: Instagram (profile + recent posts) + website + graph match -> a draft profile. */
@@ -29,8 +30,15 @@ export async function POST(request: NextRequest) {
   // Who the artist follows takes ~40 s to read: the page asks for it in the background (import/follows) while they review the draft
   const draft = mapImport({ ig, site, graphNode, posts });
   // an artist who comes back (from Obras: "Traela de ahí") is only offered what they have not imported yet
-  const { data: mine } = await supabase.from("arte_works").select("source").eq("user_id", auth.user.id);
+  const [{ data: mine }, { data: cv }, { data: own }] = await Promise.all([
+    supabase.from("arte_works").select("source").eq("user_id", auth.user.id),
+    supabase.from("arte_cv_items").select("kind, title, year").eq("user_id", auth.user.id),
+    supabase.from("arte_profiles").select("mediums, themes").eq("user_id", auth.user.id).maybeSingle(),
+  ]);
   draft.works = newDraftWorks(draft.works, (mine || []).map((w) => w.source));
+  draft.cv = newCvLines(draft.cv, cv || []);
+  draft.hasCv = !!cv?.length;
+  for (const k of ["mediums", "themes"] as const) if (own?.[k]?.length) delete draft.profile[k];   // they already chose theirs
   draft.returning = (mine || []).length > 0;
   return NextResponse.json(draft);
 }
