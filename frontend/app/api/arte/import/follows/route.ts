@@ -35,7 +35,8 @@ export async function POST(request: NextRequest) {
   const byHandle = new Map<string, string>();
   for (let i = 0; i < handles.length; i += 100) {   // short lists keep the query string well under URL limits
     // contact_info is server-only: matched with the admin client, only ids and handles leave this route
-    const { data, error } = await createAdminSupabase().from("nodes").select("id, contact_info").contains("industries", ["arte"]).in("contact_info->>instagram", handles.slice(i, i + 100));
+    const { data, error } = await createAdminSupabase().from("nodes").select("id, contact_info").contains("industries", ["arte"]).in("contact_info->>instagram", handles.slice(i, i + 100))
+      .order("scene_degree", { ascending: true, nullsFirst: true });   // two entries with one handle: the last one, with more ties, gets the follow
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });   // storing unmatched rows would hide them from Descubrir for good
     for (const m of data || []) byHandle.set(String((m.contact_info as Record<string, string>).instagram).toLowerCase(), m.id);
   }

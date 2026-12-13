@@ -28,12 +28,15 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const reading = (n: Node): Reading | null =>
   n.categoria === "artista" || n.categoria === "curador" ? (n.extra as { lectura?: Reading } | null)?.lectura ?? null : null;
 
+// Words that are fine alone and together tell something private: a death in the family, where the person is from. Read on the folded theme.
+const PRIVATE = [/(?=.*\b(?:perdida|muert[ea]s?|ausencias?)\b).*\bfamilia(?:r|res)?\b/, /\bartistas? (?:argentin|cordobes|chaquen|tucuman|pampean|patagonic|porten|latinoamerican|rioplatens)/];
+
 /** What they do, in plain words: up to 3 disciplines and up to 6 short themes. Themes exist only in Spanish. */
 export function practice(n: Node, lang: Lang): { disciplines: string[]; themes: string[] } {
   const r = reading(n), seen = new Set<string>();
   const disciplines = list(r?.disciplinas).flatMap((d) => (typeof d === "string" && DISCIPLINES[d] ? [DISCIPLINES[d][lang === "en" ? 1 : 0]] : [])).slice(0, MAX_DISCIPLINES);
   const themes = list(r?.temas).filter((x): x is string => typeof x === "string").map((x) => redactContacts(decodeEntities(x)).replace(/\.$/, ""))
-    .filter((x) => { const k = fold(x); return k && x.split(/\s+/).length <= WORDS && k.split(" ").every((w) => THEME_WORDS.has(w)) && !seen.has(k) && !!seen.add(k); })
+    .filter((x) => { const k = fold(x); return k && x.split(/\s+/).length <= WORDS && k.split(" ").every((w) => THEME_WORDS.has(w)) && !PRIVATE.some((p) => p.test(k)) && !seen.has(k) && !!seen.add(k); })
     .slice(0, MAX_THEMES);
   return { disciplines, themes };
 }

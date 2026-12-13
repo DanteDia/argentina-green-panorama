@@ -11,6 +11,9 @@ const norm = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerC
 /** False when the artist gave an account and the entry has another: a namesake, whose career is not theirs. */
 export const sameAccount = (given: string | null, known: unknown) => !igHandle(given) || !igHandle(known) || igHandle(given) === igHandle(known);
 
+/** Of the entries with one account, the person before the venue: it is an artist who asks. They come with more ties first. */
+export const pickEntry = <T extends { categoria: string | null }>(found: T[]): T | null => found.find((n) => n.categoria === "artista" || n.categoria === "curador") ?? found[0] ?? null;
+
 // Reads contact_info, which only the server may read (closed to the public and signed-in keys): the admin client, not
 // the caller's, whatever is passed in.
 export async function findGraphNode(_caller: SupabaseClient, handle: string | null, name: string | null): Promise<GraphNodeImport | null> {
@@ -18,12 +21,12 @@ export async function findGraphNode(_caller: SupabaseClient, handle: string | nu
   let node = null as null | { id: string; nombre: string; categoria: string | null; descripcion: string | null; link: string | null; extra: GraphNodeImport["extra"]; contact_info: Record<string, string> };
   if (handle) {
     const { data } = await supabase.from("nodes").select("id, nombre, categoria, descripcion, link, extra, contact_info")
-      .contains("industries", ["arte"]).ilike("contact_info->>instagram", escapeLike(handle.replace(/^@/, ""))).limit(1);
-    node = data?.[0] ?? null;
+      .contains("industries", ["arte"]).ilike("contact_info->>instagram", escapeLike(handle.replace(/^@/, ""))).order("scene_degree", { ascending: false }).limit(5);
+    node = pickEntry(data ?? []);
   }
   if (!node && name && name.split(" ").length >= 2) {
     const { data } = await supabase.from("nodes").select("id, nombre, descripcion, link, extra, contact_info, categoria")
-      .contains("industries", ["arte"]).eq("categoria", "artista").ilike("nombre", escapeLike(name.trim())).limit(3);
+      .contains("industries", ["arte"]).eq("categoria", "artista").ilike("nombre", escapeLike(name.trim())).order("scene_degree", { ascending: false }).limit(3);
     node = data?.find((n) => norm(n.nombre) === norm(name)) ?? null;
   }
   if (!node || !sameAccount(handle, node.contact_info?.instagram)) return null;

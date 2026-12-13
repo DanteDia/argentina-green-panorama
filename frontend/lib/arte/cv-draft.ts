@@ -79,10 +79,11 @@ const family = (k: CvKind) => [STUDIES, SHOWS, AWARDS].find((f) => f.includes(k)
 /** The lines to offer, by CV section and newest first. A tie is left out when a line already names its place for that year. */
 export function draftCv(n: GraphNodeImport): Line[] {
   const out = fromCareer(n), told = [...out], hasShows = told.some((l) => SHOWS.includes(l.kind));
-  const rank = (e: GraphEdgeImport) => CV_TIES.indexOf(e.relationship_type) + (e.fecha ? 0 : CV_TIES.length);   // dated first, and the prize before having taken part
+  const rank = (e: GraphEdgeImport) => CV_TIES.indexOf(e.relationship_type) + (e.fecha ? 0 : CV_TIES.length) + (scraped(e) ? 2 * CV_TIES.length : 0);   // scraped last, dated first, and the prize before having taken part
   for (const e of n.edges.filter((x) => !told.length || !scraped(x)).sort((a, b) => rank(a) - rank(b))) {
     const said = fromTie(e), name = fold(e.target_nombre).replace(/ (?:19|20)\d\d$/, ""), year = e.fecha?.match(/^(?:19|20)\d\d/)?.[0] ?? null;
-    const tells = (l: Line) => e.relationship_type !== "premiado_en" || l.kind === "prize" || l.kind === "grant";   // having shown there does not say they won
+    const won = e.relationship_type === "premiado_en" || (e.relationship_type === "premiado_por" && (PRIZE.test(name) || SHOWN_IN.test(name)));   // by an organiser: the line that names it is the fact
+    const tells = (l: Line) => !won || l.kind === "prize" || l.kind === "grant";   // having shown there does not say they won
     if (!said || !name || out.some((l) => tells(l) && sameYear(l.year, year) && (within(name, fold(l.title)) || within(name, fold(l.org ?? ""))))) continue;
     if (hasShows && !year && said.kind === "group") continue;   // a place alone, next to shows with a name and a year
     const evidence = publicLink(e.source ?? null) ?? undefined, post = !!evidence?.includes("/p/");

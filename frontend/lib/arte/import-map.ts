@@ -1,4 +1,6 @@
+import { practice } from "./career";
 import { draftCv } from "./cv-draft";
+import { practiceOf } from "./similarity";
 import type { ArteProfile, CvItem } from "./types";
 
 export interface IgProfile { username: string; full_name?: string; biography?: string; external_url?: string; public_email?: string; follower_count?: number; pk?: string | number }
@@ -22,6 +24,8 @@ export interface DraftProfile {
   returning?: boolean;
   /** Their CV already has lines, perhaps some deleted on purpose: what we found is offered unticked. */
   hasCv?: boolean;
+  /** They were here before: disciplines and themes found now may be ones they took out, so they are offered unselected. */
+  onboarded?: boolean;
   /** Instagram numeric id, so the page can ask for the artist's follows in the background after the draft is shown. */
   igPk?: string;
   warnings: string[];
@@ -108,6 +112,13 @@ export function fichaFromCaption(caption: string): { title?: string; year?: stri
   return out;
 }
 
+const NOT_A_CITY = /^(?:argentina|uruguay|chile|brasil|paraguay|bolivia|per[uú]|colombia|m[eé]xico|espa[nñ]a|francia|italia|alemania|estados unidos|europa|am[eé]rica|latinoam[eé]rica)$|galer[ií]a|museo|premio|beca|artista|escuela|universidad/i;
+/** The city at the start of a scraped "vive en", or nothing when the sentence went on to say something else. The artist sees it in an editable field. */
+function cityFrom(s: string) {
+  const first = s.split(/[,.;]| (?:y|and|donde|desde|por|hace) /)[0].trim().replace(/^la ciudad (?:autónoma )?de /i, "").replace(/(?: (?:de|del|la|las|los|el|do|da))+$/, "");
+  return /^\p{Lu}[\p{L}'’-]*(?:(?: (?:de|del|la|las|los|el|do|da))* \p{Lu}[\p{L}'’-]*)*$/u.test(first) && !NOT_A_CITY.test(first) ? first : undefined;
+}
+
 /** Merge what we could read (graph > site > Instagram) into a draft the artist confirms item by item. */
 export function mapImport(input: { ig?: IgProfile | { error: string }; site?: SiteImport | { error: string }; graphNode?: GraphNodeImport | null; posts?: IgPost[] }): DraftProfile {
   const d: DraftProfile = { profile: {}, texts: {}, cv: [], works: [], graphNodeId: null, warnings: [], sources: [] };
@@ -123,10 +134,15 @@ export function mapImport(input: { ig?: IgProfile | { error: string }; site?: Si
     d.profile.name = g.nombre;
     if (g.extra.nacimiento) d.profile.birth_year = Number(g.extra.nacimiento) || undefined;
     if (g.extra.lugar_nacimiento) d.profile.birth_place = g.extra.lugar_nacimiento;
-    if (g.extra.vive_en) d.profile.base_city = g.extra.vive_en.split(/,| y /)[0].trim();
+    const city = g.categoria === "artista" || g.categoria === "curador" ? practiceOf(g.extra.lectura as Parameters<typeof practiceOf>[0]).city : null;   // only as their own profile says it
+    if (city) d.profile.base_city = city;
+    else if (g.extra.vive_en) d.profile.base_city = cityFrom(g.extra.vive_en);
     if (g.link) d.profile.website = g.link;
     if (g.contact_info.instagram) d.profile.instagram = g.contact_info.instagram;
     if (g.descripcion && g.descripcion.length > 60) d.texts.bio_long = g.descripcion;
+    const does = practice(g, "es");
+    if (does.disciplines.length) d.profile.mediums = does.disciplines;
+    if (does.themes.length) d.profile.themes = does.themes;
     d.cv = draftCv(g);
   }
   // Instagram posts first: that is where an emerging artist's work actually lives, already captioned

@@ -18,6 +18,7 @@ export default function Onboarding() {
   const [paso, setPaso] = useState(-1);
   const [draft, setDraft] = useState<DraftProfile | null>(null);
   const [cvOn, setCvOn] = useState<boolean[]>([]);
+  const [tags, setTags] = useState<{ mediums: string[]; themes: string[] }>({ mediums: [], themes: [] });   // what we found; the draft holds the ones kept
   const [worksOn, setWorksOn] = useState<boolean[]>([]);
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -34,7 +35,8 @@ export default function Onboarding() {
       const d = (await r.json()) as DraftProfile;
       if (!r.ok) throw new Error((d as unknown as { error: string }).error);
       if (nombre && !d.profile.name) d.profile.name = nombre;
-      setDraft(d); setCvOn(d.cv.map((c) => !d.hasCv && !c.unsure)); setWorksOn(d.works.map((_, i) => !d.returning && i < 8));
+      setTags({ mediums: d.profile.mediums ?? [], themes: d.profile.themes ?? [] });
+      setDraft(d.onboarded ? { ...d, profile: { ...d.profile, mediums: [], themes: [] } } : d); setCvOn(d.cv.map((c) => !d.hasCv && !c.unsure)); setWorksOn(d.works.map((_, i) => !d.returning && i < 8));
       // Slow part, in the background while the artist reviews the draft: who they follow seeds Descubrir and Invitar
       if (d.igPk) {
         setFollows(t("Leyendo a quién seguís en Instagram para armar tu escena…", "Reading who you follow on Instagram to build your scene…"));
@@ -66,7 +68,7 @@ export default function Onboarding() {
         <input className="input" placeholder={t("Tu web (ej. tunombre.com)", "Your website (e.g. yourname.com)")} value={web} onChange={(e) => setWeb(e.target.value)} aria-label="Web" />
         <input className="input" placeholder={t("Tu Instagram (ej. @tunombre)", "Your Instagram (e.g. @yourname)")} value={ig} onChange={(e) => setIg(e.target.value)} aria-label="Instagram" />
         <button className="btn btn-primary" disabled={paso >= 0 || (!web && !ig && !nombre)}>{paso >= 0 ? t("Leyendo…", "Reading…") : t("Armar mi perfil", "Build my profile")}</button>
-        <button type="button" className="btn btn-ghost ml-2" onClick={() => setDraft({ profile: { name: nombre }, texts: {}, cv: [], works: [], graphNodeId: null, warnings: [], sources: [] })}>{t("Prefiero cargarlo a mano", "I'd rather fill it in by hand")}</button>
+        <button type="button" className="btn btn-ghost ml-2" onClick={() => { setTags({ mediums: [], themes: [] }); setDraft({ profile: { name: nombre }, texts: {}, cv: [], works: [], graphNodeId: null, warnings: [], sources: [] }); }}>{t("Prefiero cargarlo a mano", "I'd rather fill it in by hand")}</button>
       </form>
       {paso >= 0 && <ol className="mt-8 space-y-2 text-sm">{PASOS.map((p, i) => <li key={p[0]} className={i <= paso ? "" : "muted"}>{i < paso ? "✓" : i === paso ? "…" : "·"} {t(...p)}</li>)}</ol>}
       {error && <p className="mt-4 text-sm text-[var(--warn)]">{say(lang)(error)}</p>}
@@ -88,6 +90,23 @@ export default function Onboarding() {
           </label>
         ))}
       </section>
+
+      {tags.mediums.length + tags.themes.length > 0 && (
+        <section className="card mt-4 p-5">
+          <h2 className="display text-xl">{t("Tu práctica", "Your practice")}</h2>
+          <p className="text-sm muted">{draft.onboarded ? t("Lo leímos en tus publicaciones. Tocá lo que quieras sumar.", "Read in your posts. Tap what you want to add.") : t("Lo leímos en tus publicaciones. Tocá lo que no corresponda para sacarlo.", "Read in your posts. Tap what doesn't belong to leave it out.")}</p>
+          {([["mediums", t("Disciplinas", "Disciplines")], ["themes", t("Temas", "Themes")]] as const).map(([k, l]) => tags[k].length > 0 && (
+            <div key={k} className="mt-3 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={l}>
+              <span className="muted">{l}</span>
+              {tags[k].map((x) => {
+                const on = !!draft.profile[k]?.includes(x);
+                return <button key={x} type="button" aria-pressed={on} className={`pill min-h-9 px-3 ${on ? "" : draft.onboarded ? "opacity-60" : "line-through opacity-50"}`}
+                  onClick={() => setDraft({ ...draft, profile: { ...draft.profile, [k]: tags[k].filter((y) => (y === x ? !on : draft.profile[k]?.includes(y))) } })}>{x}</button>;
+              })}
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="card mt-4 p-5">
         <h2 className="display text-xl">Bio</h2>
