@@ -46,8 +46,20 @@ describe("who can apply", () => {
     expect(lines({ disciplines: ["ceramica", "otra"] }, {}, "en")[0].text).toBe("Disciplines: ceramics and others");
   });
 
+  it("joins nationality and residence when either is enough, as the eligibility check reads them", () => {
+    expect(lines({ nationality: ["ES"], residence: ["ES"] }, { nationality: "artistas españoles", residence: "residentes en España" }))
+      .toEqual([{ key: "nationality", text: "Nacionalidad: España, o residencia en: España", quote: "artistas españoles · residentes en España" }]);
+    expect(lines({ nationality: ["ES"], residence: ["ES"] }, { nationality: "españoles o residentes", residence: "españoles o residentes" })[0].quote).toBe("españoles o residentes");
+    expect(lines({ nationality: ["ANY"], residence: ["AR"] }).map((l) => l.text)).toEqual(["Cualquier nacionalidad", "Residencia en: Argentina"]);
+  });
+
+  it("says when a call is for other disciplines, and skips an age nobody would ask for", () => {
+    expect(lines({ disciplines: ["otra"] }, { disciplines: "obras de teatro" })).toEqual([{ key: "disciplines", text: "Otras disciplinas", quote: "obras de teatro" }]);
+    expect(lines({ age_min: 80 }, { age_min: "Over 80 artists" })).toEqual([]);
+  });
+
   it("is empty when the call says nothing about it", () => {
     expect(lines({})).toEqual([]);
-    expect(lines({ nationality: [], disciplines: ["otra"] })).toEqual([]);
+    expect(lines({ nationality: [] })).toEqual([]);
   });
 });

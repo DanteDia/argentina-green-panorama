@@ -24,6 +24,7 @@ const REQ = (lang: Lang): [keyof Requirements, (v: never) => string][] => {
     ["letter", () => t("Carta de motivación", "Cover letter")], ["cv", () => "CV"], ["bio", () => t("Biografía", "Biography")], ["statement", () => "Statement"],
     ["portfolio", () => "Portfolio / dossier"], ["images_n", (n: number) => t(`${n} imágenes de obra`, `${n} images of work`)], ["pdf_pages_max", (n: number) => t(`PDF de hasta ${n} páginas`, `PDF of up to ${n} pages`)],
     ["pdf_mb_max", (n: number) => t(`Archivo de hasta ${n} MB`, `File of up to ${n} MB`)], ["project", () => t("Proyecto", "Project")], ["budget", () => t("Presupuesto", "Budget")], ["video", () => "Video"],
+    ["fee", (f: { amount: number; currency: string }) => t(`Inscripción: ${f.amount} ${f.currency}`, `Entry fee: ${f.amount} ${f.currency}`)],
   ];
 };
 

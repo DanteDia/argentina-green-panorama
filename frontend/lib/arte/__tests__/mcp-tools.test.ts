@@ -151,6 +151,7 @@ describe("get_call", () => {
     const out = await getCall(db, A, { id: "p1" }, async () => history);
     expect(out.requirements).toEqual({ cv: true, images_n: 5 });
     expect(out.unknown).toEqual({ eligibility: "We have not read its guidelines yet: check the official guidelines." });   // an empty list is not "anyone can apply"
+    expect(out.guidelines_read).toBe(false);
     expect(out.jury).toEqual({ year: "2025", people: [{ name: "Jurado Uno", context: ["Curó X"] }] });
     expect(out.url).toBe("https://industriesverified.com/arte/oportunidades/p1");
     expect(calls.some((c) => c.table === "arte_private")).toBe(false);

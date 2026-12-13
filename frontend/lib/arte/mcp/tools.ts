@@ -13,7 +13,7 @@ import { webLink } from "../guards";
 import { loadHistory as loadHistoryDefault } from "../history-data";
 import { fetchImage } from "./fetch-image";
 import { issueUploadCode, UPLOAD_MINUTES } from "./upload";
-import { unknownText } from "../rules";
+import { pageRead, unknownText } from "../rules";
 import { fitsDiscipline, rankPrograms } from "../match";
 import type { CvKind, Program } from "../types";
 import { UNTITLED, YEAR } from "../works";
@@ -250,7 +250,8 @@ export async function getCall(db: SupabaseClient, userId: string, input: z.infer
   return {
     id: p.id, name: p.name, type: p.type, organizer: p.organizer, country: p.country, discipline: p.discipline,
     description: p.description, benefit: p.benefit, eligibility: p.eligibility, requirements: p.requirements,
-    // what we do not know, in words: an empty object would read as "no conditions"
+    // what we do not know, in words: an empty object would read as "no conditions". Unread guidelines may ask for more than is listed
+    guidelines_read: pageRead(p),
     unknown: Object.fromEntries((["eligibility", "requirements"] as const).filter((k) => !Object.keys(p[k] ?? {}).length).map((k) => [k, unknownText(p, "en")])),
     opens_at: p.opens_at, closes_at: p.closes_at, state: programState(p, new Date()).text, window_text: p.window_text, cost: p.cost,
     official_url: p.url, url: `${SITE}/arte/oportunidades/${encodeURIComponent(p.id)}`,

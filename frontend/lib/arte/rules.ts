@@ -7,7 +7,7 @@ type Rules = Pick<Program, "eligibility" | "evidence">;
 export type Condition = { key: "nationality" | "residence" | "age" | "disciplines" | "career_stage"; text: string; quote?: string };
 
 /** The pipeline read the call's own page (escena-arte, bases.py): what is missing was looked for there. */
-const pageRead = (p: Pick<Program, "evidence">) => !!p.evidence?.bases_leidas;
+export const pageRead = (p: Pick<Program, "evidence">) => !!p.evidence?.bases_leidas;
 
 export function unknownText(p: Pick<Program, "evidence">, lang: Lang): string {
   const t = tr(lang);
@@ -37,12 +37,18 @@ export function whoCanApply(p: Rules, lang: Lang): Condition[] {
     const shown = cs.includes("AR") ? 1 : 3, rest = list.length - shown;
     return `${list.slice(0, shown).join(", ")} ${t(`y ${rest} países más`, `and ${rest} more countries`)}`;
   };
-  if (e.nationality?.length) add("nationality", e.nationality.includes("ANY") ? t("Cualquier nacionalidad", "Any nationality") : `${t("Nacionalidad", "Nationality")}: ${countries(e.nationality)}`);
-  if (e.residence?.length) add("residence", `${t("Residencia en", "Living in")}: ${countries(e.residence)}`);
-  if (e.age_min || e.age_max) add("age", e.age_min && e.age_max ? t(`De ${e.age_min} a ${e.age_max} años`, `${e.age_min} to ${e.age_max} years old`)
-    : e.age_min ? t(`Desde ${e.age_min} años`, `From ${e.age_min} years old`) : t(`Hasta ${e.age_max} años`, `Up to ${e.age_max} years old`), p.evidence?.age_max ?? p.evidence?.age_min);
+  const from = e.nationality?.length && !e.nationality.includes("ANY") ? e.nationality : null;
+  if (from && e.residence?.length) {   // either one is enough (checkEligibility)
+    const quotes = [...new Set([p.evidence?.nationality, p.evidence?.residence].filter(Boolean))].join(" · ");
+    add("nationality", `${t("Nacionalidad", "Nationality")}: ${countries(from)}, ${t("o residencia en", "or living in")}: ${countries(e.residence)}`, quotes || undefined);
+  } else if (e.nationality?.length) add("nationality", e.nationality.includes("ANY") ? t("Cualquier nacionalidad", "Any nationality") : `${t("Nacionalidad", "Nationality")}: ${countries(e.nationality)}`);
+  if (e.residence?.length && !from) add("residence", `${t("Residencia en", "Living in")}: ${countries(e.residence)}`);
+  const least = e.age_min && e.age_min < 60 ? e.age_min : 0;   // "Over 80 artists" was read as an age
+  if (least || e.age_max) add("age", least && e.age_max ? t(`De ${least} a ${e.age_max} años`, `${least} to ${e.age_max} years old`)
+    : least ? t(`Desde ${least} años`, `From ${least} years old`) : t(`Hasta ${e.age_max} años`, `Up to ${e.age_max} years old`), p.evidence?.age_max ?? p.evidence?.age_min);
   const kinds = (e.disciplines ?? []).flatMap((d) => (Object.hasOwn(DISCIPLINES, d) ? [DISCIPLINES[d][lang === "en" ? 1 : 0]] : []));
   if (kinds.length) add("disciplines", `${t("Disciplinas", "Disciplines")}: ${kinds.join(", ")}${e.disciplines!.includes("otra") ? t(" y otras", " and others") : ""}`);
+  else if (e.disciplines?.includes("otra")) add("disciplines", t("Otras disciplinas", "Other disciplines"));
   if (e.career_stage?.length) add("career_stage", `${t("Momento de carrera", "Career stage")}: ${e.career_stage.map((s) => STAGES[s]?.[lang === "en" ? 1 : 0] ?? s).join(", ")}`);
   return out;
 }
