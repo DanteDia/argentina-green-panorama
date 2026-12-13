@@ -1,8 +1,12 @@
+import { DISCIPLINES } from "./disciplines";
+import { nextVenues, stage, type Scene } from "./next-step";
 import type { ArteProfile } from "./types";
 
 export interface GNode { id: string; name: string; kind: string; text: string }
 export interface GEdge { source: string; target: string }
-export interface DiscoverCtx { profile: ArteProfile; myNodeId: string | null; follows: string[]; nodes: GNode[]; edges: GEdge[] }
+export interface DiscoverCtx { profile: ArteProfile; myNodeId: string | null; follows: string[]; nodes: GNode[]; edges: GEdge[];
+  /** Who showed where and who works alike; without it the lists fall back to follows, shared places and themes. */
+  scene?: Scene }
 export interface Affine { nodeId: string; name: string; kind: string; reasons: string[]; score: number }
 
 export const VENUES = new Set(["galeria", "museo", "institucion", "fundacion", "programa", "espacio", "centro_cultural"]);
@@ -26,25 +30,36 @@ function index(ctx: DiscoverCtx) {
 
 const done = (xs: Affine[]) => xs.filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
-/** Artists close to you: followed on Instagram > same venues > shared themes. */
+/** Artists close to you: the same disciplines, followed on Instagram, same venues, shared themes. */
 export function affineArtists(ctx: DiscoverCtx): Affine[] {
   const { byId, nb, sharedThemes, follows, mine } = index(ctx);
-  return done(ctx.nodes.filter((n) => n.kind === "artista" && n.id !== ctx.myNodeId).map((n) => {
+  return done(ctx.nodes.filter((n) => n.kind === "artista" && n.id !== ctx.myNodeId && n.id !== ctx.profile.node_id).map((n) => {
     const reasons: string[] = [];
     let score = 0;
+    const alike = ctx.scene?.similar.get(n.id);
+    if (alike) { score += 100 * alike.score * stage(ctx.scene!.since, ctx.scene!.shows.inicio[n.id]); reasons.push(`también trabaja en ${alike.disciplines.map((d) => DISCIPLINES[d][0]).join(", ")}`); }
     if (follows.has(n.id)) { score += 50; reasons.push("lo seguís en Instagram"); }
     const venues = [...(nb.get(n.id) ?? [])].filter((v) => mine.has(v) && VENUES.has(byId.get(v)?.kind ?? ""));
     for (const v of venues.slice(0, 3)) { const x = byId.get(v)!; score += 15; reasons.push(`comparten ${KIND_LABEL[x.kind]} ${x.name}`); }
     const t = sharedThemes(n);
     if (t.length) { score += 5 * t.length; reasons.push(`temas en común: ${t.join(", ")}`); }
+    if (score) score += 60 * (ctx.scene?.cerca[n.id] ?? 0);   // who follows whom only orders: without a reason to say, nobody is named
     return { nodeId: n.id, name: n.name, kind: n.kind, reasons, score };
   }));
 }
 
-/** Venues to approach: where artists you follow show, minus the ones you already work with. */
+/** Discover is for finding: the artists you do not follow yet come first. */
+export function discoverArtists(ctx: DiscoverCtx): Affine[] {
+  const all = affineArtists(ctx), follows = new Set(ctx.follows);
+  return [...all.filter((a) => !follows.has(a.nodeId)), ...all.filter((a) => follows.has(a.nodeId))];
+}
+
+/** Venues to approach: where artists of a similar practice showed lately, then where artists you follow show, minus the ones you already work with. */
 export function affineVenues(ctx: DiscoverCtx): Affine[] {
   const { nb, sharedThemes, follows, mine } = index(ctx);
-  return done(ctx.nodes.filter((n) => VENUES.has(n.kind) && !mine.has(n.id)).map((n) => {
+  const next = new Map(ctx.scene ? nextVenues(ctx.scene, mine).map((v) => [v.id, v]) : []);
+  const same = (id: string) => ctx.scene?.shows.iguales[id] ?? id, worked = new Set([...mine].map(same));
+  return done(ctx.nodes.filter((n) => VENUES.has(n.kind) && !mine.has(n.id) && !worked.has(same(n.id))).map((n) => {
     const reasons: string[] = [];
     let score = 0;
     if (follows.has(n.id)) { score += 30; reasons.push("la seguís en Instagram"); }
@@ -52,8 +67,18 @@ export function affineVenues(ctx: DiscoverCtx): Affine[] {
     if (seguidos) { score += 10 * seguidos; reasons.unshift(seguidos > 1 ? `expusieron ${seguidos} artistas que seguís` : "expuso 1 artista que seguís"); }
     const t = sharedThemes(n);
     if (t.length) { score += 3 * t.length; reasons.push(`temas en común: ${t.join(", ")}`); }
+    const reached = next.get(n.id);
+    if (reached) { score += 100 * reached.score; reasons.unshift(reached.reason); }
     return { nodeId: n.id, name: n.name, kind: n.kind, reasons, score };
   }));
+}
+
+/** For the Discover page: first the places artists like this one reached, in that order; then the ones that are only followed or share a theme. */
+export function discoverVenues(ctx: DiscoverCtx): Affine[] {
+  const all = affineVenues(ctx);
+  if (!ctx.scene) return all;
+  const at = new Map(nextVenues(ctx.scene, index(ctx).mine).map((v, i) => [v.id, i]));
+  return [...all.filter((v) => at.has(v.nodeId)).sort((a, b) => at.get(a.nodeId)! - at.get(b.nodeId)!), ...all.filter((v) => !at.has(v.nodeId))];
 }
 
 const PEOPLE = new Set(["persona", "curador", "coleccionista", "gestor"]);

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/arte/supabase-server";
 import { loadStudio } from "@/lib/arte/data";
 import { loadDiscover } from "@/lib/arte/discover-data";
-import { affineArtists, affineVenues, sceneBlurb, type Affine } from "@/lib/arte/discover";
+import { discoverArtists, discoverVenues, sceneBlurb, type Affine } from "@/lib/arte/discover";
 import { asLang, tr, type Lang } from "@/lib/arte/i18n";
 import { say } from "@/lib/arte/en";
 
@@ -36,20 +36,20 @@ export default async function Descubrir({ params }: { params: Promise<{ lang: st
   const { user, supabase } = await requireUser();
   const studio = await loadStudio(supabase, user.id);
   if (!studio.profile) redirect("/arte/onboarding");
-  const ctx = await loadDiscover(supabase, user.id, studio.profile, studio.cv);
-  const artists = affineArtists(ctx).slice(0, 24);
-  const venues = affineVenues(ctx).slice(0, 16);
+  const ctx = await loadDiscover(supabase, user.id, studio.profile, studio.cv, true);
+  const artists = discoverArtists(ctx).slice(0, 24);
+  const venues = discoverVenues(ctx).slice(0, 16);
   // every stored follow, matched to the scene graph or not: an artist whose follows are simply not in the graph is not asked again as if nothing was read
   const { count } = await supabase.from("arte_follows").select("handle", { count: "exact", head: true }).eq("user_id", user.id);
   const storedFollows = count ?? 0;
-  const vacio = !ctx.follows.length && !studio.profile.node_id && !studio.profile.themes.length;
+  const vacio = !ctx.follows.length && !studio.profile.themes.length && !artists.length && !venues.length;
 
   return (
     <div className="max-w-5xl">
       <p className="eyebrow">{t("Descubrir", "Discover")}</p>
       <h1 className="display mt-2 text-4xl">{t("Tu escena", "Your scene")}</h1>
-      <p className="mt-2 muted">{t("Artistas y espacios cercanos a tu práctica, a partir de a quién seguís, dónde expusiste y de qué trata tu obra.", "Artists and spaces close to your practice, based on who you follow, where you have shown and what your work is about.")}</p>
-      {vacio && <p className="card mt-6 p-5 text-sm">{t("Cargá tu Instagram y los temas de tu obra en tu", "Add your Instagram and the themes of your work to your")} <Link href="/arte/perfil" className="underline">{t("perfil", "profile")}</Link> {t("para ver recomendaciones.", "to see recommendations.")}</p>}
+      <p className="mt-2 muted">{t("Artistas y espacios cercanos a tu práctica, a partir de tus disciplinas, de a quién seguís, dónde expusiste y de qué trata tu obra.", "Artists and spaces close to your practice, based on your disciplines, who you follow, where you have shown and what your work is about.")}</p>
+      {vacio && <p className="card mt-6 p-5 text-sm">{t("Cargá tu Instagram, tus disciplinas y los temas de tu obra en tu", "Add your Instagram, your disciplines and the themes of your work to your")} <Link href="/arte/perfil" className="underline">{t("perfil", "profile")}</Link> {t("para ver recomendaciones.", "to see recommendations.")}</p>}
       {!storedFollows && studio.profile.instagram && (
         <div className="card mt-6 flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
           <span>{t("Todavía no sabemos a quién seguís. Con eso encontramos los espacios y artistas más cercanos a vos.", "We don't know who you follow yet. With that we find the spaces and artists closest to you.")}</span><FollowsButton />

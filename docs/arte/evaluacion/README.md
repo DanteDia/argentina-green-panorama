@@ -11,6 +11,9 @@ scores what they get. Everything runs on the local database; nothing calls a pai
      npx vitest run scripts/evaluar/run.eval.ts --config scripts/evaluar/vitest.config.ts --maxWorkers=1
    ```
 
+   Discover also reads the files the pipeline publishes. Write them with its `publicar_r2.py --carpeta <folder>` (against the local
+   database) and add `NODE_ENV=development R2_LOCAL_DIR=<folder>` to the command; without them it falls back to follows alone.
+
    It writes `antes.json`, and `muestra.json` with the 20 artists: later runs in the same folder measure the same people.
    `EVAL_DAY` is the day the calls are judged on; it stays 2026-12-12 so both runs see the same calls open.
 3. Judge every item in `antes-veredictos.json` (`"artist|list|item": { "ok": true | false | null, "why": "" }`; null is doubtful)
