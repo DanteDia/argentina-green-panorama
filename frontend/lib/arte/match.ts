@@ -55,8 +55,12 @@ function onlyFor(prog: Program): string[] {
 const named = (keys: string[]) => new Intl.ListFormat("es", { type: "disjunction" }).format(keys.map((k) => DISCIPLINES[k][0]));
 const NO_VISUAL = /literatura|novela|poes[ií]a|m[uú]sica|danza|teatro|esc[eé]nic|dramaturg|coreograf|cine documental|guion/i;
 const DIGITAL = /digital|tecnolog|new media|nuevos medios|interactiv|c[oó]digo|software|algor|dato|data|\bia\b|inteligencia artificial|virtual|net\.?art|electr[oó]nic|bioarte|sonoro|instalaci/i;
-// What may be called art and technology in a sentence. DIGITAL is wider on purpose (it only scores): "instalación" and "candidatos" match it
+// What may be called art and technology in a sentence. DIGITAL and digital_focus are wider on purpose (they only score): "instalación" matches,
+// and so does a call that is merely online. So the call's own words must say it ("virtual" or "digital" alone do
+// not), unless a person set the flag: those come from the curated list.
 const TECH = /digital|tecnolog|technolog|new media|nuevos medios|interactiv|c[oó]digo|software|algor[ií]t|\bdat(?:os?|a)\b|\bia\b|inteligencia artificial|virtual|net\.?art|electr[oó]nic|bioarte|sonoro/i;
+const TECH_CALL = /tecnolog[ií]|technolog|new media|nuevos medios|medios digitales|arte digital|digital arts?\b|multimedia|interactiv|algor[ií]tm|inteligencia artificial|artificial intelligence|realidad virtual|virtual reality|net\.?art|arte electr[oó]nic|electronic art|bioart/i;
+const aboutTech = (p: Program) => TECH_CALL.test(p.name) || (!!p.digital_focus && (/^curaduría/.test(p.source ?? "") || TECH_CALL.test(p.description ?? "")));
 // Words that say nothing about a practice: every call and every bio has them, in Spanish or English
 const STOP = new Set(("para como sobre entre desde hasta donde cuando porque esta este estos estas tiene tienen artistas artista obra obras convocatoria "
   + "programa programas abierta abierto arte artes visual visuales the and for with from that this "
@@ -141,7 +145,7 @@ export function scoreProgram(ctx: MatchContext, prog: Program): Pick<Ranked, "sc
   const work = p.mediums.join(" ") + " " + p.themes.join(" "), artistDigital = DIGITAL.test(work);
   if (prog.digital_focus || DIGITAL.test(progText)) {
     score += artistDigital ? 10 : 3;
-    if (TECH.test(work) && (prog.digital_focus || TECH.test(`${prog.name} ${prog.discipline}`))) reasons.push("Tiene foco en arte y tecnología, como tu obra");
+    if (TECH.test(work) && aboutTech(prog)) reasons.push("Tiene foco en arte y tecnología, como tu obra");
   } else if (!artistDigital) score += 5;
 
   // fit · themes

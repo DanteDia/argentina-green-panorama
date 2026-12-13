@@ -139,12 +139,23 @@ describe("bestReason", () => {
 
   it("says art and technology only when both are: an installation is not technology, nor is a 'candidato' data", () => {
     const said = (mediums: string[], o: Parameters<typeof programa>[0]) => rankPrograms(ctx({ profile: perfil({ mediums, themes: [] }) }), [programa(o)])[0];
-    const tech = { digital_focus: true };
+    const tech = { digital_focus: true, description: "Residencia de arte y tecnología." };
     expect(said(["arte textil", "instalación"], tech).reasons.join()).not.toContain("tecnología");
     expect(said(["arte digital"], { description: "Los candidatos presentan una instalación." }).reasons.join()).not.toContain("tecnología");
+    // [real call] flagged by the pipeline only because it is held online
+    expect(said(["arte digital"], { name: "MANGLAR", digital_focus: true, discipline: "Artes Visuales · Arte y tecnología", description: "Convocatoria para el Programa MANGLAR Virtual 2027" }).reasons.join()).not.toContain("tecnología");
+    expect(said(["arte digital"], { name: "Prix Ars Electronica", digital_focus: true, source: "curaduría + verificación web" }).reasons.join()).toContain("tecnología");
     expect(said(["arte digital"], tech).reasons).toContain("Tiene foco en arte y tecnología, como tu obra");
     expect(said(["instalación"], tech).score).toBe(said(["arte digital"], tech).score);   // only the sentence: the weights were tested as they are
   });
+
+  it.each([
+    [/^Conecta con tu obra: archivo/, { profile: perfil({ mediums: [], themes: ["archivo"], career_stage: "established" }), statement: "memoria barrio costura familia" }, { description: "Obras sobre archivo." }],
+    [/^Tiene foco/, { profile: perfil({ mediums: ["arte digital"], themes: [] }) }, { name: "Premio de Arte Digital" }],
+    [/^Programa de referencia/, {}, { name: "Rijksakademie Residency" }],
+    [/^Referencia en la escena/, {}, { name: "Premio Klemm", organizer: "Fundación Klemm" }],
+    [/^Sin costo/, {}, { cost: "free" as const }],
+  ])("recognises the sentence as the ranking writes it: %s", (want, c, o) => { expect(best(ctx(c), o)).toMatch(want); });
 
   it("is null when the only thing to say is when it closes or that it is not for them", () => {
     expect(bestReason(["Cierra hoy", "Abre pronto: podés prepararla con tiempo", "Es de danza, no de artes visuales"])).toBeNull();
