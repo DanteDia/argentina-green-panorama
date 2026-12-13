@@ -17,7 +17,7 @@ export function unknownText(p: Pick<Program, "evidence">, lang: Lang): string {
 /** How long it takes to prepare. A minimum while nobody read the whole rules: there may be more to send. */
 export function effortText(days: number | null, p: Pick<Program, "evidence">, lang: Lang): string {
   const t = tr(lang);
-  if (days === null) return t("no lo dice", "not stated");
+  if (days === null) return pageRead(p) ? t("no lo dice", "not stated") : t("sin leer todavía", "not read yet");
   return pageRead(p) ? t(`~${days} días`, `~${days} days`) : t(`al menos ~${days} días`, `at least ~${days} days`);
 }
 
@@ -42,7 +42,7 @@ export function whoCanApply(p: Rules, lang: Lang): Condition[] {
   if (e.age_min || e.age_max) add("age", e.age_min && e.age_max ? t(`De ${e.age_min} a ${e.age_max} años`, `${e.age_min} to ${e.age_max} years old`)
     : e.age_min ? t(`Desde ${e.age_min} años`, `From ${e.age_min} years old`) : t(`Hasta ${e.age_max} años`, `Up to ${e.age_max} years old`), p.evidence?.age_max ?? p.evidence?.age_min);
   const kinds = (e.disciplines ?? []).flatMap((d) => (Object.hasOwn(DISCIPLINES, d) ? [DISCIPLINES[d][lang === "en" ? 1 : 0]] : []));
-  if (kinds.length) add("disciplines", `${t("Disciplinas", "Disciplines")}: ${kinds.join(", ")}`);
+  if (kinds.length) add("disciplines", `${t("Disciplinas", "Disciplines")}: ${kinds.join(", ")}${e.disciplines!.includes("otra") ? t(" y otras", " and others") : ""}`);
   if (e.career_stage?.length) add("career_stage", `${t("Momento de carrera", "Career stage")}: ${e.career_stage.map((s) => STAGES[s]?.[lang === "en" ? 1 : 0] ?? s).join(", ")}`);
   return out;
 }
