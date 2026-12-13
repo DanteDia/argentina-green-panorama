@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { closestFirst, edgesAmong, edgesTouching } from "../discover-data";
+import { en } from "../en";
 import { affineArtists, affinePeople, affineVenues, sceneBlurb, yourVenues, type DiscoverCtx } from "../discover";
 import { perfil } from "./fixtures";
 
@@ -59,6 +61,58 @@ describe("affineVenues wording", () => {
   });
 });
 
+describe("independent spaces and cultural centres", () => {
+  const c = ctx({ follows: ["a1"], nodes: [...ctx().nodes, { id: "e1", name: "Taller Abierto", kind: "espacio", text: "" }, { id: "c1", name: "Recoleta", kind: "centro_cultural", text: "" }],
+    edges: [...ctx().edges, { source: "a1", target: "e1" }, { source: "a1", target: "c1" }] });
+
+  it("are recommended like galleries", () => {
+    expect(affineVenues(c).map((v) => v.nodeId).sort()).toEqual(["c1", "e1", "g2"]);
+  });
+
+  it("are named by their kind, in both languages", () => {
+    const mine = { ...c, edges: [{ source: "me", target: "e1" }, { source: "a2", target: "e1" }, { source: "me", target: "c1" }, { source: "a2", target: "c1" }] };
+    const reasons = affineArtists(mine).find((a) => a.nodeId === "a2")!.reasons;
+    expect(reasons).toEqual(["comparten espacio Taller Abierto", "comparten centro cultural Recoleta"]);
+    expect(reasons.map(en)).toEqual(["you share the space Taller Abierto", "you share the cultural centre Recoleta"]);
+    expect(yourVenues(mine).flatMap((v) => v.reasons)).toEqual(["ya trabajaste con este centro cultural", "ya trabajaste con este espacio"]);
+    expect(["ya trabajaste con esta galería", "expuso 1 artista que seguís", "expusieron 3 artistas que seguís"].map(en)).toEqual(["you already worked with this gallery", "1 artist you follow showed there", "3 artists you follow showed there"]);
+  });
+});
+
+describe("edgesTouching", () => {
+  it("reads every page in a fixed order: a cut result changed the recommendations between two visits", async () => {
+    const rows = Array.from({ length: 2300 }, (_, i) => ({ source_id: "a", target_id: `t${i}` }));
+    const orders: string[] = [];
+    const q = { select: () => q, or: () => q, order: (c: string) => { orders.push(c); return q; }, range: async (a: number, b: number) => ({ data: rows.slice(a, Math.min(b + 1, a + 1000)), error: null }) };
+    const edges = await edgesTouching({ from: () => q } as never, ["a"]);
+    expect(edges).toHaveLength(2300);
+    expect(new Set(orders)).toEqual(new Set(["id"]));
+  });
+
+  it("keeps each address short: for an artist who follows 200 accounts the server answered 'URI too long', read as no ties at all", async () => {
+    const asked: string[] = [];
+    const q = { select: () => q, or: (f: string) => { asked.push(f); return q; }, order: () => q, range: async () => ({ data: [], error: null }) };
+    await edgesTouching({ from: () => q } as never, Array.from({ length: 200 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`));
+    expect(Math.max(...asked.map((f) => encodeURIComponent(f).length))).toBeLessThan(6000);
+  });
+});
+
+describe("closestFirst", () => {
+  it("keeps the artist's own ties, then whoever is tied to most of the accounts they follow, when not everybody fits", () => {
+    const hop1 = [{ source: "f1", target: "once" }, { source: "f1", target: "twice" }, { source: "f2", target: "twice" }, { source: "f2", target: "also" }];
+    expect(closestFirst(["f1", "f2"], hop1, [{ source: "peer", target: "mine" }])).toEqual(["f1", "f2", "peer", "mine", "twice", "also", "once"]);
+  });
+});
+
+describe("edgesAmong", () => {
+  it("reads the ties between two recommended nodes, which no list of the artist's own ties has", async () => {
+    const asked: [string, string[]][] = [];
+    const q = { select: () => q, in: (c: string, ids: string[]) => { asked.push([c, ids]); return q; }, order: () => q, range: async () => ({ data: [{ source_id: "t", target_id: "g" }], error: null }) };
+    expect(await edgesAmong({ from: () => q } as never, ["t", "g"])).toEqual([{ source: "t", target: "g" }]);
+    expect(asked).toEqual([["source_id", ["t", "g"]], ["target_id", ["t", "g"]]]);
+  });
+});
+
 describe("affinePeople", () => {
   const people = (follows: string[]) => ctx({
     follows,
@@ -73,6 +127,7 @@ describe("affinePeople", () => {
   it("suggests collectors you follow and people tied to your spaces or to artists you follow", () => {
     const r = affinePeople(people(["c1", "p2", "a1"]));
     expect(r.map((x) => x.nodeId).sort()).toEqual(["c1", "p1", "p3"]);
+    expect(en(r.find((x) => x.nodeId === "c1")!.reasons[0])).toBe("you follow them on Instagram");
     expect(r.find((x) => x.nodeId === "p1")!.reasons).toContain("vínculo con galería Acéfala");
     expect(r.find((x) => x.nodeId === "p3")!.reasons).toContain("conexión con 1 artista que seguís");
   });

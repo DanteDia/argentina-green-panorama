@@ -10,7 +10,7 @@ const MONTH: Record<string, string> = { enero: "January", febrero: "February", m
 const day = (s: string) => s.replace(/\b(\d{1,2}) (ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)\.?(?![\p{L}])/gu, (_, d, m) => `${MON[m]} ${d}`);
 
 // the third element marks a dates.ts sentence: only there are "15 dic" and month names dates and not part of a name
-const KIND = { galería: "gallery", museo: "museum", institución: "institution", fundación: "foundation", programa: "program" };
+const KIND = { galería: "gallery", museo: "museum", institución: "institution", fundación: "foundation", programa: "program", espacio: "space", "centro cultural": "cultural centre" };
 const IMPORT_ERR: Record<string, string> = { "no existe esa cuenta": "no such account", "Instagram no respondió": "Instagram did not respond", "usuario inválido": "invalid username", "Instagram no configurado en este entorno": "Instagram not set up here", "URL inválida": "invalid URL", "no responde": "not responding" };
 
 const RULES: [RegExp, string, boolean?][] = [
@@ -81,10 +81,12 @@ const RULES: [RegExp, string, boolean?][] = [
   [/^Llegaste al límite de borradores con IA por hoy\. Mañana podés seguir\.$/, "You reached today's limit of AI drafts. You can continue tomorrow."],
   [/^No pudimos generarlo ahora\. Probá de nuevo en un momento\.$/, "We couldn't generate it now. Try again in a moment."],
   // discover.ts: why a space or artist is close to you
-  [/^lo seguís en Instagram$/, "you follow them on Instagram"], [/^la seguís en Instagram$/, "you follow it on Instagram"],
-  [/^comparten (galería|museo|institución|fundación|programa) (.+)$/, "you share the §k$1 $2"],
-  [/^vínculo con (galería|museo|institución|fundación|programa) (.+)$/, "linked to the §k$1 $2"],
+  [/^seguís a esta persona en Instagram$/, "you follow them on Instagram"], [/^lo seguís en Instagram$/, "you follow them on Instagram"], [/^la seguís en Instagram$/, "you follow it on Instagram"],
+  [/^comparten (galería|museo|institución|fundación|programa|espacio|centro cultural) (.+)$/, "you share the §k$1 $2"],
+  [/^vínculo con (galería|museo|institución|fundación|programa|espacio|centro cultural) (.+)$/, "linked to the §k$1 $2"],
   [/^temas en común: (.+)$/, "themes in common: $1"],
+  [/^ya trabajaste con est[ea] (galería|museo|institución|fundación|programa|espacio|centro cultural)$/, "you already worked with this §k$1"],
+  [/^expuso 1 artista que seguís$/, "1 artist you follow showed there"], [/^expusieron (\d+) artistas que seguís$/, "$1 artists you follow showed there"],
   [/^conexión con (\d+) artistas? que seguís$/, "connected to $1 artist(s) you follow"],
   // the import routes: what the onboarding and Descubrir show when Instagram or a website can't be read
   [/^Ya lo intentamos hace unos minutos\. Probá de nuevo en un rato\.$/, "We already tried a few minutes ago. Try again in a while."],
@@ -117,7 +119,7 @@ export function en(s: string): string {
   for (const [re, to, date] of RULES) {
     if (!re.test(s)) continue;
     // §k marks the kind of place in the two discover rules: the place's own name after it is left alone
-    const out = s.replace(re, to).replace(/§k(galería|museo|institución|fundación|programa)/, (_, k: string) => (KIND as Record<string, string>)[k])
+    const out = s.replace(re, to).replace(/§k(galería|museo|institución|fundación|programa|espacio|centro cultural)/, (_, k: string) => (KIND as Record<string, string>)[k])
       .replace(/\((no existe esa cuenta|Instagram no respondió|usuario inválido|Instagram no configurado en este entorno|URL inválida|no responde)\)/, (_, m: string) => `(${IMPORT_ERR[m]})`);
     if (!date) return out;
     return day(out)

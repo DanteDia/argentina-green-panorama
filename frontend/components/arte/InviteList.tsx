@@ -6,7 +6,7 @@ import { useLang, useTr } from "./LangProvider";
 import { say } from "@/lib/arte/en";
 import { contactOf, gmailComposeUrl, inviteText, instagramDmUrl, type Contact, type Show } from "@/lib/arte/invite";
 
-const KIND: Record<string, [string, string]> = { galeria: ["Galería", "Gallery"], museo: ["Museo", "Museum"], institucion: ["Institución", "Institution"], fundacion: ["Fundación", "Foundation"], programa: ["Programa", "Program"], artista: ["Artista", "Artist"], persona: ["Persona", "Person"], curador: ["Curaduría", "Curator"], coleccionista: ["Coleccionista", "Collector"], gestor: ["Gestión cultural", "Cultural manager"] };
+const KIND: Record<string, [string, string]> = { galeria: ["Galería", "Gallery"], museo: ["Museo", "Museum"], institucion: ["Institución", "Institution"], fundacion: ["Fundación", "Foundation"], espacio: ["Espacio", "Space"], centro_cultural: ["Centro cultural", "Cultural centre"], programa: ["Programa", "Program"], artista: ["Artista", "Artist"], persona: ["Persona", "Person"], curador: ["Curaduría", "Curator"], coleccionista: ["Coleccionista", "Collector"], gestor: ["Gestión cultural", "Cultural manager"] };
 
 export interface Guest { nodeId: string | null; name: string; kind: string; reasons: string[]; contact: Contact }
 export interface Sent { id: string; name: string; email: string | null; instagram: string | null }

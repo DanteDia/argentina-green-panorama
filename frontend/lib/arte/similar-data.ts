@@ -20,7 +20,7 @@ const READING = "disciplinas:extra->lectura->disciplinas, temas:extra->lectura->
 const PAGE = 1000;   // PostgREST's cap
 
 /** Every row of a query, page by page: a cut result would drop artists at random. */
-async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, pages: number): Promise<T[]> {
+export async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, pages: number): Promise<T[]> {
   const out: T[] = [];
   for (let i = 0; i < pages; i++) {
     const { data, error } = await page(i * PAGE, (i + 1) * PAGE - 1);
