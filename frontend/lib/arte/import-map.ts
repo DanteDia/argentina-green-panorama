@@ -24,6 +24,8 @@ export interface DraftProfile {
   returning?: boolean;
   /** Their CV already has lines, perhaps some deleted on purpose: what we found is offered unticked. */
   hasCv?: boolean;
+  /** They were here before: disciplines and themes found now may be ones they took out, so they are offered unselected. */
+  onboarded?: boolean;
   /** Instagram numeric id, so the page can ask for the artist's follows in the background after the draft is shown. */
   igPk?: string;
   warnings: string[];
@@ -110,8 +112,12 @@ export function fichaFromCaption(caption: string): { title?: string; year?: stri
   return out;
 }
 
-/** The city at the start of a scraped "vive en", or nothing when the sentence went on to say something else. */
-const cityFrom = (s: string) => s.split(/,| y | donde | desde | por /)[0].trim().replace(/^la ciudad (?:autónoma )?de /i, "").match(/^\p{Lu}[\p{L}.'’()-]*(?: (?:\p{Lu}[\p{L}.'’()-]*|\(\p{L}+\)|de|del|la|las|los|el|do|da))*$/u)?.[0];
+const NOT_A_CITY = /^(?:argentina|uruguay|chile|brasil|paraguay|bolivia|per[uú]|colombia|m[eé]xico|espa[nñ]a|francia|italia|alemania|estados unidos|europa|am[eé]rica|latinoam[eé]rica)$|galer[ií]a|museo|premio|beca|artista|escuela|universidad/i;
+/** The city at the start of a scraped "vive en", or nothing when the sentence went on to say something else. The artist sees it in an editable field. */
+function cityFrom(s: string) {
+  const first = s.split(/[,.;]| (?:y|and|donde|desde|por|hace) /)[0].trim().replace(/^la ciudad (?:autónoma )?de /i, "").replace(/(?: (?:de|del|la|las|los|el|do|da))+$/, "");
+  return /^\p{Lu}[\p{L}'’-]*(?:(?: (?:de|del|la|las|los|el|do|da))* \p{Lu}[\p{L}'’-]*)*$/u.test(first) && !NOT_A_CITY.test(first) ? first : undefined;
+}
 
 /** Merge what we could read (graph > site > Instagram) into a draft the artist confirms item by item. */
 export function mapImport(input: { ig?: IgProfile | { error: string }; site?: SiteImport | { error: string }; graphNode?: GraphNodeImport | null; posts?: IgPost[] }): DraftProfile {

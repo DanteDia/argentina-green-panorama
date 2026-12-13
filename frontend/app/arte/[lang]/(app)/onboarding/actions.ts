@@ -13,7 +13,8 @@ import type { ArteProfile } from "@/lib/arte/types";
  *  the graph node is re-matched here, existing data is never blanked, images go through the SSRF-safe fetch. */
 export async function applyDraft(d: DraftProfile) {
   const { user, supabase } = await requireUser();
-  const { data: existing } = await supabase.from("arte_profiles").select("*").eq("user_id", user.id).maybeSingle();
+  const { data: existing, error: readError } = await supabase.from("arte_profiles").select("*").eq("user_id", user.id).maybeSingle();
+  if (readError) throw new Error(readError.message);   // without it the draft would replace what they wrote
   const p = d.profile;
   const node = await findGraphNode(supabase, p.instagram ?? null, p.name ?? null);
   const merged = mergeProfile(existing as ArteProfile | null, { ...p, node_id: node?.id ?? null });

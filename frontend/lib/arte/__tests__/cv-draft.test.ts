@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { careerLines } from "../career";
 import { cleanCvLines, draftCv, newCvLines } from "../cv-draft";
-import { sameAccount } from "../graph-match";
+import { pickEntry, sameAccount } from "../graph-match";
 import { mapImport, type GraphEdgeImport, type GraphNodeImport } from "../import-map";
 
 const node = (lectura: object | null, edges: Partial<GraphEdgeImport>[] = [], categoria = "artista"): GraphNodeImport => ({
@@ -143,6 +143,32 @@ describe("cleanCvLines", () => {
   });
 });
 
+describe("draftCv, a prize and a show of one salon", () => {
+  const salon = { trayectoria: [entry("muestra_colectiva", "Salón Azul", "2023", "Museo Dos")] };
+  it("keeps the prize when the career tells only the show, whichever tie says it", () => {
+    for (const relationship_type of ["premiado_en", "premiado_por"])
+      expect(short(node(salon, [{ relationship_type, target_nombre: "Salón Azul", target_tipo: "premio", fecha: "2023" }])).map((l) => l[0])).toEqual(["group", "prize"]);
+  });
+  it("does not add a prize named after its organiser", () => {
+    const n = node({ trayectoria: [entry("muestra_colectiva", "Finalistas Fundación Azul", "2023", "Museo Dos")] }, [{ relationship_type: "premiado_por", target_nombre: "Fundación Azul", target_tipo: "fundacion", fecha: "2023" }]);
+    expect(short(n).map((l) => l[0])).toEqual(["group"]);
+  });
+  it("does not let a scraped tie hide a reliable one", () => {
+    const tie = { relationship_type: "premiado_en", target_nombre: "Premio Azul", target_tipo: "premio", fecha: "2020" };
+    const cv = draftCv(node(null, [{ ...tie, discovery_method: "bio" }, { ...tie, relationship_type: "premiado_por", discovery_method: "perfil-investigado" }]));
+    expect(cv.map((l) => [l.title, l.unsure])).toEqual([["Premio Azul", undefined]]);
+  });
+});
+
+describe("pickEntry", () => {
+  it("prefers a person over a venue with the same account, then the first, which has more ties", () => {
+    const e = (id: string, categoria: string) => ({ id, categoria });
+    expect(pickEntry([e("g", "galeria"), e("a", "artista"), e("b", "artista")])?.id).toBe("a");
+    expect(pickEntry([e("g", "galeria"), e("m", "museo")])?.id).toBe("g");
+    expect(pickEntry([])).toBeNull();
+  });
+});
+
 describe("sameAccount", () => {
   it("tells a namesake by the account the artist gave", () => {
     expect([sameAccount("@Ana.Uno", "ana.uno"), sameAccount(null, "ana.uno"), sameAccount("ana.dos", null), sameAccount("ana.dos", "ana.uno")]).toEqual([true, true, true, false]);
@@ -157,7 +183,9 @@ describe("mapImport with a reading", () => {
   it("keeps only the city of a scraped sentence", () => {
     const city = (vive_en: string) => mapImport({ graphNode: { ...node(null), extra: { vive_en } } }).profile.base_city;
     expect(["Buenos Aires donde da clases", "la ciudad de San Miguel de Tucumán", "Buenos Aires desde 1994", "Río Cuarto, Córdoba"].map(city)).toEqual(["Buenos Aires", "San Miguel de Tucumán", "Buenos Aires", "Río Cuarto"]);
-    expect(["el desarrollo de su obra", "Argentina Premios ganados 110"].map(city)).toEqual([undefined, undefined]);
+    expect(["Buenos Aires. Estudió Bellas Artes", "Madrid and Havana", "Buenos Aires de la", "la Ciudad Autónoma de Buenos Aires", "Salta hace 23 años", "San Martín de los Andes"].map(city))
+      .toEqual(["Buenos Aires", "Madrid", "Buenos Aires", "Buenos Aires", "Salta", "San Martín de los Andes"]);
+    for (const s of ["el desarrollo de su obra", "Argentina Premios ganados 110", "Argentina", "Europa", "Galería Azul", "Premio Azul"]) expect(city(s)).toBeUndefined();
   });
   it("does not draft a city guessed from posts, nor empty lists", () => {
     const d = mapImport({ graphNode: node({ disciplinas: [], base: { ciudad: "Salta", evidencia: "posts" } }) });

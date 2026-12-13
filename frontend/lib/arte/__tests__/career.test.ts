@@ -20,6 +20,10 @@ describe("practice", () => {
     expect(practice(n, "es").disciplines).toEqual(["arte textil", "instalación", "diseño"]);
     expect(practice(n, "en").disciplines).toEqual(["textile art", "installation", "design"]);
   });
+  it("hides a family's loss and where the person is from, though each word alone is fine", () => {
+    expect(practice(node({ temas: ["pérdida familiar", "muerte familiar", "ausencia en la familia", "artista tucumano", "memoria familiar", "naturaleza muerta", "paisaje patagónico"] }), "es").themes)
+      .toEqual(["memoria familiar", "naturaleza muerta", "paisaje patagónico"]);
+  });
   it("shows up to six short themes", () => {
     const temas = ["montañas", "memoria de los objetos de la casa familiar", "Montañas.", "la luz", "perros", "ruinas", "el río", "autorretrato", "escritura"];
     expect(practice(node({ temas }), "es").themes).toEqual(["montañas", "la luz", "perros", "ruinas", "el río", "autorretrato"]);
