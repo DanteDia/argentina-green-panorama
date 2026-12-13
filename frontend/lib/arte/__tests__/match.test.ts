@@ -147,10 +147,9 @@ describe("ranking", () => {
       expect(scoreProgram(ctx({ sceneNames: new Set(["Arte"]) }), q).score).toBe(scoreProgram(ctx(), q).score);
     });
 
-    it("counts with the similar artists who got in, and gives both reasons", () => {
+    it("is said after the similar artists who got in", () => {
       const p = programa({ id: "m2", organizer: "Acéfala Galería", closes_at: "2026-12-06", type: "Formación", alumni_node_ids: ["Ana"] });
       const both = scoreProgram(ctx({ sceneNames: new Set(["Acéfala Galería"]), similar: close(["Ana", 0.5]) }), p);
-      expect(both.score).toBeGreaterThan(scoreProgram(ctx({ similar: close(["Ana", 0.5]) }), p).score);
       expect(both.reasons.join(" ")).toMatch(/práctica parecida.*tu escena/);
     });
   });
@@ -164,26 +163,18 @@ describe("ranking", () => {
     expect(scoreProgram(ctx(), p)).toMatchObject({ similar: [] });
   });
 
-  it("the closer the artists who got in, the higher the call", () => {
+  it("artists like you who got in are a reason, not points: they did not make the lists better", () => {
     const p = programa({ alumni_node_ids: ["Ana"] });
-    const at = (n: number) => scoreProgram(ctx({ similar: close(["Ana", n]) }), p).score;
-    expect(at(0.4)).toBeGreaterThan(scoreProgram(ctx(), p).score);
-    expect(at(0.9)).toBeGreaterThan(at(0.4));
+    expect(scoreProgram(ctx({ similar: close(["Ana", 0.9]) }), p).score).toBe(scoreProgram(ctx(), p).score);
   });
 
-  it("a call nobody can enter now stays below an open reference, even when artists like you got in", () => {
+  it("a call nobody can enter now comes after an open reference, and keeps the score the season plan takes it by", () => {
     const omi = programa({ id: "omi", name: "Art Omi: Artists", organizer: "Art Omi", type: "Residencia", closes_at: "2026-09-14", window_text: "anual; convocatoria ~ago–sep", alumni_node_ids: ["Ana"] });
     const yaddo = programa({ id: "yaddo", name: "Yaddo", organizer: "Yaddo", type: "Residencia", closes_at: "2026-12-20" });
     expect(rankPrograms(ctx({ similar: close(["Ana", 0.6]) }), [omi, yaddo])[0].program.id).toBe("yaddo");
     // the order changes, not the fit: the season plan takes these calls by their score
-    expect(scoreProgram(ctx({ similar: close(["Ana", 0.6]) }), omi).score).toBeGreaterThanOrEqual(80);
-  });
-
-  it("an open Argentine call that artists like you got into comes before an international reference that says nothing about your work", () => {
-    const yaddo = programa({ id: "yaddo", name: "Yaddo", organizer: "Yaddo", type: "Residencia", closes_at: "2026-12-20", cost: "free" });
-    const andreani = programa({ id: "andreani", name: "Premio Fundación Andreani", organizer: "Fundación Andreani", type: "Premio", closes_at: "2026-12-30", alumni_node_ids: ["Ana"] });
-    expect(rankPrograms(ctx({ similar: close(["Ana", 0.6]) }), [yaddo, andreani])[0].program.id).toBe("andreani");
-    expect(rankPrograms(ctx(), [yaddo, andreani])[0].program.id).toBe("yaddo");
+    expect(rankPrograms(ctx({ similar: close(["Ana", 0.6]) }), [omi, yaddo])[1].score).toBe(scoreProgram(ctx(), omi).score);
+    expect(scoreProgram(ctx(), omi).score).toBeGreaterThanOrEqual(55);   // the season plan's minimum
   });
 
   it("an announced date counts more than one estimated from past editions", () => {
@@ -193,17 +184,10 @@ describe("ranking", () => {
     expect(s(told)).toBeGreaterThan(s(guessed));
   });
 
-  it("a call with many past artists gains little from one who is alike: anybody finds one there", () => {
-    const crowd = Array.from({ length: 40 }, (_, i) => `x${i}`);
-    const salon = programa({ id: "salon", alumni_node_ids: ["Ana", ...crowd] }), small = programa({ id: "small", alumni_node_ids: ["Ana", "x1"] });
-    const others = Array.from({ length: 10 }, (_, i) => programa({ id: `o${i}`, alumni_node_ids: [`Z${i}`] }));
-    const c = ctx({ similar: close(["Ana", 0.6], ["Z1", 0.5], ["Z2", 0.5]), read: new Set(["Ana", ...crowd, ...others.flatMap((o) => o.alumni_node_ids)]) });
-    const r = new Map(rankPrograms(c, [salon, small, ...others]).map((x) => [x.program.id, x]));
-    const plain = scoreProgram(ctx(), programa()).score;
-    expect(r.get("small")!.score).toBeGreaterThanOrEqual(plain + 18);
-    expect(r.get("salon")!.score).toBeLessThanOrEqual(plain + 10);
-    expect(r.get("salon")!.similar.map((a) => a.name)).toEqual(["Ana"]);   // still true, so still said
-    expect(scoreProgram(amongCalls(c, [salon, small, ...others]), salon).score).toBe(r.get("salon")!.score);   // the call's page shows the list's score
+  it("a call's own page gives it the score the list gives it", () => {
+    const many = Array.from({ length: 40 }, (_, i) => programa({ id: `p${i}`, description: i % 2 ? "cerámica" : "memoria" }));
+    const c = ctx({ statement: "cerámica memoria archivo territorio" }), [first] = rankPrograms(c, many);
+    expect(scoreProgram(amongCalls(c, many), first.program).score).toBe(first.score);
   });
 
   describe("calls for some disciplines only", () => {

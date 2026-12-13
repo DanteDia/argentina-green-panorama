@@ -10,10 +10,10 @@ type Db = ReturnType<typeof createAdminSupabase>;
 type Read = Practice & { id: string; name: string };
 type Reading = { disciplinas?: unknown; temas?: unknown; base?: unknown };
 /** `sure`: every medium the artist wrote was recognised, so a discipline missing here is really missing. */
-export interface Near { disciplines: string[]; sure: boolean; similar: Map<string, SimilarArtist>; read: Set<string>;
+export interface Near { disciplines: string[]; sure: boolean; similar: Map<string, SimilarArtist>;
   /** The artist's own entry in the map, confirmed by sceneEntry. */
   self: string | null }
-export const NOBODY: Near = { disciplines: [], sure: false, similar: new Map(), read: new Set(), self: null };
+export const NOBODY: Near = { disciplines: [], sure: false, similar: new Map(), self: null };
 
 // Kinds of node that can run a call or hold a show. People, media and the artist's own programmes are not.
 export const SPACES = ["galeria", "museo", "institucion", "fundacion", "centro_cultural", "espacio", "escuela", "feria"];
@@ -53,7 +53,7 @@ export function near(profile: ArteProfile, read: Reading | null, venues: string[
   return {
     disciplines: [...new Set([...said, ...practiceOf(read, [], Infinity).disciplines])],
     sure: profile.mediums.every((m) => disciplineKeys([m]).length > 0),
-    read: new Set(pool.map((a) => a.id)), self,
+    self,
     similar: similarArtists(me, pool, [self, profile.node_id]),   // node_id is not trusted to say who they are, but it can only leave someone out here
   };
 }
