@@ -43,6 +43,15 @@ describe("buildDigest", () => {
     expect(buildDigest([...fit, ...others], SINCE, TODAY)!.cierran.map((x) => x.program.id)).toEqual(["otra-1", "otra-2", "otra-3", "mia-pronto", "mia-tarde"]);
   });
 
+  it("keeps apart the calls that close within three days and were not among the best fits: next week's mail is too late for them", () => {
+    const closing = (id: string, day: number, score: number) => r(id, { first_seen_at: "2026-10-01T00:00:00Z", closes_at: `2026-12-${String(day).padStart(2, "0")}` }, score);
+    const fit = [1, 2, 3, 4, 5].map((n) => closing(`mejor-${n}`, n === 5 ? 2 : 10 + n, 90 - n)), urgent = [closing("cierra-3", 3, 50), closing("cierra-1", 1, 40)];
+    const d = buildDigest([...fit, ...urgent, closing("cierra-4", 4, 30)], SINCE, TODAY)!;   // TODAY is 30 November
+    expect(d.cierran.map((x) => x.program.id)).toEqual(["mejor-5", "mejor-1", "mejor-2", "mejor-3", "mejor-4"]);
+    expect(d.ultimos.map((x) => x.program.id)).toEqual(["cierra-1", "cierra-3"]);
+    expect(buildDigest([...fit, ...Array.from({ length: 9 }, (_, i) => closing(`u${i}`, 2, 50 - i))], SINCE, TODAY)!.ultimos.map((x) => x.program.id)).toEqual(["u0", "u1", "u2", "u3", "u4"]);
+  });
+
   it("sends nothing when there is nothing new and nothing closing", () => {
     expect(buildDigest([r("vieja", { first_seen_at: "2026-11-01T00:00:00Z", closes_at: "2027-05-01" })], SINCE, TODAY)).toBeNull();
   });
@@ -88,8 +97,38 @@ describe("renderDigestEmail", () => {
     expect(en.html).not.toMatch(/Hola|para vos|Cierran|cierra el/);
     expect(renderDigestEmail(soon, { name: "", baseUrl: "https://iv.test", unsubscribeUrl: "u", lang: "en" }).subject).toBe("1 call closing in the coming weeks");
     // a call with no closing date says its state, translated
-    const undated = { nuevas: [{ ...d.nuevas[0], program: { ...d.nuevas[0].program, closes_at: null }, state: { label: "abierta" as const, text: "Cierra mañana" } }], cierran: [] };
+    const undated = { nuevas: [{ ...d.nuevas[0], program: { ...d.nuevas[0].program, closes_at: null }, state: { label: "abierta" as const, text: "Cierra mañana" } }], cierran: [], ultimos: [] };
     expect(renderDigestEmail(undated, { name: "", baseUrl: "https://iv.test", unsubscribeUrl: "u", lang: "en" }).text).toContain("Closes tomorrow");
+  });
+});
+
+describe("the calls in their last days", () => {
+  const late = (id: string) => r(id, { first_seen_at: "2026-10-01T00:00:00Z", closes_at: "2026-12-02", organizer: "A & B" }, 10);
+  const best = Array.from({ length: 5 }, (_, i) => r(`m${i}`, { first_seen_at: "2026-10-01T00:00:00Z", closes_at: "2026-12-15" }, 90));
+  const mail = (list: Ranked[], lang: "es" | "en" = "es") => renderDigestEmail(buildDigest(list, SINCE, TODAY)!, { name: "Ana", baseUrl: "https://iv.test", unsubscribeUrl: "u", lang });
+
+  it("go last, one line each with its link, and say they may not all fit", () => {
+    const m = mail([...best, late("<tarde>")]);
+    expect(m.text).toContain("ÚLTIMOS DÍAS\nCierran en tres días o menos. Puede que no todas sean para vos.\n- <tarde> · A & B · cierra el 2 dic\n  https://iv.test/arte/oportunidades/%3Ctarde%3E");
+    expect(m.text.indexOf("ÚLTIMOS DÍAS")).toBeGreaterThan(m.text.indexOf("CIERRAN PRONTO"));
+    expect(m.html).toContain("&lt;tarde&gt;</a> · A &amp; B · cierra el 2 dic");
+    expect(mail([...best, late("x")], "en").text).toContain("LAST DAYS\nThey close within three days. They may not all be right for you.");
+  });
+
+  it("count in the subject, and include one that closes today", () => {
+    const today = r("hoy", { first_seen_at: "2026-10-01T00:00:00Z", closes_at: TODAY }, 5, "cierra hoy");
+    expect(buildDigest([...best, today], SINCE, TODAY)!.ultimos.map((x) => x.program.id)).toEqual(["hoy"]);
+    expect(mail([...best, today, late("x")]).subject).toBe("7 cierres en las próximas semanas");
+  });
+
+  it("do not repeat a new call that also closes within three days", () => {
+    const fresh = r("nueva", { first_seen_at: "2026-11-24T10:00:00Z", closes_at: "2026-12-01" }, 5);
+    const d = buildDigest([...best, fresh], SINCE, TODAY)!;
+    expect([d.nuevas.map((x) => x.program.id), d.ultimos]).toEqual([["nueva"], []]);
+  });
+
+  it("leave no heading when there are none", () => {
+    expect(mail(best).text + mail(best).html).not.toMatch(/últimos días/i);
   });
 });
 
