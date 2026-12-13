@@ -33,14 +33,6 @@ export function similarity(a: Practice, b: Practice, rarity: Rarity): Similarity
   return { score, disciplines, themes, venues, city };
 }
 
-/** How unlikely it is to find `found` similar artists among `read` by chance, when a share `usual` of all artists is similar:
- *  0 when anybody would find that many, near 1 when hardly anybody would. */
-export function unusual(found: number, read: number, usual: number): number {
-  let chance = (1 - usual) ** read, fewer = 0;   // binomial, from zero up
-  for (let i = 0; i < found; i++) { fewer += chance; chance *= ((read - i) / (i + 1)) * (usual / (1 - usual)); }
-  return usual >= 1 ? 0 : Math.min(1, fewer);
-}
-
 const ALSO: Record<string, string> = { textil: "arte_textil", textiles: "arte_textil", textile: "arte_textil", videoarte: "video", mural: "muralismo", murales: "muralismo", digital: "arte_digital",
   "nuevos medios": "arte_digital", "new media": "arte_digital", tecnologia: "arte_y_tecnologia", technology: "arte_y_tecnologia", sonoro: "arte_sonoro", sound: "arte_sonoro", objeto: "arte_objeto", objetos: "arte_objeto", photo: "fotografia", foto: "fotografia" };
 const TECHNIQUES: Record<string, string> = { oleo: "pintura", acrilico: "pintura", acuarela: "pintura", oil: "pintura", watercolor: "pintura", xilografia: "grabado", serigrafia: "grabado", litografia: "grabado", aguafuerte: "grabado",

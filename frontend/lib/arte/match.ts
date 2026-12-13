@@ -1,7 +1,7 @@
 import { DISCIPLINES } from "./disciplines";
 import { checkEligibility } from "./eligibility";
 import { programState, type ProgramState } from "./dates";
-import { disciplineKeys, unusual } from "./similarity";
+import { disciplineKeys } from "./similarity";
 import { tier } from "./tiers";
 import type { ArteProfile, ArteWork, CvItem, Program } from "./types";
 
@@ -15,10 +15,6 @@ export interface MatchContext {
   appliedProgramIds: Set<string>;
   /** By node id. */
   similar?: Map<string, SimilarArtist>;
-  /** Ids of every artist whose work was read: only they could have been found similar. */
-  read?: Set<string>;
-  /** Share of the read artists who got into some call that are similar to this one (see amongCalls). */
-  usual?: number;
   /** What the artist works in (keys of DISCIPLINES): what they declared, or else what was read in their own posts. */
   disciplines?: string[];
   /** False when that list may be incomplete: then no call is said to ask for something the artist does not do. */
@@ -31,8 +27,8 @@ export interface MatchContext {
 }
 export interface Ranked { program: Program; score: number; reasons: string[]; effortDays: number | null; similar: SimilarArtist[]; state: ProgramState; eligibilityNotes: string[] }
 
-// Weights (tunable): fit 50 (discipline 15, +10 when the call names yours, digital 10, themes 15) · strategic 80 (type for stage 15, tier 25,
-// a space of your scene 10, similar artists who got in up to 30) · timing 20 · stated cost up to +5 · capped at 100
+// Weights (tunable): fit 50 (discipline 15, +10 when the call names yours, digital 10, themes 15) · strategic 50 (type for stage 15, tier 25,
+// a space of your scene 10) · timing 20 · stated cost up to +5 · capped at 100
 const OFF_DISCIPLINE = ", no de artes visuales";
 /** A call of another discipline (a novel prize for a painter): never promoted just because it closes soon. */
 export const fitsDiscipline = (r: Pick<Ranked, "reasons">) => !r.reasons.some((x) => x.endsWith(OFF_DISCIPLINE) || x.endsWith(NOT_YOURS));
@@ -121,12 +117,10 @@ export function scoreProgram(ctx: MatchContext, prog: Program): Pick<Ranked, "sc
   const progText = [prog.name, prog.discipline, prog.description, prog.type].join(" ");
   let score = 0;
 
-  // artists like you who got in: the strongest sign that a call takes work like yours, so it is said first
+  // artists like you who got in: said first, with no points. Judged blind for 24 artists on 2026-12-12, the lists with points
+  // for it were no better (docs/arte/evaluacion/2026-12-despues.md)
   const similar = [...new Set(prog.alumni_node_ids ?? [])].flatMap((id) => ctx.similar?.get(id) ?? []).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, SIMILAR_SHOWN);
   if (similar.length) {
-    // a call with sixty past artists has someone like anybody: it counts for what it has beyond that
-    const alumni = [...new Set(prog.alumni_node_ids)], read = alumni.filter((id) => ctx.read?.has(id)).length, found = alumni.filter((id) => ctx.similar!.has(id)).length;
-    score += (12 + 18 * similar[0].score) * (ctx.usual === undefined ? 1 : unusual(found, read, ctx.usual));
     reasons.push(`${similar.length > 1 ? "Pasaron por acá artistas" : "Pasó por acá alguien"} de práctica parecida a la tuya: ${similar.map((a) => a.name).join(", ")}`);
   }
 
@@ -222,11 +216,8 @@ export function wordShare(programs: Program[]): Map<string, number> {
 /** Nothing to send now, however well it fits: these calls go behind the ones an artist can enter, and the page has a filter for them. */
 const NOT_NOW = 25;
 
-/** What scoring one call needs to know of all the others: how common its words are, and how common it is to find similar artists. */
-export function amongCalls(ctx: MatchContext, programs: Program[]): MatchContext {
-  const read = [...new Set(programs.flatMap((p) => p.alumni_node_ids ?? []))].filter((id) => ctx.read?.has(id));
-  return { ...ctx, share: ctx.share ?? wordShare(programs), usual: read.length ? read.filter((id) => ctx.similar?.has(id)).length / read.length : undefined };
-}
+/** What scoring one call needs to know of all the others: how common its words are. */
+export const amongCalls = (ctx: MatchContext, programs: Program[]): MatchContext => ({ ...ctx, share: ctx.share ?? wordShare(programs) });
 
 /** Eligible, not applied, not closed-for-good; best first. */
 export function rankPrograms(ctx0: MatchContext, programs: Program[]): Ranked[] {
