@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { careerLines } from "../career";
 import { cleanCvLines, draftCv, newCvLines } from "../cv-draft";
 import { sameAccount } from "../graph-match";
-import { type GraphEdgeImport, type GraphNodeImport } from "../import-map";
+import { mapImport, type GraphEdgeImport, type GraphNodeImport } from "../import-map";
 
 const node = (lectura: object | null, edges: Partial<GraphEdgeImport>[] = [], categoria = "artista"): GraphNodeImport => ({
   id: "n1", nombre: "Ana Prueba", categoria, descripcion: null, link: "https://ana.example", contact_info: { instagram: "ana.prueba" },
@@ -146,5 +146,23 @@ describe("cleanCvLines", () => {
 describe("sameAccount", () => {
   it("tells a namesake by the account the artist gave", () => {
     expect([sameAccount("@Ana.Uno", "ana.uno"), sameAccount(null, "ana.uno"), sameAccount("ana.dos", null), sameAccount("ana.dos", "ana.uno")]).toEqual([true, true, true, false]);
+  });
+});
+
+describe("mapImport with a reading", () => {
+  it("drafts disciplines, themes and the city their own profile names", () => {
+    const d = mapImport({ graphNode: node({ disciplinas: ["pintura", "arte_textil", "otra"], temas: ["paisaje", "salud mental"], base: { ciudad: "Rosario", pais: "AR", evidencia: "perfil" } }) });
+    expect(d.profile).toMatchObject({ mediums: ["pintura", "arte textil"], themes: ["paisaje"], base_city: "Rosario" });
+  });
+  it("keeps only the city of a scraped sentence", () => {
+    const city = (vive_en: string) => mapImport({ graphNode: { ...node(null), extra: { vive_en } } }).profile.base_city;
+    expect(["Buenos Aires donde da clases", "la ciudad de San Miguel de Tucumán", "Buenos Aires desde 1994", "Río Cuarto, Córdoba"].map(city)).toEqual(["Buenos Aires", "San Miguel de Tucumán", "Buenos Aires", "Río Cuarto"]);
+    expect(["el desarrollo de su obra", "Argentina Premios ganados 110"].map(city)).toEqual([undefined, undefined]);
+  });
+  it("does not draft a city guessed from posts, nor empty lists", () => {
+    const d = mapImport({ graphNode: node({ disciplinas: [], base: { ciudad: "Salta", evidencia: "posts" } }) });
+    expect(d.profile.base_city).toBeUndefined();
+    expect(d.profile.mediums).toBeUndefined();
+    expect(d.profile.themes).toBeUndefined();
   });
 });

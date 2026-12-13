@@ -18,6 +18,7 @@ export default function Onboarding() {
   const [paso, setPaso] = useState(-1);
   const [draft, setDraft] = useState<DraftProfile | null>(null);
   const [cvOn, setCvOn] = useState<boolean[]>([]);
+  const [tags, setTags] = useState<{ mediums: string[]; themes: string[] }>({ mediums: [], themes: [] });   // what we found; the draft holds the ones kept
   const [worksOn, setWorksOn] = useState<boolean[]>([]);
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -34,7 +35,7 @@ export default function Onboarding() {
       const d = (await r.json()) as DraftProfile;
       if (!r.ok) throw new Error((d as unknown as { error: string }).error);
       if (nombre && !d.profile.name) d.profile.name = nombre;
-      setDraft(d); setCvOn(d.cv.map((c) => !d.hasCv && !c.unsure)); setWorksOn(d.works.map((_, i) => !d.returning && i < 8));
+      setDraft(d); setCvOn(d.cv.map((c) => !d.hasCv && !c.unsure)); setTags({ mediums: d.profile.mediums ?? [], themes: d.profile.themes ?? [] }); setWorksOn(d.works.map((_, i) => !d.returning && i < 8));
       // Slow part, in the background while the artist reviews the draft: who they follow seeds Descubrir and Invitar
       if (d.igPk) {
         setFollows(t("Leyendo a quién seguís en Instagram para armar tu escena…", "Reading who you follow on Instagram to build your scene…"));
@@ -88,6 +89,23 @@ export default function Onboarding() {
           </label>
         ))}
       </section>
+
+      {tags.mediums.length + tags.themes.length > 0 && (
+        <section className="card mt-4 p-5">
+          <h2 className="display text-xl">{t("Tu práctica", "Your practice")}</h2>
+          <p className="text-sm muted">{t("Lo leímos en tus publicaciones. Tocá lo que no corresponda para sacarlo.", "Read in your posts. Tap what doesn't belong to leave it out.")}</p>
+          {([["mediums", t("Disciplinas", "Disciplines")], ["themes", t("Temas", "Themes")]] as const).map(([k, l]) => tags[k].length > 0 && (
+            <div key={k} className="mt-3 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={l}>
+              <span className="muted">{l}</span>
+              {tags[k].map((x) => {
+                const on = !!draft.profile[k]?.includes(x);
+                return <button key={x} type="button" aria-pressed={on} className={`pill min-h-9 px-3 ${on ? "" : "line-through opacity-50"}`}
+                  onClick={() => setDraft({ ...draft, profile: { ...draft.profile, [k]: tags[k].filter((y) => (y === x ? !on : draft.profile[k]?.includes(y))) } })}>{x}</button>;
+              })}
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="card mt-4 p-5">
         <h2 className="display text-xl">Bio</h2>
