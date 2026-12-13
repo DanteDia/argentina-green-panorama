@@ -7,7 +7,7 @@ const r = (id: string, o: Parameters<typeof programa>[0] = {}, score = 50, label
   program: programa({ id, name: id, ...o }),
   score,
   reasons: [],
-  effortDays: 3,
+  similar: [], effortDays: 3,
   state: { label: label as Ranked["state"]["label"], text: "" },
   eligibilityNotes: [],
 });

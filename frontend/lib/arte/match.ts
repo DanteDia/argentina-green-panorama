@@ -1,27 +1,52 @@
+import { DISCIPLINES } from "./disciplines";
 import { checkEligibility } from "./eligibility";
 import { programState, type ProgramState } from "./dates";
+import { disciplineKeys, unusual } from "./similarity";
 import { tier } from "./tiers";
 import type { ArteProfile, ArteWork, CvItem, Program } from "./types";
 
+/** An artist of the scene map whose practice is close to this one's: `score` from similarity(), the disciplines they share. */
+export interface SimilarArtist { id: string; name: string; score: number; disciplines: string[] }
 export interface MatchContext {
   profile: ArteProfile;
   works: ArteWork[];
   cv: CvItem[];
   statement: string;
   appliedProgramIds: Set<string>;
-  similarArtistNodeIds: Set<string>;
+  /** By node id. */
+  similar?: Map<string, SimilarArtist>;
+  /** Ids of every artist whose work was read: only they could have been found similar. */
+  read?: Set<string>;
+  /** Share of the read artists who got into some call that are similar to this one (see amongCalls). */
+  usual?: number;
+  /** What the artist works in (keys of DISCIPLINES): what they declared, or else what was read in their own posts. */
+  disciplines?: string[];
+  /** False when that list may be incomplete: then no call is said to ask for something the artist does not do. */
+  disciplinesSure?: boolean;
   now: Date;
   /** Names of spaces the artist follows or is linked to in the scene map (the CV's are read from `cv`). */
   sceneNames?: Set<string>;
   /** Share of calls that contain each word (see wordShare); rankPrograms fills it in. */
   share?: Map<string, number>;
 }
-export interface Ranked { program: Program; score: number; reasons: string[]; effortDays: number; state: ProgramState; eligibilityNotes: string[] }
+export interface Ranked { program: Program; score: number; reasons: string[]; effortDays: number; similar: SimilarArtist[]; state: ProgramState; eligibilityNotes: string[] }
 
-// Weights (tunable): fit 40 (discipline 15, digital 10, themes 15) · strategic 50 (type for stage 15, tier 25, your scene 10) · timing 20 · stated cost up to +5 · capped at 100
+// Weights (tunable): fit 50 (discipline 15, +10 when the call names yours, digital 10, themes 15) · strategic 80 (type for stage 15, tier 25,
+// a space of your scene 10, similar artists who got in up to 30) · timing 20 · stated cost up to +5 · capped at 100
 const OFF_DISCIPLINE = ", no de artes visuales";
 /** A call of another discipline (a novel prize for a painter): never promoted just because it closes soon. */
-export const fitsDiscipline = (r: Pick<Ranked, "reasons">) => !r.reasons.some((x) => x.endsWith(OFF_DISCIPLINE));
+export const fitsDiscipline = (r: Pick<Ranked, "reasons">) => !r.reasons.some((x) => x.endsWith(OFF_DISCIPLINE) || x.endsWith(NOT_YOURS));
+const NOT_YOURS = ", que no vemos en tu obra";
+const MANY = 6;   // a call that lists more disciplines than this takes nearly everything
+const SIMILAR_SHOWN = 3;
+
+/** The disciplines a call is limited to: from its rules, or its stated discipline ("Fotografía"). Empty when it takes visual arts at large. */
+function onlyFor(prog: Program): string[] {
+  const stated = prog.eligibility?.disciplines?.length ? prog.eligibility.disciplines.filter((d) => Object.hasOwn(DISCIPLINES, d))
+    : /artes visuales/i.test(prog.discipline || "") ? [] : disciplineKeys([prog.discipline || ""]);
+  return stated.length > MANY ? [] : stated;
+}
+const named = (keys: string[]) => new Intl.ListFormat("es", { type: "disjunction" }).format(keys.map((k) => DISCIPLINES[k][0]));
 const NO_VISUAL = /literatura|novela|poes[ií]a|m[uú]sica|danza|teatro|esc[eé]nic|dramaturg|coreograf|cine documental|guion/i;
 const DIGITAL = /digital|tecnolog|new media|nuevos medios|interactiv|c[oó]digo|software|algor|dato|data|\bia\b|inteligencia artificial|virtual|net\.?art|electr[oó]nic|bioarte|sonoro|instalaci/i;
 // Words that say nothing about a practice: every call and every bio has them, in Spanish or English
@@ -37,8 +62,9 @@ const palabras = (s: string) => new Set((s.toLowerCase().normalize("NFD").replac
 
 const artistWords = (ctx: MatchContext) => palabras([ctx.profile.mediums.join(" "), ctx.profile.themes.join(" "), ctx.statement].join(" "));
 
-/** True while the artist hasn't said enough about their work for theme matching: recommendations are generic until then. */
-export const needsStatement = (ctx: MatchContext) => artistWords(ctx).size < 4;
+const fewWords = (ctx: MatchContext) => artistWords(ctx).size < 4;   // too little for theme matching
+/** True while nothing is known of the artist's work, from them or from their posts: recommendations are generic until then. */
+export const needsStatement = (ctx: MatchContext) => fewWords(ctx) && !ctx.disciplines?.length;
 
 // Words that say what kind of space it is, and connectors: on their own they name nothing
 const KIND = new Set("galeria fundacion museo centro espacio instituto universidad residencia premio programa asociacion".split(" "));
@@ -75,16 +101,31 @@ export function effortDays(prog: Program): number {
   return 2 + (r.letter ? 2 : 0) + (r.images_n || r.portfolio ? 1 : 0) + (r.project ? 3 : 0) + (r.budget ? 2 : 0) + (r.video ? 3 : 0) + (r.statement ? 1 : 0);
 }
 
-export function scoreProgram(ctx: MatchContext, prog: Program): { score: number; reasons: string[]; effortDays: number } {
+export function scoreProgram(ctx: MatchContext, prog: Program): Pick<Ranked, "score" | "reasons" | "effortDays" | "similar"> {
   const reasons: string[] = [];
   const p = ctx.profile;
   const progText = [prog.name, prog.discipline, prog.description, prog.type].join(" ");
   let score = 0;
 
+  // artists like you who got in: the strongest sign that a call takes work like yours, so it is said first
+  const similar = [...new Set(prog.alumni_node_ids ?? [])].flatMap((id) => ctx.similar?.get(id) ?? []).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, SIMILAR_SHOWN);
+  if (similar.length) {
+    // a call with sixty past artists has someone like anybody: it counts for what it has beyond that
+    const alumni = [...new Set(prog.alumni_node_ids)], read = alumni.filter((id) => ctx.read?.has(id)).length, found = alumni.filter((id) => ctx.similar!.has(id)).length;
+    score += (12 + 18 * similar[0].score) * (ctx.usual === undefined ? 1 : unusual(found, read, ctx.usual));
+    reasons.push(`${similar.length > 1 ? "Pasaron por acá artistas" : "Pasó por acá alguien"} de práctica parecida a la tuya: ${similar.map((a) => a.name).join(", ")}`);
+  }
+
   // fit · discipline
   if (prog.discipline && NO_VISUAL.test(prog.discipline) && !NO_VISUAL.test(p.mediums.join(" "))) {
     reasons.push(`Es de ${prog.discipline.toLowerCase()}${OFF_DISCIPLINE}`);
-  } else score += 15;
+  } else {
+    const only = onlyFor(prog), mine = ctx.disciplines ?? [], yours = only.filter((d) => mine.includes(d));
+    const open = !only.length || !mine.length || ctx.disciplinesSure === false || !!prog.eligibility?.disciplines?.includes("otra");
+    if (yours.length) { score += 25; reasons.push(`Es para tu disciplina: ${named(yours)}`); }
+    else if (open) score += 15;
+    else reasons.push(`Pide ${named(only)}${NOT_YOURS}`);
+  }
 
   // fit · digital
   const artistDigital = DIGITAL.test(p.mediums.join(" ") + " " + p.themes.join(" "));
@@ -94,7 +135,7 @@ export function scoreProgram(ctx: MatchContext, prog: Program): { score: number;
 
   // fit · themes
   const aw = artistWords(ctx);
-  if (needsStatement(ctx)) {
+  if (fewWords(ctx)) {
     score += 5;   // too little to match on: the pages say so once (needsStatement), not on every card
   } else {
     // Measured on the real calls: words in 10%+ of them are call vocabulary (premio, residency, international); real themes
@@ -124,12 +165,10 @@ export function scoreProgram(ctx: MatchContext, prog: Program): { score: number;
   if (tr === "A") reasons.push("Programa de referencia internacional");
   else if (tr === "B") reasons.push("Referencia en la escena argentina");
 
-  // strategic · your scene (10, counted once): a space you already know runs it, or artists close to you went through it
+  // strategic · your scene: a space you already know runs it
   const known = knownOrganizer(ctx, prog.organizer);
   if (known) {
     score += 10; reasons.push(`La organiza ${known}, que ya es parte de tu escena`);
-  } else if (prog.alumni_node_ids?.some((id) => ctx.similarArtistNodeIds.has(id))) {
-    score += 10; reasons.push("Artistas afines a vos pasaron por acá");
   }
 
   // what it costs (only when the listing says so): being paid to go beats going free, and both beat paying
@@ -142,10 +181,10 @@ export function scoreProgram(ctx: MatchContext, prog: Program): { score: number;
   if (st.label === "abierta") {
     if ((st.daysLeft ?? 0) >= eff) { score += 20; } else { score += 8; reasons.push(`Llegás justo: necesitás ~${eff} días`); }
   } else if (st.label === "cierra hoy") { score += 4; reasons.push("Cierra hoy"); }
-  else if (st.label === "próxima") { score += 15; reasons.push(st.projected ? "Por su calendario habitual, conviene prepararla ahora" : "Abre pronto: podés prepararla con tiempo"); }
+  else if (st.label === "próxima") { score += st.projected ? 10 : 15; reasons.push(st.projected ? "Por su calendario habitual, conviene prepararla ahora" : "Abre pronto: podés prepararla con tiempo"); }
   else if (st.label === "recurrente") { score += 10; reasons.push("Para agendar: vuelve a abrir"); }
 
-  return { score: Math.min(100, Math.round(score)), reasons, effortDays: eff };
+  return { score: Math.min(100, Math.round(score)), reasons, effortDays: eff, similar };
 }
 
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f.]/g, "");
@@ -165,9 +204,18 @@ export function wordShare(programs: Program[]): Map<string, number> {
   return new Map([...df].map(([w, n]) => [w, n / programs.length]));
 }
 
+/** Nothing to send now, however well it fits: these calls go behind the ones an artist can enter, and the page has a filter for them. */
+const NOT_NOW = 25;
+
+/** What scoring one call needs to know of all the others: how common its words are, and how common it is to find similar artists. */
+export function amongCalls(ctx: MatchContext, programs: Program[]): MatchContext {
+  const read = [...new Set(programs.flatMap((p) => p.alumni_node_ids ?? []))].filter((id) => ctx.read?.has(id));
+  return { ...ctx, share: ctx.share ?? wordShare(programs), usual: read.length ? read.filter((id) => ctx.similar?.has(id)).length / read.length : undefined };
+}
+
 /** Eligible, not applied, not closed-for-good; best first. */
 export function rankPrograms(ctx0: MatchContext, programs: Program[]): Ranked[] {
-  const ctx = { ...ctx0, share: ctx0.share ?? wordShare(programs) };
+  const ctx = amongCalls(ctx0, programs);
   const out: Ranked[] = [];
   for (const prog of programs) {
     if (ctx.appliedProgramIds.has(prog.id)) continue;
@@ -176,7 +224,8 @@ export function rankPrograms(ctx0: MatchContext, programs: Program[]): Ranked[] 
     const el = checkEligibility(ctx.profile, prog, ctx.now);
     if (!el.ok) continue;
     const s = scoreProgram(ctx, prog);
-    out.push({ program: prog, score: s.score, reasons: s.reasons, effortDays: s.effortDays, state, eligibilityNotes: el.reasons });
+    out.push({ program: prog, score: s.score, reasons: s.reasons, effortDays: s.effortDays, similar: s.similar, state, eligibilityNotes: el.reasons });
   }
-  return out.sort((a, b) => b.score - a.score || (a.program.closes_at || "9999").localeCompare(b.program.closes_at || "9999"));
+  const place = (r: Ranked) => r.score - (r.state.label === "recurrente" ? NOT_NOW : 0);
+  return out.sort((a, b) => place(b) - place(a) || (a.program.closes_at || "9999").localeCompare(b.program.closes_at || "9999"));
 }
