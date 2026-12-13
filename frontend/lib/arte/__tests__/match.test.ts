@@ -168,7 +168,7 @@ describe("ranking", () => {
     expect(scoreProgram(ctx({ similar: close(["Ana", 0.9]) }), p).score).toBe(scoreProgram(ctx(), p).score);
   });
 
-  it("a call nobody can enter now stays below an open reference, even when artists like you got in", () => {
+  it("a call nobody can enter now comes after an open reference, and keeps the score the season plan takes it by", () => {
     const omi = programa({ id: "omi", name: "Art Omi: Artists", organizer: "Art Omi", type: "Residencia", closes_at: "2026-09-14", window_text: "anual; convocatoria ~ago–sep", alumni_node_ids: ["Ana"] });
     const yaddo = programa({ id: "yaddo", name: "Yaddo", organizer: "Yaddo", type: "Residencia", closes_at: "2026-12-20" });
     expect(rankPrograms(ctx({ similar: close(["Ana", 0.6]) }), [omi, yaddo])[0].program.id).toBe("yaddo");
@@ -182,6 +182,12 @@ describe("ranking", () => {
     const guessed = programa({ id: "guessed", closes_at: "2026-03-09", window_text: "anual; convocatoria ~ene–mar" });
     const s = (p: typeof told) => scoreProgram(ctx(), p).score;
     expect(s(told)).toBeGreaterThan(s(guessed));
+  });
+
+  it("a call's own page gives it the score the list gives it", () => {
+    const many = Array.from({ length: 40 }, (_, i) => programa({ id: `p${i}`, description: i % 2 ? "cerámica" : "memoria" }));
+    const c = ctx({ statement: "cerámica memoria archivo territorio" }), [first] = rankPrograms(c, many);
+    expect(scoreProgram(amongCalls(c, many), first.program).score).toBe(first.score);
   });
 
   describe("calls for some disciplines only", () => {
