@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { buildMatchContext } from "@/lib/arte/context";
 import { loadStudio, upsertProfile } from "@/lib/arte/data";
-import { affineArtists, affineVenues } from "@/lib/arte/discover";
+import { discoverArtists, discoverVenues } from "@/lib/arte/discover";
 import { loadDiscover } from "@/lib/arte/discover-data";
 import { findGraphNode } from "@/lib/arte/graph-match";
 import { mergeProfile } from "@/lib/arte/guards";
@@ -109,11 +109,11 @@ it.skipIf(OUT && existsSync(`${OUT}.json`))("answers for 20 artists", async () =
       const calls = rankPrograms(await buildMatchContext(db, userId, studio, NOW), programs).slice(0, TOP);
       const ctx = await loadDiscover(db, userId, studio.profile!, studio.cv);
       const seen = new Set(ctx.follows);
-      const near = (xs: ReturnType<typeof affineVenues>) => xs.slice(0, TOP).map((a) => ({ id: a.nodeId, name: a.name, detail: `${a.kind} · ${a.score} · ${a.reasons.join(" / ")}`, followed: seen.has(a.nodeId) }));
+      const near = (xs: ReturnType<typeof discoverVenues>) => xs.slice(0, TOP).map((a) => ({ id: a.nodeId, name: a.name, detail: `${a.kind} · ${a.score} · ${a.reasons.join(" / ")}`, followed: seen.has(a.nodeId) }));
       const answer: Answer = {
         id: c.id, known: distinctCareer(n.extra.lectura.trayectoria ?? []).length,
         calls: calls.map((r) => ({ id: r.program.id, name: r.program.name, detail: `${r.score} · ${r.state.label} ${r.program.closes_at ?? ""} · ${r.reasons.join(" / ")}` })),
-        venues: near(affineVenues(ctx)), artists: near(affineArtists(ctx)),
+        venues: near(discoverVenues(ctx)), artists: near(discoverArtists(ctx)),
         cv: draft.cv.map((l) => ({ id: `${l.kind}:${l.title}:${l.year ?? ""}`, name: l.title, detail: `${l.kind} ${l.year ?? "no year"}`, dated: !!l.year })),
       };
       run.artists.push(answer);

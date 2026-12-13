@@ -85,6 +85,9 @@ const RULES: [RegExp, string, boolean?][] = [
   [/^comparten (galería|museo|institución|fundación|programa|espacio|centro cultural) (.+)$/, "you share the §k$1 $2"],
   [/^vínculo con (galería|museo|institución|fundación|programa|espacio|centro cultural) (.+)$/, "linked to the §k$1 $2"],
   [/^temas en común: (.+)$/, "themes in common: $1"],
+  [/^(\d+) artistas de práctica parecida mostraron acá en (\d+)$/, "$1 artists with a similar practice showed here in $2"],
+  [/^(\d+) artistas de práctica parecida mostraron acá desde (\d+)$/, "$1 artists with a similar practice have shown here since $2"],
+  [/^(.+), de práctica parecida, mostró acá en (\d+)$/, "$1, with a similar practice, showed here in $2"],
   [/^ya trabajaste con est[ea] (galería|museo|institución|fundación|programa|espacio|centro cultural)$/, "you already worked with this §k$1"],
   [/^expuso 1 artista que seguís$/, "1 artist you follow showed there"], [/^expusieron (\d+) artistas que seguís$/, "$1 artists you follow showed there"],
   [/^conexión con (\d+) artistas? que seguís$/, "connected to $1 artist(s) you follow"],
@@ -114,6 +117,8 @@ const disciplines = (s: string) => s.split(", ").map((part) => part.split(" o ")
 export function en(s: string): string {
   const gap = /^Completar perfil: (.+)$/.exec(s);
   if (gap) return `Complete profile: ${en(gap[1])}`;
+  const also = /^también trabaja en (.+)$/.exec(s);
+  if (also) return `also works in ${disciplines(also[1])}`;
   const asks = /^(Es para tu disciplina: |Pide )(.+?)(, que no vemos en tu obra)?$/.exec(s);
   if (asks && (asks[3] || asks[1] !== "Pide ")) return `${asks[3] ? "It asks for" : "It is for your discipline:"} ${disciplines(asks[2])}${asks[3] ? ", which we do not see in your work" : ""}`;
   for (const [re, to, date] of RULES) {

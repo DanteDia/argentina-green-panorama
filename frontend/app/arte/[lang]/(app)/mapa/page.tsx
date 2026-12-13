@@ -18,7 +18,7 @@ export default async function Mapa({ params }: { params: Promise<{ lang: string 
   const keep = new Set([me, ...mine, ...affineVenues(ctx).slice(0, 20).map((a) => a.nodeId), ...affineArtists(ctx).slice(0, 40).map((a) => a.nodeId)]);
   const byId = new Map(ctx.nodes.map((n) => [n.id, n]));
   const seen = new Set<string>();
-  const among = await edgesAmong(supabase, [...keep].filter((id) => id !== me || studio.profile?.node_id));
+  const among = await edgesAmong(supabase, [...keep].filter((id) => !id.startsWith("me:")));
   const edges = [...ctx.edges, ...among].filter((e) => keep.has(e.source) && keep.has(e.target) && !seen.has(`${e.source}|${e.target}`) && seen.add(`${e.source}|${e.target}`));
   // Theme-only matches have no edge here; drawing them as loose dots adds noise, Descubrir lists them
   const linked = new Set([me, ...edges.flatMap((e) => [e.source, e.target])]);
